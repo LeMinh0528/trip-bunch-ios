@@ -1,0 +1,101 @@
+{
+  "description": "Test vector tối thiểu hoá giao dịch tất toán dùng chung cho Go, Android, iOS — ADR-014. Nguồn: docs/srs/shared/data-contracts.md §6.4.2 (greedy: chủ nợ / con nợ lớn nhất trước, hoà → member_id tăng dần). Input là balance (§6.4.1) ở base currency; output theo đúng thứ tự phát ra.",
+  "cases": [
+    {
+      "name": "pds_example_tie_by_member_id",
+      "input": {
+        "balances": {
+          "m1": 2500000,
+          "m2": -600000,
+          "m3": -600000,
+          "m4": -1300000
+        }
+      },
+      "expected": {
+        "settlements": [
+          {
+            "from_member_id": "m4",
+            "to_member_id": "m1",
+            "amount": 1300000
+          },
+          {
+            "from_member_id": "m2",
+            "to_member_id": "m1",
+            "amount": 600000
+          },
+          {
+            "from_member_id": "m3",
+            "to_member_id": "m1",
+            "amount": 600000
+          }
+        ]
+      }
+    },
+    {
+      "name": "two_creditors_two_debtors",
+      "input": {
+        "balances": {
+          "m1": 500,
+          "m2": 300,
+          "m3": -400,
+          "m4": -400
+        }
+      },
+      "expected": {
+        "settlements": [
+          {
+            "from_member_id": "m3",
+            "to_member_id": "m1",
+            "amount": 400
+          },
+          {
+            "from_member_id": "m4",
+            "to_member_id": "m2",
+            "amount": 300
+          },
+          {
+            "from_member_id": "m4",
+            "to_member_id": "m1",
+            "amount": 100
+          }
+        ]
+      }
+    },
+    {
+      "name": "creditor_tie_by_member_id",
+      "input": {
+        "balances": {
+          "m1": -1000,
+          "m2": 500,
+          "m3": 500
+        }
+      },
+      "expected": {
+        "settlements": [
+          {
+            "from_member_id": "m1",
+            "to_member_id": "m2",
+            "amount": 500
+          },
+          {
+            "from_member_id": "m1",
+            "to_member_id": "m3",
+            "amount": 500
+          }
+        ]
+      }
+    },
+    {
+      "name": "all_zero",
+      "input": {
+        "balances": {
+          "m1": 0,
+          "m2": 0
+        }
+      },
+      "expected": {
+        "settlements": []
+      }
+    }
+  ]
+}

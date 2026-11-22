@@ -1,0 +1,78 @@
+import CoreModel
+import ItineraryDomain
+
+enum ItineraryViewMode: Int, Equatable {
+    case day, trip
+}
+
+/// Identifiable wrapper for the "+n" overflow sheet.
+struct OverflowSelection: Identifiable, Equatable {
+    let overflow: DayTimeline.Overflow
+    let dayIndex: Int
+    var id: Int { overflow.start }
+}
+
+/// Which place a picker sheet acts on.
+struct PlacePicker: Identifiable, Equatable {
+    enum Kind: Equatable { case time, day }
+    let placeId: PlaceID
+    let kind: Kind
+    let currentMinute: Int?
+    var id: String { "\(placeId.rawValue)-\(kind)" }
+}
+
+struct ItineraryUiState: Equatable {
+    var phase: LoadPhase = .loading
+    var snapshot: ItinerarySnapshot?
+    var viewMode: ItineraryViewMode = .day
+    var selectedDayId: DayID?
+    var isOnline = true
+    var isAddingDay = false
+    /// Owner tapped an empty slot: start minute rounded down to 15.
+    var slotPromptMinute: Int?
+    var overflow: OverflowSelection?
+    var picker: PlacePicker?
+
+    var overview: ItineraryOverview? { snapshot?.overview }
+    var permissions: ItineraryPermissions? { overview?.permissions }
+    var selectedDay: ItineraryOverview.DayPlan? {
+        overview?.days.first { $0.id == selectedDayId } ?? overview?.days.first
+    }
+    var hasDates: Bool { overview?.trip.startDate != nil && overview?.days.isEmpty == false }
+    var wishlistCount: Int { overview?.wishlist.filter { $0.kind == .place }.count ?? 0 }
+    /// FAB / CTA visibility: Owner adds to the day, others to the Wishlist.
+    var canAdd: Bool { permissions?.canEditItinerary == true || permissions?.canAddToWishlist == true }
+    var canAddDay: Bool { overview?.canAddDay == true }
+}
+
+enum ItineraryIntent {
+    case selectMode(ItineraryViewMode)
+    case selectDay(DayID)
+    case openWishlist
+    case openPlace(PlaceID)
+    case openDayBudget
+    /// FAB, "+ Thêm địa điểm", "Thêm hoạt động".
+    case addItem
+    case setDate
+    case addDay
+    case tapSlot(minute: Int)
+    case slotAddNew
+    case slotFromWishlist
+    case dismissSlot
+    case openOverflow(DayTimeline.Overflow)
+    case dismissOverflow
+    case requestSetTime(PlaceID)
+    case requestMoveDay(PlaceID)
+    case pickTime(Int)
+    case pickDay(DayID)
+    case clearTime(PlaceID)
+    case moveToWishlist(PlaceID)
+    case dismissPicker
+}
+
+enum ItineraryUiEffect: Sendable {
+    case navigate(ItineraryRoute)
+    case openDayBudget(TripID, DayID)
+    case openTripEdit(TripID)
+    case snackbar(String)
+}

@@ -1,0 +1,102 @@
+{
+  "iti_duration_hours": {
+    "vi": "{h} giờ",
+    "en": "{h} h"
+  },
+  "iti_duration_minutes": {
+    "vi": "{m} phút",
+    "en": "{m} min"
+  },
+  "iti_duration_hours_minutes": {
+    "vi": "{h} giờ {m} phút",
+    "en": "{h} h {m} min"
+  },
+  "iti_trip_day_row": {
+    "vi": "Ngày {n} · {weekday} {date}",
+    "en": "Day {n} · {weekday} {date}"
+  },
+  "iti_untimed_mark": {
+    "vi": "—",
+    "en": "—"
+  },
+  "iti_overflow_a11y": {
+    "vi": "{n} mục trùng giờ khác, mở danh sách",
+    "en": "{n} more overlapping items, open list"
+  },
+  "iti_place_numbered": {
+    "vi": "{number} · {name}",
+    "en": "{number} · {name}"
+  },
+  "iti_block_past_a11y": {
+    "vi": "đã qua",
+    "en": "past"
+  },
+  "iti_block_live_a11y": {
+    "vi": "đang diễn ra",
+    "en": "happening now"
+  },
+  "iti_day_strip_a11y": {
+    "vi": "Ngày {n}, {date}",
+    "en": "Day {n}, {date}"
+  },
+  "plc_time_row": {
+    "vi": "Ngày {n} · {start} – {end} ({duration})",
+    "en": "Day {n} · {start} – {end} ({duration})"
+  },
+  "plc_time_row_untimed": {
+    "vi": "Ngày {n} · chưa có giờ",
+    "en": "Day {n} · no time yet"
+  },
+  "plc_delete_confirm": {
+    "vi": "Xoá địa điểm này?",
+    "en": "Delete this place?"
+  },
+  "psr_target_label": {
+    "vi": "Thêm vào",
+    "en": "Add to"
+  },
+  "psr_duration_none": {
+    "vi": "Chưa đặt",
+    "en": "Not set"
+  },
+  "psr_edit_title": {
+    "vi": "Sửa mục lịch trình",
+    "en": "Edit item"
+  },
+  "wsh_added_by": {
+    "vi": "{name}, {time}",
+    "en": "{name}, {time}"
+  },
+  "wsh_scheduled_at": {
+    "vi": "Ngày {n} · {time}",
+    "en": "Day {n} · {time}"
+  },
+  "wsh_scheduled_untimed": {
+    "vi": "Ngày {n} · chưa có giờ",
+    "en": "Day {n} · no time yet"
+  },
+  "wsh_pick_day_row_sub_untitled": {
+    "vi": "{k} điểm",
+    "en": "{k} stops"
+  },
+  "wsh_section_scheduled_count": {
+    "vi": "Đã vào lịch trình ({n})",
+    "en": "In the itinerary ({n})"
+  },
+  "wsh_count": {
+    "vi": "{n} mục",
+    "en": "{n} items"
+  },
+  "wsh_vote_button": {
+    "vi": "Muốn đi · {n}",
+    "en": "Want to go · {n}"
+  },
+  "wsh_select_item_a11y": {
+    "vi": "Chọn {title}",
+    "en": "Select {title}"
+  },
+  "psr_field_name": {
+    "vi": "Tên",
+    "en": "Name"
+  }
+}

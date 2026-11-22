@@ -1,0 +1,89 @@
+import CoreModel
+import Money
+import TripDomain
+
+/// Planned budget (FR-MAP-21/23): estimated costs of places that are in a day + budget items; Wishlist excluded.
+/// `per_person` × active members (Owner, Participant, placeholder); converted to base with trip fx rates;
+/// lines missing a rate are left out and reported.
+public struct PlannedBudget: Sendable, Equatable {
+    public struct Line: Sendable, Equatable, Identifiable {
+        public let id: String
+        public let placeId: PlaceID
+        public let placeName: String
+        public let kind: PlaceKind
+        public let category: ExpenseCategory
+        public let cost: EstimatedCost
+        /// Total in the line currency (amount, or amount × members).
+        public let lineTotal: Money
+        /// nil when no fx rate for the currency.
+        public let lineTotalBase: Int64?
+        public let memberCount: Int
+    }
+
+    public struct Day: Sendable, Equatable, Identifiable {
+        public let day: TripDay
+        public let lines: [Line]
+        public let totalBase: Int64
+        public var id: DayID { day.id }
+    }
+
+    public let baseCurrency: CurrencyCode
+    public let days: [Day]
+    public let totalBase: Int64
+    public let missingFxCurrencies: [CurrencyCode]
+
+    public var lineCount: Int { days.reduce(0) { $0 + $1.lines.count } }
+    public var isEmpty: Bool { lineCount == 0 }
+
+    public func total(for day: DayID) -> Int64 { days.first { $0.id == day }?.totalBase ?? 0 }
+}
+
+public enum BudgetCalculator {
+    public static func lineTotal(_ cost: EstimatedCost, activeMembers: Int) -> Money {
+        cost.type == .total ? cost.amount : Money(cost.amount.amount * Int64(max(activeMembers, 0)), cost.amount.currency)
+    }
+
+    /// Base amount or nil when the currency has no trip rate.
+    public static func toBase(_ money: Money, base: CurrencyCode, rates: [FxRate]) -> Int64? {
+        if money.currency == base { return money.amount }
+        guard let rate = rates.first(where: { $0.currency == money.currency })?.rateToBase else { return nil }
+        return try? Conversion.toBase(amount: money.amount, currency: money.currency, base: base, rate: rate)
+    }
+
+    /// Sum of a place's own estimated costs in base (`estimatedTotalBase`, SCR-005/006); nil if a rate is missing.
+    public static func placeTotalBase(_ place: Place, base: CurrencyCode, rates: [FxRate], activeMembers: Int) -> Int64? {
+        var total: Int64 = 0
+        for cost in place.estimatedCosts {
+            guard let value = toBase(lineTotal(cost, activeMembers: activeMembers), base: base, rates: rates) else { return nil }
+            total += value
+        }
+        return total
+    }
+
+    public static func plan(
+        days: [TripDay], places: [Place], base: CurrencyCode, rates: [FxRate], activeMembers: Int
+    ) -> PlannedBudget {
+        var missing = Set<CurrencyCode>()
+        var total: Int64 = 0
+        let planDays = days.sorted { $0.index < $1.index }.map { day -> PlannedBudget.Day in
+            let dayPlaces = places.filter { $0.dayId == day.id }.sorted { ($0.startMinute ?? Int.max, $0.position) < ($1.startMinute ?? Int.max, $1.position) }
+            var lines: [PlannedBudget.Line] = []
+            var dayTotal: Int64 = 0
+            for place in dayPlaces {
+                for (index, cost) in place.estimatedCosts.enumerated() {
+                    let lineTotal = lineTotal(cost, activeMembers: activeMembers)
+                    let lineBase = toBase(lineTotal, base: base, rates: rates)
+                    if let lineBase { dayTotal += lineBase } else { missing.insert(cost.amount.currency) }
+                    lines.append(PlannedBudget.Line(
+                        id: "\(place.id.rawValue)#\(index)", placeId: place.id, placeName: place.name, kind: place.kind,
+                        category: place.category, cost: cost, lineTotal: lineTotal, lineTotalBase: lineBase,
+                        memberCount: activeMembers
+                    ))
+                }
+            }
+            total += dayTotal
+            return PlannedBudget.Day(day: day, lines: lines, totalBase: dayTotal)
+        }
+        return PlannedBudget(baseCurrency: base, days: planDays, totalBase: total, missingFxCurrencies: missing.sorted())
+    }
+}

@@ -1,0 +1,150 @@
+import CoreModel
+import CoreModelUI
+import DesignSystem
+import Foundation
+import ItineraryDomain
+
+@MainActor
+final class PlaceFormViewModel: ObservableObject {
+    @Published private(set) var state: PlaceFormUiState
+    let effects = EffectQueue<PlaceFormUiEffect>()
+
+    private let tripId: TripID
+    private let dependencies: ItineraryDependencies
+
+    init(tripId: TripID, mode: PlaceFormMode, dependencies: ItineraryDependencies) {
+        self.tripId = tripId
+        self.dependencies = dependencies
+        state = PlaceFormUiState(mode: mode)
+    }
+
+    func observe() async {
+        for await snapshot in ItinerarySnapshot.observe(tripId, dependencies: dependencies) {
+            guard let snapshot else {
+                state.phase = .missing
+                continue
+            }
+            state.trip = snapshot.trip
+            state.days = snapshot.overview.days.map(\.day)
+            if state.phase == .loading { prefill(snapshot) }
+        }
+    }
+
+    /// Fills the form once from the route (create) or the stored place (edit).
+    private func prefill(_ snapshot: ItinerarySnapshot) {
+        switch state.mode {
+        case .create(let dayId, let startMinute):
+            // Participants always add to the Wishlist (FR-MAP-08).
+            state.target = snapshot.trip.isOwner ? dayId : nil
+            state.startMinute = state.target == nil ? nil : startMinute
+            state.phase = .content
+        case .edit(let id):
+            guard let place = snapshot.places.first(where: { $0.id == id }) else {
+                state.phase = .missing
+                return
+            }
+            state.editing = place
+            state.kind = place.kind
+            state.target = place.dayId
+            state.name = place.name
+            state.note = place.note ?? ""
+            state.url = place.url?.absoluteString ?? ""
+            state.address = place.address ?? ""
+            state.category = place.category
+            state.startMinute = place.startMinute
+            state.durationMinutes = place.durationMinutes
+            state.costs = place.estimatedCosts.map { cost in
+                CostLineInput(
+                    label: cost.label ?? "",
+                    amountText: MoneyFormat.editable(minor: cost.amount.amount, currency: cost.amount.currency),
+                    currency: cost.amount.currency, type: cost.type
+                )
+            }
+            state.initialDraft = state.draft
+            state.phase = .content
+        }
+    }
+
+    func send(_ intent: PlaceFormIntent) {
+        switch intent {
+        case .setKind(let kind): setKind(kind)
+        case .setTarget(let day):
+            state.target = state.isBudgetItem ? (day ?? state.days.first?.id) : day
+            if day == nil { state.startMinute = nil }
+        case .setName(let text): state.name = text
+        case .setNote(let text): state.note = text
+        case .setURL(let text): state.url = text
+        case .setAddress(let text): state.address = text
+        case .setCategory(let category):
+            state.category = category
+            state.isCategorySheetOpen = false
+        case .openCategorySheet: state.isCategorySheetOpen = true
+        case .closeCategorySheet: state.isCategorySheetOpen = false
+        case .setStartMinute(let minute): state.startMinute = minute
+        case .setDuration(let minutes): state.durationMinutes = minutes
+        case .addCost:
+            if state.costs.count < 20 { state.costs.append(CostLineInput(currency: state.baseCurrency)) }
+        case .removeCost(let id): state.costs.removeAll { $0.id == id }
+        case .setCostLabel(let id, let text): updateCost(id) { $0.label = text }
+        case .setCostAmount(let id, let text): updateCost(id) { $0.amountText = text }
+        case .setCostType(let id, let type): updateCost(id) { $0.type = type }
+        case .openCurrency(let id): state.currencyPickerLine = id
+        case .pickCurrency(let code):
+            if let id = state.currencyPickerLine { updateCost(id) { $0.currency = code } }
+            state.currencyPickerLine = nil
+        case .closeCurrency: state.currencyPickerLine = nil
+        case .save: save()
+        case .close: effects.send(.close)
+        case .requestDelete: state.isConfirmingDelete = true
+        case .cancelDelete: state.isConfirmingDelete = false
+        case .confirmDelete: delete()
+        }
+    }
+
+    /// Budget items always live in a day and carry exactly one unlabeled amount (FR-MAP-22).
+    private func setKind(_ kind: PlaceKind) {
+        state.kind = kind
+        if kind == .budgetItem {
+            if state.target == nil { state.target = state.days.first?.id }
+            if state.costs.isEmpty { state.costs = [CostLineInput(currency: state.baseCurrency)] }
+            state.costs = Array(state.costs.prefix(1))
+        }
+    }
+
+    private func updateCost(_ id: UUID, _ change: (inout CostLineInput) -> Void) {
+        guard let index = state.costs.firstIndex(where: { $0.id == id }) else { return }
+        change(&state.costs[index])
+    }
+
+    private func save() {
+        state.attemptedSave = true
+        guard state.canSave, let trip = state.trip else { return }
+        let useCase = dependencies.savePlace
+        let editing = state.editing
+        let draft = state.draft
+        run { _ = try await useCase(trip: trip, editing: editing, draft: draft) }
+    }
+
+    private func delete() {
+        state.isConfirmingDelete = false
+        guard let trip = state.trip, let place = state.editing else { return }
+        let useCase = dependencies.deletePlace
+        run { try await useCase(trip: trip, place: place) }
+    }
+
+    /// Single write, closes on success; failure keeps the form and shows E3/E4 copy.
+    private func run(_ work: @escaping @Sendable () async throws -> Void) {
+        guard !state.isSaving else { return }
+        state.isSaving = true
+        let what = state.name
+        Task {
+            defer { state.isSaving = false }
+            do {
+                try await work()
+                effects.send(.close)
+            } catch {
+                effects.send(.snackbar(ItineraryText.writeError(error, what: what)))
+            }
+        }
+    }
+}

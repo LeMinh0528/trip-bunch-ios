@@ -1,0 +1,85 @@
+{
+  "description": "Test vector chia tiền dùng chung cho Go (internal/expense/split_test.go) , Android (:core:money) và iOS (Money) — ADR-014. Nguồn: docs/srs/shared/data-contracts.md §5.4.4. Member sắp theo member_id tăng dần.",
+  "cases": [
+    {
+      "name": "equal_vnd_3_people",
+      "input": {
+        "amount": 100000, "currency": "VND", "base_currency": "VND", "fx_rate": "1",
+        "payers": [{ "member_id": "m1", "amount": 100000 }],
+        "split_method": "equal",
+        "splits": [{ "member_id": "m1" }, { "member_id": "m2" }, { "member_id": "m3" }]
+      },
+      "expected": {
+        "amount_base": 100000,
+        "payers": [{ "member_id": "m1", "amount": 100000, "amount_base": 100000 }],
+        "splits": [
+          { "member_id": "m1", "amount": 33334, "amount_base": 33334 },
+          { "member_id": "m2", "amount": 33333, "amount_base": 33333 },
+          { "member_id": "m3", "amount": 33333, "amount_base": 33333 }
+        ]
+      }
+    },
+    {
+      "name": "percent_vnd_3_people",
+      "input": {
+        "amount": 1000000, "currency": "VND", "base_currency": "VND", "fx_rate": "1",
+        "payers": [{ "member_id": "m2", "amount": 1000000 }],
+        "split_method": "percent",
+        "splits": [
+          { "member_id": "m1", "input_value": "33.33" },
+          { "member_id": "m2", "input_value": "33.33" },
+          { "member_id": "m3", "input_value": "33.34" }
+        ]
+      },
+      "expected": {
+        "amount_base": 1000000,
+        "payers": [{ "member_id": "m2", "amount": 1000000, "amount_base": 1000000 }],
+        "splits": [
+          { "member_id": "m1", "amount": 333300, "amount_base": 333300 },
+          { "member_id": "m2", "amount": 333300, "amount_base": 333300 },
+          { "member_id": "m3", "amount": 333400, "amount_base": 333400 }
+        ]
+      }
+    },
+    {
+      "name": "equal_usd_to_vnd_base",
+      "input": {
+        "amount": 2500, "currency": "USD", "base_currency": "VND", "fx_rate": "25400",
+        "payers": [{ "member_id": "m1", "amount": 2500 }],
+        "split_method": "equal",
+        "splits": [{ "member_id": "m1" }, { "member_id": "m2" }, { "member_id": "m3" }]
+      },
+      "expected": {
+        "amount_base": 635000,
+        "payers": [{ "member_id": "m1", "amount": 2500, "amount_base": 635000 }],
+        "splits": [
+          { "member_id": "m1", "amount": 834, "amount_base": 211836 },
+          { "member_id": "m2", "amount": 833, "amount_base": 211582 },
+          { "member_id": "m3", "amount": 833, "amount_base": 211582 }
+        ]
+      }
+    },
+    {
+      "name": "equal_usd_to_vnd_base_remainder_tie",
+      "description": "amount_base = 200 × 333.33 / 100 = 666.66 → 667. Phân bổ base theo tỉ lệ amount: payers 333.5 / 333.5 và splits 223.445 / 223.445 / 220.11 hoà phần lẻ → member_id nhỏ hơn được +1 (§5.4.2).",
+      "input": {
+        "amount": 200, "currency": "USD", "base_currency": "VND", "fx_rate": "333.33",
+        "payers": [{ "member_id": "m2", "amount": 100 }, { "member_id": "m3", "amount": 100 }],
+        "split_method": "equal",
+        "splits": [{ "member_id": "m1" }, { "member_id": "m2" }, { "member_id": "m3" }]
+      },
+      "expected": {
+        "amount_base": 667,
+        "payers": [
+          { "member_id": "m2", "amount": 100, "amount_base": 334 },
+          { "member_id": "m3", "amount": 100, "amount_base": 333 }
+        ],
+        "splits": [
+          { "member_id": "m1", "amount": 67, "amount_base": 224 },
+          { "member_id": "m2", "amount": 67, "amount_base": 223 },
+          { "member_id": "m3", "amount": 66, "amount_base": 220 }
+        ]
+      }
+    }
+  ]
+}

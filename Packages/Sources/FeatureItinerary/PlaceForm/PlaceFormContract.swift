@@ -1,0 +1,133 @@
+import CoreModel
+import CoreModelUI
+import Foundation
+import ItineraryDomain
+import Money
+import TripDomain
+
+enum PlaceFormMode: Equatable {
+    /// `dayId == nil` ⇒ Wishlist.
+    case create(dayId: DayID?, startMinute: Int?)
+    case edit(PlaceID)
+}
+
+/// One editable "Chi phí dự kiến" line; the amount stays text until the draft is built.
+struct CostLineInput: Identifiable, Equatable {
+    let id = UUID()
+    var label = ""
+    var amountText = ""
+    var currency: CurrencyCode
+    var type: CostType = .perPerson
+
+    var isTouched: Bool { !label.isEmpty || !amountText.isEmpty }
+}
+
+struct PlaceFormUiState: Equatable {
+    var phase: LoadPhase = .loading
+    var mode: PlaceFormMode
+    var trip: Trip?
+    var days: [TripDay] = []
+    var editing: Place?
+    var kind: PlaceKind = .place
+    /// nil ⇒ Wishlist.
+    var target: DayID?
+    var name = ""
+    var note = ""
+    var url = ""
+    var address = ""
+    var category: ExpenseCategory = .food
+    var startMinute: Int?
+    var durationMinutes: Int?
+    var costs: [CostLineInput] = []
+    var initialDraft: PlaceDraft?
+    var attemptedSave = false
+    var isSaving = false
+    var isCategorySheetOpen = false
+    var currencyPickerLine: UUID?
+    var isConfirmingDelete = false
+
+    var isOwner: Bool { trip?.isOwner == true }
+    var isEdit: Bool { editing != nil }
+    var isBudgetItem: Bool { kind == .budgetItem }
+    var isWishlistTarget: Bool { target == nil }
+    var baseCurrency: CurrencyCode { trip?.baseCurrency ?? .vnd }
+    /// Owner may switch to "Mục ngân sách" on create when the trip has days (FR-MAP-22).
+    var canChooseKind: Bool { isOwner && !isEdit && !days.isEmpty }
+    var isLocked: Bool {
+        guard let trip else { return false }
+        return trip.lockState.itineraryLocked || trip.status == .settling
+    }
+
+    var titleKey: String {
+        switch (isEdit, isBudgetItem) {
+        case (true, true): return "psr_title_edit_budget"
+        case (true, false): return "psr_edit_title"
+        default: return "psr_title"
+        }
+    }
+
+    var draft: PlaceDraft {
+        PlaceDraft(
+            kind: kind,
+            name: name,
+            note: isBudgetItem ? "" : note,
+            urlText: isBudgetItem ? "" : url,
+            category: isBudgetItem ? .other : category,
+            address: isBudgetItem ? "" : address,
+            dayId: target,
+            startMinute: isBudgetItem || isWishlistTarget ? nil : startMinute,
+            durationMinutes: isBudgetItem ? nil : durationMinutes,
+            estimatedCosts: costs.map { line in
+                EstimatedCost(
+                    label: isBudgetItem ? nil : line.label.trimmingCharacters(in: .whitespaces),
+                    amount: Money(Currency.minorUnits(from: line.amountText, currency: line.currency) ?? 0, line.currency),
+                    type: line.type
+                )
+            }
+        )
+    }
+
+    var errors: [PlaceRules.DraftError] { PlaceRules.validate(draft) }
+    var urlError: Bool { errors.contains(.urlInvalid) }
+    var durationError: Bool { errors.contains(.durationInvalid) }
+    func costError(_ index: Int) -> Bool {
+        guard costs.indices.contains(index), attemptedSave || costs[index].isTouched else { return false }
+        return errors.contains(.costLineInvalid(index: index)) || (isBudgetItem && errors.contains(.budgetItemNeedsOneAmount))
+    }
+
+    var canSave: Bool {
+        phase == .content && !isLocked && !isSaving && errors.isEmpty && (!isEdit || draft != initialDraft)
+    }
+}
+
+enum PlaceFormIntent {
+    case setKind(PlaceKind)
+    case setTarget(DayID?)
+    case setName(String)
+    case setNote(String)
+    case setURL(String)
+    case setAddress(String)
+    case setCategory(ExpenseCategory)
+    case openCategorySheet
+    case closeCategorySheet
+    case setStartMinute(Int?)
+    case setDuration(Int?)
+    case addCost
+    case removeCost(UUID)
+    case setCostLabel(UUID, String)
+    case setCostAmount(UUID, String)
+    case setCostType(UUID, CostType)
+    case openCurrency(UUID)
+    case pickCurrency(CurrencyCode)
+    case closeCurrency
+    case save
+    case close
+    case requestDelete
+    case confirmDelete
+    case cancelDelete
+}
+
+enum PlaceFormUiEffect: Sendable {
+    case close
+    case snackbar(String)
+}

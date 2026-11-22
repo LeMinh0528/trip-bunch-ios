@@ -1,0 +1,58 @@
+import CoreModel
+import CoreModelUI
+import DesignSystem
+import ExpenseDomain
+import Foundation
+
+struct SpendingOverviewUiState: Equatable {
+    var period: StatsPeriod = .month
+    var anchor = LocalDate(Date(), in: .current)
+    var today = LocalDate(Date(), in: .current)
+    /// Device first weekday (1 = Sunday … 7 = Saturday).
+    var weekStartsOn = Calendar.current.firstWeekday
+    var overview: SpendingOverview?
+    var isLoading = true
+    var loadError: AppError.Code?
+    /// Showing the cached copy while offline ("Cập nhật lúc …").
+    var isStale = false
+    var isOnline = true
+    var selectedCurrency: CurrencyCode?
+
+    var range: ClosedRange<LocalDate> {
+        GetMySpendingUseCase.range(period: period, anchor: anchor, weekStartsOn: weekStartsOn)
+    }
+
+    var canGoNext: Bool { range.upperBound < today }
+
+    var rangeLabel: String {
+        switch period {
+        case .week: tr("spo_range_week", ["start": DateText.dayMonth(range.lowerBound), "end": DateText.full(range.upperBound)])
+        case .month: tr("spo_range_month", ["month": String(anchor.month), "year": String(anchor.year)])
+        case .year: tr("spo_range_year", ["year": String(anchor.year)])
+        }
+    }
+
+    var currencies: [CurrencyCode] { overview?.totals.map(\.currency) ?? [] }
+
+    /// Selected, else the currency with the largest amount (SCR-026 §1.1).
+    var currency: CurrencyCode? {
+        selectedCurrency ?? overview?.totals.max { $0.myPaid < $1.myPaid }?.currency
+    }
+
+    var totals: SpendingOverview.CurrencyTotals? { overview?.totals.first { $0.currency == currency } }
+}
+
+enum SpendingOverviewIntent: Sendable {
+    case selectPeriod(StatsPeriod)
+    case previous
+    case next
+    case backToCurrent
+    case selectCurrency(CurrencyCode)
+    case retry
+    case openTrip(TripID)
+}
+
+enum SpendingOverviewUiEffect: Sendable {
+    case snackbar(String)
+    case openTrip(TripID)
+}

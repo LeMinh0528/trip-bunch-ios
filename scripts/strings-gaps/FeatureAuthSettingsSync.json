@@ -1,0 +1,17 @@
+{
+  "onb_tagline": {"vi": "Ghi chi phí, chia tiền cùng nhóm bạn", "en": "Track expenses and split costs with your group"},
+  "onb_guest_title": {"vi": "Dùng thử", "en": "Try it out"},
+  "onb_display_name_placeholder": {"vi": "Bạn tên gì? (1–50 ký tự)", "en": "What's your name? (1–50 characters)"},
+  "prf_method_google": {"vi": "Google", "en": "Google"},
+  "prf_delete_confirm_word": {"vi": "XOÁ", "en": "XOÁ"},
+  "prf_name_error": {"vi": "Tên cần từ 1 đến 50 ký tự", "en": "Name must be 1–50 characters"},
+  "prf_logout_pending_warning": {"vi": "{n} thay đổi chưa đồng bộ trên máy sẽ bị bỏ khi đăng xuất.", "en": "{n} unsynced changes on this device will be discarded when you sign out."},
+  "syn_title": {"vi": "Đồng bộ", "en": "Sync"},
+  "syn_item_count": {"vi": "{n} mục", "en": "{n} items"},
+  "syn_section_rejected": {"vi": "Bị từ chối ({n})", "en": "Rejected ({n})"},
+  "syn_section_pending": {"vi": "Chờ đồng bộ ({n})", "en": "Waiting to sync ({n})"},
+  "syn_item_quoted": {"vi": "{entity} \"{label}\"", "en": "{entity} \"{label}\""},
+  "syn_discard_confirm_title": {"vi": "Huỷ thay đổi này?", "en": "Discard this change?"},
+  "syn_discard_confirm_body": {"vi": "Bản nháp trên máy sẽ bị xoá và không khôi phục được.", "en": "The draft on this device will be deleted and can't be restored."},
+  "syn_err_discard": {"vi": "Chưa huỷ được thay đổi", "en": "Couldn't discard the change"}
+}

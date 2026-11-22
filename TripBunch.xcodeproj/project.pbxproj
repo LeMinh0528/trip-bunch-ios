@@ -1,0 +1,695 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000001 /* TripBunchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* TripBunchApp.swift */; };
+		A10000000000000000000002 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002 /* RootView.swift */; };
+		A10000000000000000000003 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003 /* MainTabView.swift */; };
+		A10000000000000000000004 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* AppModel.swift */; };
+		A10000000000000000000005 /* AppRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000005 /* AppRoute.swift */; };
+		A10000000000000000000006 /* RouterStack.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006 /* RouterStack.swift */; };
+		A10000000000000000000007 /* AppNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000007 /* AppNavigator.swift */; };
+		A10000000000000000000008 /* AppNavigator+Dependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* AppNavigator+Dependencies.swift */; };
+		A10000000000000000000009 /* AppNavigator+Navigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009 /* AppNavigator+Navigation.swift */; };
+		A1000000000000000000000A /* BackgroundSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000A /* BackgroundSync.swift */; };
+		A1000000000000000000000B /* SwipeBackGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000000B /* SwipeBackGesture.swift */; };
+		A10000000000000000000040 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000040 /* Assets.xcassets */; };
+		A10000000000000000000041 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000041 /* InfoPlist.xcstrings */; };
+		A10000000000000000000060 /* TripBunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000060 /* TripBunchTests.swift */; };
+		A10000000000000000000061 /* TripBunchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000061 /* TripBunchUITests.swift */; };
+		B10000000000000000000001 /* AppComposition in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000001 /* AppComposition */; };
+		B10000000000000000000002 /* CoreModel in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000002 /* CoreModel */; };
+		B10000000000000000000003 /* CoreModelUI in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000003 /* CoreModelUI */; };
+		B10000000000000000000004 /* Sync in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000004 /* Sync */; };
+		B10000000000000000000005 /* UserDomain in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000005 /* UserDomain */; };
+		B10000000000000000000006 /* TripDomain in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000006 /* TripDomain */; };
+		B10000000000000000000007 /* ItineraryDomain in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000007 /* ItineraryDomain */; };
+		B10000000000000000000008 /* ExpenseDomain in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000008 /* ExpenseDomain */; };
+		B10000000000000000000009 /* HistoryDomain in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000009 /* HistoryDomain */; };
+		B1000000000000000000000A /* FeatureAuth in Frameworks */ = {isa = PBXBuildFile; productRef = B2000000000000000000000A /* FeatureAuth */; };
+		B1000000000000000000000B /* FeatureTrips in Frameworks */ = {isa = PBXBuildFile; productRef = B2000000000000000000000B /* FeatureTrips */; };
+		B1000000000000000000000C /* FeatureItinerary in Frameworks */ = {isa = PBXBuildFile; productRef = B2000000000000000000000C /* FeatureItinerary */; };
+		B1000000000000000000000D /* FeatureExpense in Frameworks */ = {isa = PBXBuildFile; productRef = B2000000000000000000000D /* FeatureExpense */; };
+		B1000000000000000000000E /* FeatureStats in Frameworks */ = {isa = PBXBuildFile; productRef = B2000000000000000000000E /* FeatureStats */; };
+		B1000000000000000000000F /* FeatureMembers in Frameworks */ = {isa = PBXBuildFile; productRef = B2000000000000000000000F /* FeatureMembers */; };
+		B10000000000000000000010 /* FeatureHistory in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000010 /* FeatureHistory */; };
+		B10000000000000000000011 /* FeatureSettings in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000011 /* FeatureSettings */; };
+		B10000000000000000000012 /* FeatureSync in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000012 /* FeatureSync */; };
+		B10000000000000000000013 /* FeatureUpdate in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000013 /* FeatureUpdate */; };
+		B10000000000000000000014 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000014 /* DesignSystem */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E30000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10000000000000000000001;
+			remoteInfo = TripBunch;
+		};
+		E30000000000000000000002 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10000000000000000000001;
+			remoteInfo = TripBunch;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A20000000000000000000001 /* TripBunchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripBunchApp.swift; sourceTree = "<group>"; };
+		A20000000000000000000002 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A20000000000000000000003 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
+		A20000000000000000000004 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		A20000000000000000000005 /* AppRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRoute.swift; sourceTree = "<group>"; };
+		A20000000000000000000006 /* RouterStack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouterStack.swift; sourceTree = "<group>"; };
+		A20000000000000000000007 /* AppNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppNavigator.swift; sourceTree = "<group>"; };
+		A20000000000000000000008 /* AppNavigator+Dependencies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppNavigator+Dependencies.swift"; sourceTree = "<group>"; };
+		A20000000000000000000009 /* AppNavigator+Navigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppNavigator+Navigation.swift"; sourceTree = "<group>"; };
+		A2000000000000000000000A /* BackgroundSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundSync.swift; sourceTree = "<group>"; };
+		A2000000000000000000000B /* SwipeBackGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwipeBackGesture.swift; sourceTree = "<group>"; };
+		A20000000000000000000040 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A20000000000000000000041 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		A20000000000000000000042 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A20000000000000000000043 /* TripBunch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TripBunch.entitlements; sourceTree = "<group>"; };
+		A20000000000000000000050 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
+		A20000000000000000000051 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		A20000000000000000000052 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		A20000000000000000000060 /* TripBunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripBunchTests.swift; sourceTree = "<group>"; };
+		A20000000000000000000061 /* TripBunchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripBunchUITests.swift; sourceTree = "<group>"; };
+		A20000000000000000000070 /* TripBunch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TripBunch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000071 /* TripBunchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TripBunchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000072 /* TripBunchUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TripBunchUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E20000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000001 /* AppComposition in Frameworks */,
+				B10000000000000000000002 /* CoreModel in Frameworks */,
+				B10000000000000000000003 /* CoreModelUI in Frameworks */,
+				B10000000000000000000004 /* Sync in Frameworks */,
+				B10000000000000000000005 /* UserDomain in Frameworks */,
+				B10000000000000000000006 /* TripDomain in Frameworks */,
+				B10000000000000000000007 /* ItineraryDomain in Frameworks */,
+				B10000000000000000000008 /* ExpenseDomain in Frameworks */,
+				B10000000000000000000009 /* HistoryDomain in Frameworks */,
+				B1000000000000000000000A /* FeatureAuth in Frameworks */,
+				B1000000000000000000000B /* FeatureTrips in Frameworks */,
+				B1000000000000000000000C /* FeatureItinerary in Frameworks */,
+				B1000000000000000000000D /* FeatureExpense in Frameworks */,
+				B1000000000000000000000E /* FeatureStats in Frameworks */,
+				B1000000000000000000000F /* FeatureMembers in Frameworks */,
+				B10000000000000000000010 /* FeatureHistory in Frameworks */,
+				B10000000000000000000011 /* FeatureSettings in Frameworks */,
+				B10000000000000000000012 /* FeatureSync in Frameworks */,
+				B10000000000000000000013 /* FeatureUpdate in Frameworks */,
+				B10000000000000000000014 /* DesignSystem in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E20000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E20000000000000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D10000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				D10000000000000000000002 /* TripBunch */,
+				D10000000000000000000007 /* TripBunchTests */,
+				D10000000000000000000008 /* TripBunchUITests */,
+				D10000000000000000000009 /* Frameworks */,
+				D1000000000000000000000A /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D10000000000000000000002 /* TripBunch */ = {
+			isa = PBXGroup;
+			children = (
+				D10000000000000000000003 /* App */,
+				D10000000000000000000005 /* Resources */,
+				D10000000000000000000006 /* Configuration */,
+				A20000000000000000000043 /* TripBunch.entitlements */,
+			);
+			path = TripBunch;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000003 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000001 /* TripBunchApp.swift */,
+				A20000000000000000000002 /* RootView.swift */,
+				A20000000000000000000003 /* MainTabView.swift */,
+				A20000000000000000000004 /* AppModel.swift */,
+				A20000000000000000000005 /* AppRoute.swift */,
+				A20000000000000000000006 /* RouterStack.swift */,
+				A20000000000000000000007 /* AppNavigator.swift */,
+				A20000000000000000000008 /* AppNavigator+Dependencies.swift */,
+				A20000000000000000000009 /* AppNavigator+Navigation.swift */,
+				D10000000000000000000004 /* Platform */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000004 /* Platform */ = {
+			isa = PBXGroup;
+			children = (
+				A2000000000000000000000A /* BackgroundSync.swift */,
+				A2000000000000000000000B /* SwipeBackGesture.swift */,
+			);
+			path = Platform;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000005 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000040 /* Assets.xcassets */,
+				A20000000000000000000042 /* Info.plist */,
+				A20000000000000000000041 /* InfoPlist.xcstrings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000006 /* Configuration */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000050 /* Shared.xcconfig */,
+				A20000000000000000000051 /* Debug.xcconfig */,
+				A20000000000000000000052 /* Release.xcconfig */,
+			);
+			path = Configuration;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000007 /* TripBunchTests */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000060 /* TripBunchTests.swift */,
+			);
+			path = TripBunchTests;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000008 /* TripBunchUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000061 /* TripBunchUITests.swift */,
+			);
+			path = TripBunchUITests;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000009 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		D1000000000000000000000A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A20000000000000000000070 /* TripBunch.app */,
+				A20000000000000000000071 /* TripBunchTests.xctest */,
+				A20000000000000000000072 /* TripBunchUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E10000000000000000000001 /* TripBunch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F20000000000000000000002 /* Build configuration list for PBXNativeTarget "TripBunch" */;
+			buildPhases = (
+				E20000000000000000000001 /* Sources */,
+				E20000000000000000000002 /* Frameworks */,
+				E20000000000000000000003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TripBunch;
+			packageProductDependencies = (
+				B20000000000000000000001 /* AppComposition */,
+				B20000000000000000000002 /* CoreModel */,
+				B20000000000000000000003 /* CoreModelUI */,
+				B20000000000000000000004 /* Sync */,
+				B20000000000000000000005 /* UserDomain */,
+				B20000000000000000000006 /* TripDomain */,
+				B20000000000000000000007 /* ItineraryDomain */,
+				B20000000000000000000008 /* ExpenseDomain */,
+				B20000000000000000000009 /* HistoryDomain */,
+				B2000000000000000000000A /* FeatureAuth */,
+				B2000000000000000000000B /* FeatureTrips */,
+				B2000000000000000000000C /* FeatureItinerary */,
+				B2000000000000000000000D /* FeatureExpense */,
+				B2000000000000000000000E /* FeatureStats */,
+				B2000000000000000000000F /* FeatureMembers */,
+				B20000000000000000000010 /* FeatureHistory */,
+				B20000000000000000000011 /* FeatureSettings */,
+				B20000000000000000000012 /* FeatureSync */,
+				B20000000000000000000013 /* FeatureUpdate */,
+				B20000000000000000000014 /* DesignSystem */,
+			);
+			productName = TripBunch;
+			productReference = A20000000000000000000070 /* TripBunch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E10000000000000000000002 /* TripBunchTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F20000000000000000000003 /* Build configuration list for PBXNativeTarget "TripBunchTests" */;
+			buildPhases = (
+				E20000000000000000000004 /* Sources */,
+				E20000000000000000000005 /* Frameworks */,
+				E20000000000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E30000000000000000000003 /* PBXTargetDependency */,
+			);
+			name = TripBunchTests;
+			productName = TripBunchTests;
+			productReference = A20000000000000000000071 /* TripBunchTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		E10000000000000000000003 /* TripBunchUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F20000000000000000000004 /* Build configuration list for PBXNativeTarget "TripBunchUITests" */;
+			buildPhases = (
+				E20000000000000000000007 /* Sources */,
+				E20000000000000000000008 /* Frameworks */,
+				E20000000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E30000000000000000000004 /* PBXTargetDependency */,
+			);
+			name = TripBunchUITests;
+			productName = TripBunchUITests;
+			productReference = A20000000000000000000072 /* TripBunchUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F10000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					E10000000000000000000001 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					E10000000000000000000002 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = E10000000000000000000001;
+					};
+					E10000000000000000000003 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = E10000000000000000000001;
+					};
+				};
+			};
+			buildConfigurationList = F20000000000000000000001 /* Build configuration list for PBXProject "TripBunch" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = vi;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				vi,
+				en,
+				Base,
+			);
+			mainGroup = D10000000000000000000001;
+			packageReferences = (
+				C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */,
+				C10000000000000000000002 /* XCLocalSwiftPackageReference "DesignSystem" */,
+			);
+			productRefGroup = D1000000000000000000000A /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E10000000000000000000001 /* TripBunch */,
+				E10000000000000000000002 /* TripBunchTests */,
+				E10000000000000000000003 /* TripBunchUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E20000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000040 /* Assets.xcassets in Resources */,
+				A10000000000000000000041 /* InfoPlist.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E20000000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E20000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E20000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000001 /* TripBunchApp.swift in Sources */,
+				A10000000000000000000002 /* RootView.swift in Sources */,
+				A10000000000000000000003 /* MainTabView.swift in Sources */,
+				A10000000000000000000004 /* AppModel.swift in Sources */,
+				A10000000000000000000005 /* AppRoute.swift in Sources */,
+				A10000000000000000000006 /* RouterStack.swift in Sources */,
+				A10000000000000000000007 /* AppNavigator.swift in Sources */,
+				A10000000000000000000008 /* AppNavigator+Dependencies.swift in Sources */,
+				A10000000000000000000009 /* AppNavigator+Navigation.swift in Sources */,
+				A1000000000000000000000A /* BackgroundSync.swift in Sources */,
+				A1000000000000000000000B /* SwipeBackGesture.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E20000000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000060 /* TripBunchTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E20000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000061 /* TripBunchUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E30000000000000000000003 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10000000000000000000001 /* TripBunch */;
+			targetProxy = E30000000000000000000001 /* PBXContainerItemProxy */;
+		};
+		E30000000000000000000004 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10000000000000000000001 /* TripBunch */;
+			targetProxy = E30000000000000000000002 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		F30000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		F30000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+		F30000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000051 /* Debug.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TripBunch/TripBunch.entitlements;
+				DEVELOPMENT_TEAM = 62963QNWU6;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = TripBunch/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TripBunch;
+				INFOPLIST_KEY_NSCameraUsageDescription = "TripBunch dùng camera để quét mã QR mời tham gia trip.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch;
+			};
+			name = Debug;
+		};
+		F30000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000052 /* Release.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TripBunch/TripBunch.entitlements;
+				DEVELOPMENT_TEAM = 62963QNWU6;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = TripBunch/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TripBunch;
+				INFOPLIST_KEY_NSCameraUsageDescription = "TripBunch dùng camera để quét mã QR mời tham gia trip.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch;
+			};
+			name = Release;
+		};
+		F30000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000051 /* Debug.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TripBunch.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TripBunch";
+			};
+			name = Debug;
+		};
+		F30000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000052 /* Release.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TripBunch.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TripBunch";
+			};
+			name = Release;
+		};
+		F30000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000051 /* Debug.xcconfig */;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = TripBunch;
+			};
+			name = Debug;
+		};
+		F30000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000052 /* Release.xcconfig */;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = TripBunch;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		F20000000000000000000001 /* Build configuration list for PBXProject "TripBunch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F30000000000000000000001 /* Debug */,
+				F30000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F20000000000000000000002 /* Build configuration list for PBXNativeTarget "TripBunch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F30000000000000000000003 /* Debug */,
+				F30000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F20000000000000000000003 /* Build configuration list for PBXNativeTarget "TripBunchTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F30000000000000000000005 /* Debug */,
+				F30000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F20000000000000000000004 /* Build configuration list for PBXNativeTarget "TripBunchUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F30000000000000000000007 /* Debug */,
+				F30000000000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages;
+		};
+		C10000000000000000000002 /* XCLocalSwiftPackageReference "DesignSystem" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = DesignSystem;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B20000000000000000000001 /* AppComposition */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = AppComposition;
+		};
+		B20000000000000000000002 /* CoreModel */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = CoreModel;
+		};
+		B20000000000000000000003 /* CoreModelUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = CoreModelUI;
+		};
+		B20000000000000000000004 /* Sync */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = Sync;
+		};
+		B20000000000000000000005 /* UserDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = UserDomain;
+		};
+		B20000000000000000000006 /* TripDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = TripDomain;
+		};
+		B20000000000000000000007 /* ItineraryDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = ItineraryDomain;
+		};
+		B20000000000000000000008 /* ExpenseDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = ExpenseDomain;
+		};
+		B20000000000000000000009 /* HistoryDomain */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = HistoryDomain;
+		};
+		B2000000000000000000000A /* FeatureAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeatureAuth;
+		};
+		B2000000000000000000000B /* FeatureTrips */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeatureTrips;
+		};
+		B2000000000000000000000C /* FeatureItinerary */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeatureItinerary;
+		};
+		B2000000000000000000000D /* FeatureExpense */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeatureExpense;
+		};
+		B2000000000000000000000E /* FeatureStats */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeatureStats;
+		};
+		B2000000000000000000000F /* FeatureMembers */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeatureMembers;
+		};
+		B20000000000000000000010 /* FeatureHistory */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeatureHistory;
+		};
+		B20000000000000000000011 /* FeatureSettings */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeatureSettings;
+		};
+		B20000000000000000000012 /* FeatureSync */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeatureSync;
+		};
+		B20000000000000000000013 /* FeatureUpdate */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeatureUpdate;
+		};
+		B20000000000000000000014 /* DesignSystem */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000002 /* XCLocalSwiftPackageReference "DesignSystem" */;
+			productName = DesignSystem;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = F10000000000000000000001 /* Project object */;
+}

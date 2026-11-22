@@ -1,0 +1,70 @@
+import CoreModel
+import Foundation
+import UserDomain
+
+struct SettingsUiState: Equatable {
+    /// nil until the profile is read from the device (loading).
+    var user: User?
+    var isOnline = true
+    var theme: ThemePreference = .system
+    var export: DataExport = .none
+    var pendingSyncCount = 0
+    var appVersion = ""
+    var buildNumber = ""
+    var supportEmail = ""
+    /// Operation in flight (disables the matching rows, no double submit).
+    var busy: Busy?
+
+    // Presentation state of sheets / dialogs owned by this screen.
+    var nameEditor: NameEditor?
+    var isCurrencyPickerShown = false
+    var isLogoutChoiceShown = false
+    var isDeleteConfirmShown = false
+    var isReauthFailedShown = false
+    var guestDeleteTyped: String?
+
+    enum Busy: Equatable { case saveName, currency, logout, delete, export }
+
+    struct NameEditor: Equatable {
+        var text: String
+        var isValid: Bool { UserRules.validDisplayName(text) != nil }
+    }
+
+    var isGuest: Bool { user?.isGuest ?? false }
+}
+
+enum SettingsIntent: Sendable {
+    case editNameTapped
+    case nameChanged(String)
+    case saveName
+    case dismissNameEditor
+    case languageTapped
+    case currencyTapped
+    case currencyPicked(CurrencyCode?)
+    case themePicked(ThemePreference)
+    case exportTapped
+    case downloadTapped
+    case logoutTapped
+    case logoutConfirmed(allDevices: Bool)
+    case dismissLogoutChoice
+    case deleteAccountTapped
+    case deleteAccountConfirmed
+    case dismissDeleteConfirm
+    case dismissReauthFailed
+    case guestDeleteTapped
+    case guestDeleteTyped(String)
+    case guestDeleteConfirmed
+    case dismissGuestDelete
+    case upgradeTapped
+    case supportTapped
+}
+
+enum SettingsUiEffect: Sendable {
+    case openURL(URL)
+    case openAppSettings
+    case openUpgrade
+    /// mailto: falls back to copying the address when no mail app is installed.
+    case composeSupportMail(URL, fallbackAddress: String)
+    /// E3 snackbar with "Thử lại" re-sending `retry`.
+    case error(String, retry: SettingsIntent)
+}

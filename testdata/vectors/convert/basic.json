@@ -1,0 +1,101 @@
+{
+  "description": "Test vector quy đổi về base dùng chung cho Go, Android (:core:money), iOS (Money) — ADR-014. Nguồn: docs/srs/shared/data-contracts.md §5.4.2: amount_base = round_half_even(amount × fx_rate × 10^(exp_base − exp_cur)); số mũ theo §1.2 (VND/JPY/KRW 0, USD/EUR/THB 2).",
+  "cases": [
+    {
+      "name": "usd_to_vnd_exact",
+      "input": {
+        "amount": 2500,
+        "currency": "USD",
+        "base_currency": "VND",
+        "fx_rate": "25400"
+      },
+      "expected": {
+        "amount_base": 635000
+      }
+    },
+    {
+      "name": "same_currency",
+      "input": {
+        "amount": 150000,
+        "currency": "VND",
+        "base_currency": "VND",
+        "fx_rate": "1"
+      },
+      "expected": {
+        "amount_base": 150000
+      }
+    },
+    {
+      "name": "half_even_0.5_to_0",
+      "input": {
+        "amount": 1,
+        "currency": "USD",
+        "base_currency": "VND",
+        "fx_rate": "50"
+      },
+      "expected": {
+        "amount_base": 0
+      }
+    },
+    {
+      "name": "half_even_1.5_to_2",
+      "input": {
+        "amount": 3,
+        "currency": "USD",
+        "base_currency": "VND",
+        "fx_rate": "50"
+      },
+      "expected": {
+        "amount_base": 2
+      }
+    },
+    {
+      "name": "half_even_2.5_to_2",
+      "input": {
+        "amount": 5,
+        "currency": "USD",
+        "base_currency": "VND",
+        "fx_rate": "50"
+      },
+      "expected": {
+        "amount_base": 2
+      }
+    },
+    {
+      "name": "above_half_rounds_up",
+      "input": {
+        "amount": 5,
+        "currency": "USD",
+        "base_currency": "VND",
+        "fx_rate": "50.00000002"
+      },
+      "expected": {
+        "amount_base": 3
+      }
+    },
+    {
+      "name": "vnd_to_usd_base",
+      "input": {
+        "amount": 1234567,
+        "currency": "VND",
+        "base_currency": "USD",
+        "fx_rate": "0.00003937"
+      },
+      "expected": {
+        "amount_base": 4860
+      }
+    },
+    {
+      "name": "jpy_to_vnd_8_decimals",
+      "input": {
+        "amount": 1500,
+        "currency": "JPY",
+        "base_currency": "VND",
+        "fx_rate": "166.66666667"
+      },
+      "expected": {
+        "amount_base": 250000
+      }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+# macOS
+.DS_Store
+
+# Xcode user-specific data
+xcuserdata/
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+
+# Xcode build artifacts
+build/
+DerivedData/
+*.xcarchive
+*.xcresult
+*.dSYM
+*.dSYM.zip
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# CocoaPods
+Pods/
+
+# Carthage
+Carthage/Build/
+
+# Code coverage and test output
+*.profdata
+*.profraw
+coverage/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Fastlane generated files
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/
+fastlane/test_output/
+
+# Editor settings
+.idea/
+.vscode/
+*.swp
+*~
+
+# Firebase config (kept out of git like google-services.json on Android)
+GoogleService-Info.plist

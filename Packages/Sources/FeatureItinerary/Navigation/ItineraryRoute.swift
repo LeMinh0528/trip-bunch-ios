@@ -1,0 +1,117 @@
+import CoreModel
+import ItineraryDomain
+import SwiftUI
+import TripDomain
+
+/// Public entry of FeatureItinerary: route enum + view builder (CODING_RULES §2.3).
+public enum ItineraryRoute: Hashable, Sendable {
+    /// SCR-005 tab body, embedded under the SCR-028 band. `day` preselects a day (snackbar "Xem" of SCR-029).
+    case tab(TripID, day: DayID? = nil)
+    /// SCR-006.
+    case place(TripID, PlaceID)
+    /// SCR-007 create. `dayId == nil` ⇒ Wishlist; `startMinute` from an empty timeline slot.
+    case addItem(TripID, dayId: DayID?, startMinute: Int? = nil)
+    /// SCR-007 edit (budget item from "Khoản dự kiến", place edit from SCR-006, rejected draft from SCR-025).
+    case editItem(TripID, PlaceID)
+    /// SCR-029. `targetDay` + `targetStartMinute` when opened from an empty timeline slot (pick exactly one).
+    case wishlist(TripID, targetDay: DayID? = nil, targetStartMinute: Int? = nil)
+}
+
+public struct ItineraryDependencies {
+    let observeItinerary: ObserveItineraryUseCase
+    let savePlace: SavePlaceUseCase
+    let deletePlace: DeletePlaceUseCase
+    let movePlace: MovePlaceUseCase
+    let scheduleWishlist: ScheduleWishlistItemsUseCase
+    let toggleVote: TogglePlaceVoteUseCase
+    let addDay: AddTripDayUseCase
+    let itinerary: any ItineraryRepository
+    let trips: any TripRepository
+    let members: any MembersRepository
+    let connectivity: any Connectivity
+
+    public init(
+        observeItinerary: ObserveItineraryUseCase, savePlace: SavePlaceUseCase, deletePlace: DeletePlaceUseCase,
+        movePlace: MovePlaceUseCase, scheduleWishlist: ScheduleWishlistItemsUseCase, toggleVote: TogglePlaceVoteUseCase,
+        addDay: AddTripDayUseCase, itinerary: any ItineraryRepository, trips: any TripRepository,
+        members: any MembersRepository, connectivity: any Connectivity
+    ) {
+        self.observeItinerary = observeItinerary
+        self.savePlace = savePlace
+        self.deletePlace = deletePlace
+        self.movePlace = movePlace
+        self.scheduleWishlist = scheduleWishlist
+        self.toggleVote = toggleVote
+        self.addDay = addDay
+        self.itinerary = itinerary
+        self.trips = trips
+        self.members = members
+        self.connectivity = connectivity
+    }
+}
+
+/// Every navigation leaving a screen of this feature; the App owns stacks and modals.
+public struct ItineraryNavigation {
+    /// Push / present another screen of this feature (place, add/edit form, wishlist, tab at a day).
+    let open: @MainActor (ItineraryRoute) -> Void
+    /// Day budget chip → "Khoản dự kiến" sheet of FeatureExpense filtered to the day.
+    let openDayBudget: @MainActor (TripID, DayID) -> Void
+    /// "Đặt ngày" → SCR-004 edit (FeatureTrips).
+    let openTripEdit: @MainActor (TripID) -> Void
+    /// Sync tag of a place → SCR-025 focused on the trip.
+    let openSyncStatus: @MainActor (TripID) -> Void
+    /// Back / dismiss the current screen (after save, delete, X).
+    let close: @MainActor () -> Void
+
+    public init(
+        open: @escaping @MainActor (ItineraryRoute) -> Void,
+        openDayBudget: @escaping @MainActor (TripID, DayID) -> Void,
+        openTripEdit: @escaping @MainActor (TripID) -> Void,
+        openSyncStatus: @escaping @MainActor (TripID) -> Void,
+        close: @escaping @MainActor () -> Void
+    ) {
+        self.open = open
+        self.openDayBudget = openDayBudget
+        self.openTripEdit = openTripEdit
+        self.openSyncStatus = openSyncStatus
+        self.close = close
+    }
+}
+
+@MainActor @ViewBuilder
+public func itineraryView(
+    _ route: ItineraryRoute, dependencies: ItineraryDependencies, navigation: ItineraryNavigation
+) -> some View {
+    switch route {
+    case .tab(let tripId, let day):
+        ItineraryView(
+            viewModel: ItineraryViewModel(tripId: tripId, initialDay: day, dependencies: dependencies),
+            navigation: navigation
+        )
+    case .place(let tripId, let placeId):
+        PlaceDetailView(
+            viewModel: PlaceDetailViewModel(tripId: tripId, placeId: placeId, dependencies: dependencies),
+            navigation: navigation
+        )
+    case .addItem(let tripId, let dayId, let startMinute):
+        PlaceFormView(
+            viewModel: PlaceFormViewModel(
+                tripId: tripId, mode: .create(dayId: dayId, startMinute: startMinute), dependencies: dependencies
+            ),
+            navigation: navigation
+        )
+    case .editItem(let tripId, let placeId):
+        PlaceFormView(
+            viewModel: PlaceFormViewModel(tripId: tripId, mode: .edit(placeId), dependencies: dependencies),
+            navigation: navigation
+        )
+    case .wishlist(let tripId, let targetDay, let targetStartMinute):
+        WishlistView(
+            viewModel: WishlistViewModel(
+                tripId: tripId, target: targetDay.map { WishlistTarget(dayId: $0, startMinute: targetStartMinute) },
+                dependencies: dependencies
+            ),
+            navigation: navigation
+        )
+    }
+}

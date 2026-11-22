@@ -1,0 +1,63 @@
+import CoreModel
+import CoreModelUI
+import DesignSystem
+import Foundation
+import Sync
+import TripDomain
+
+@MainActor
+final class SyncStatusViewModel: ObservableObject {
+    @Published private(set) var state: SyncStatusUiState
+    let effects = EffectQueue<SyncStatusUiEffect>()
+    private let deps: SyncDependencies
+
+    init(focusTrip: TripID?, dependencies: SyncDependencies) {
+        state = SyncStatusUiState(focusTrip: focusTrip)
+        deps = dependencies
+    }
+
+    func observe() async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { await self.observeConnectivity() }
+            group.addTask { await self.observeBlocks() }
+        }
+    }
+
+    private func observeConnectivity() async {
+        for await online in deps.connectivity.observeIsOnline() { state.isOnline = online }
+    }
+
+    private func observeBlocks() async {
+        for await (sync, trips) in combineLatest(deps.observeState(), deps.trips.observeTrips()) {
+            state.blocks = sync.trips.map { block in
+                let trip = trips.first { $0.id == block.tripId }
+                return .init(sync: block, title: trip?.title, icon: trip?.icon ?? .plane, color: trip?.color ?? .slate)
+            }
+            state.isLoading = false
+        }
+    }
+
+    func send(_ intent: SyncStatusIntent) {
+        switch intent {
+        case .editTapped(let item): effects.send(.edit(item))
+        case .discardTapped(let item): state.pendingDiscard = item
+        case .discardCancelled: state.pendingDiscard = nil
+        case .discardConfirmed: discard()
+        }
+    }
+
+    private func discard() {
+        guard let item = state.pendingDiscard, state.discardingId == nil, state.isOnline else { return }
+        state.pendingDiscard = nil
+        state.discardingId = item.id
+        let discard = deps.discard
+        Task {
+            do {
+                try await discard(item.id)
+            } catch {
+                effects.send(.error(ErrorText.e3(tr("syn_err_discard"), error: error)))
+            }
+            state.discardingId = nil
+        }
+    }
+}

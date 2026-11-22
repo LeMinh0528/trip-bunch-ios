@@ -1,0 +1,31 @@
+import CoreModel
+
+/// Session and identity. Writes are online-only (ADR-014 §2.4).
+public protocol AuthRepository: Sendable {
+    /// Current user; nil when signed out.
+    func observeSession() -> AsyncStream<User?>
+    func startGuest(displayName: String) async throws -> User
+    func signIn(googleIdToken: String) async throws -> User
+    /// Throws `AppError(.identityInUse)` with details `display_name`, `email` when the Google account exists.
+    func upgradeGuest(googleIdToken: String, transferGuestData: Bool) async throws -> User
+    func logout(allDevices: Bool) async throws
+    func deleteAccount(googleIdToken: String) async throws
+    func deleteGuestData() async throws
+}
+
+/// Profile, export and device preferences.
+public protocol UserRepository: Sendable {
+    func updateProfile(displayName: String?, defaultCurrency: CurrencyCode?) async throws
+    func observeExport() -> AsyncStream<DataExport>
+    func requestExport() async throws
+    func observeTheme() -> AsyncStream<ThemePreference>
+    func setTheme(_ theme: ThemePreference) async
+    /// Set when any request got 426 UPGRADE_REQUIRED (FR-USER-17); root navigation shows SCR-030 only.
+    func observeForceUpdate() -> AsyncStream<Bool>
+}
+
+/// Platform sign-in (Google Sign-In SDK on iOS), implemented in the App target.
+/// Throws `CancellationError` when the user closes the Google dialog (no error shown).
+public protocol IdentityProvider: Sendable {
+    @MainActor func googleIdToken() async throws -> String
+}

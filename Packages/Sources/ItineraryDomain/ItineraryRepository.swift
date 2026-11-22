@@ -1,0 +1,17 @@
+import CoreModel
+
+/// Days and places of a trip. Place, order and votes are offline-capable (outbox); days are online-only.
+public protocol ItineraryRepository: Sendable {
+    func observeDays(_ tripId: TripID) -> AsyncStream<[TripDay]>
+    /// Every place of the trip (days, Wishlist, budget items), not deleted.
+    func observePlaces(_ tripId: TripID) -> AsyncStream<[Place]>
+    /// Create when `id` is nil.
+    func savePlace(_ tripId: TripID, id: PlaceID?, draft: PlaceDraft, createdBy: MemberID) async throws -> Place
+    func deletePlace(_ id: PlaceID) async throws
+    /// Move to a day (nil = back to Wishlist) and/or set the start time (nil = "Chưa xếp giờ").
+    func movePlace(_ id: PlaceID, to dayId: DayID?, startMinute: Int?) async throws
+    /// Bulk Wishlist → day ("Chưa xếp giờ" of that day), one transaction.
+    func schedule(_ ids: [PlaceID], to dayId: DayID) async throws
+    func setVote(_ id: PlaceID, member: MemberID, isOn: Bool) async throws
+    func addDay(_ tripId: TripID) async throws
+}

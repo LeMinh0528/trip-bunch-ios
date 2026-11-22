@@ -1,0 +1,205 @@
+import CoreModel
+import CoreModelUI
+import DesignSystem
+import ItineraryDomain
+import SwiftUI
+
+/// SCR-029 entry.
+struct WishlistView: View {
+    @StateObject private var viewModel: WishlistViewModel
+    let navigation: ItineraryNavigation
+    @State private var snackbar: SnackbarMessage?
+
+    init(viewModel: @autoclosure @escaping () -> WishlistViewModel, navigation: ItineraryNavigation) {
+        _viewModel = StateObject(wrappedValue: viewModel())
+        self.navigation = navigation
+    }
+
+    var body: some View {
+        WishlistScreen(state: viewModel.state, onIntent: viewModel.send)
+            .snackbar($snackbar)
+            .task { await viewModel.observe() }
+            .task {
+                for await effect in viewModel.effects.stream() {
+                    switch effect {
+                    case .navigate(let route): navigation.open(route)
+                    case .close: navigation.close()
+                    case .moved(let text, let trip, let day):
+                        snackbar = SnackbarMessage(text, actionTitle: tr("wsh_moved_view")) {
+                            navigation.open(.tab(trip, day: day))
+                        }
+                    case .snackbar(let text): snackbar = SnackbarMessage(text, style: .error)
+                    }
+                }
+            }
+    }
+}
+
+struct WishlistScreen: View {
+    let state: WishlistUiState
+    let onIntent: (WishlistIntent) -> Void
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(AppColor.background)
+            .topBar(title, subtitle: subtitle)
+            .navigationBarBackButtonHidden(state.isSelecting)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    if state.isSelecting {
+                        TopBarIconButton(Icon.close, accessibilityLabel: tr("wsh_exit_selection")) { onIntent(.exitSelection) }
+                    }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if !state.isSelecting && state.canSelect {
+                        SmallButton(tr("wsh_select")) { onIntent(.startSelection) }
+                    }
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if state.canAdd && state.phase == .content {
+                    ExtendedFab(tr("action_more")) { onIntent(.add) }.padding(Spacing.lg)
+                }
+            }
+            .safeAreaInset(edge: .bottom) { if state.isSelecting { selectionBar } }
+            .sheet(isPresented: Binding(get: { state.isSortSheetOpen }, set: { if !$0 { onIntent(.closeSort) } })) {
+                SortSheet(sort: state.sort, onIntent: onIntent)
+            }
+            .sheet(isPresented: Binding(get: { state.isCategorySheetOpen }, set: { if !$0 { onIntent(.closeCategory) } })) {
+                CategoryPickerSheet(selected: state.category, allTitle: tr("flt_category_all"),
+                                    onSelect: { onIntent(.setCategory($0)) }, onClose: { onIntent(.closeCategory) })
+                    .fullHeightSheet()
+            }
+            .sheet(isPresented: Binding(get: { state.isDayPickerOpen }, set: { if !$0 { onIntent(.closeDayPicker) } })) {
+                DayPickerSheet(
+                    title: tr("wsh_pick_day", ["n": String(state.selected.count)]),
+                    options: (state.snapshot?.overview.days ?? []).map { .init(day: $0.day, placeCount: $0.timeline.placeCount) },
+                    hint: tr("wsh_pick_day_hint"),
+                    confirmTitle: { tr("wsh_pick_day_confirm", ["k": String($0.index)]) },
+                    onConfirm: { onIntent(.pickDay($0)) }, onClose: { onIntent(.closeDayPicker) }
+                )
+            }
+    }
+
+    private var title: String {
+        state.isSelecting ? tr("wsh_selected_count", ["n": String(state.selected.count)]) : tr("iti_wishlist_title")
+    }
+
+    private var subtitle: String {
+        state.isSelecting ? tr("wsh_selected_sub", ["m": String(state.allPending.count)])
+            : tr("wsh_count", ["n": String(state.allPending.count)])
+    }
+
+    @ViewBuilder private var content: some View {
+        switch state.phase {
+        case .loading: LoadingState()
+        case .missing: ErrorState(title: tr("trd_err_load_title"), message: tr("trd_err_load_server"), onRetry: nil)
+        case .content:
+            if let snapshot = state.snapshot { list(snapshot) }
+        }
+    }
+
+    private func list(_ snapshot: ItinerarySnapshot) -> some View {
+        ScreenBody {
+            if !state.isSelecting { WishlistFilters(state: state, onIntent: onIntent) }
+            if state.allPending.isEmpty {
+                EmptyState(illustration: Illustration(Icon.heart, satellites: [Icon.pin, Icon.users]), title: tr("wsh_empty")) {
+                    if state.canAdd { PrimaryButton(tr("wsh_add")) { onIntent(.add) } }
+                }
+            } else {
+                SectionHeader(tr("wsh_section_pending"))
+                ForEach(state.pending) { place in
+                    WishlistCard(
+                        place: place, snapshot: snapshot,
+                        mode: state.isSelecting ? .selecting(isSelected: state.selected.contains(place.id))
+                            : .normal(canVote: state.permissions?.canVote == true && state.me?.isPlaceholder == false),
+                        onTap: { onIntent(state.isSelecting ? .toggleSelect(place.id) : .openPlace(place.id)) },
+                        onVote: { onIntent(.toggleVote(place.id)) }
+                    )
+                }
+            }
+            if !state.scheduled.isEmpty {
+                Button { onIntent(.toggleScheduled) } label: {
+                    SectionHeader(tr("wsh_section_scheduled_count", ["n": String(state.scheduled.count)])) {
+                        Image(systemName: state.isScheduledExpanded ? Icon.chevronUp : Icon.chevronDown)
+                            .foregroundStyle(AppColor.onSurfaceMuted)
+                    }
+                }
+                .buttonStyle(.plain)
+                if state.isScheduledExpanded {
+                    ForEach(state.scheduled) { place in
+                        WishlistCard(place: place, snapshot: snapshot, mode: .scheduled(snapshot.day(place.dayId)),
+                                     onTap: { if !state.isSelecting { onIntent(.openPlace(place.id)) } }, onVote: {})
+                    }
+                }
+            }
+        }
+    }
+
+    private var selectionBar: some View {
+        StickyFooter {
+            let title = state.targetDay.map { day in
+                tr("wsh_move_to_slot", ["time": DateText.clock(minutes: state.target?.startMinute ?? 0), "n": String(day.index)])
+            } ?? tr("wsh_move", ["n": String(state.selected.count)])
+            PrimaryButton(title, icon: Icon.calendarAdd, isLoading: state.isWriting) { onIntent(.confirmSelection) }
+                .disabled(state.selected.isEmpty)
+        }
+    }
+}
+
+/// "Phổ biến ▾" · "Của tôi" · "Danh mục ▾" (one row, no horizontal scroll).
+private struct WishlistFilters: View {
+    let state: WishlistUiState
+    let onIntent: (WishlistIntent) -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.sm) {
+            Chip(tr(state.sort == .popular ? "wsh_sort_votes" : "wsh_sort_newest"), trailingIcon: Icon.chevronDown) { onIntent(.openSort) }
+            Chip(tr("wsh_filter_mine"), isSelected: state.mineOnly) { onIntent(.toggleMine) }
+            if let category = state.category {
+                Chip(category.label, isSelected: true, trailingIcon: Icon.close) { onIntent(.setCategory(nil)) }
+            } else {
+                Chip(tr("flt_category"), trailingIcon: Icon.chevronDown) { onIntent(.openCategory) }
+            }
+        }
+    }
+}
+
+private struct SortSheet: View {
+    let sort: WishlistSort
+    let onIntent: (WishlistIntent) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            option(.popular, title: tr("wsh_sort_votes"), hint: tr("wsh_sort_votes_hint"))
+            RowDivider()
+            option(.newest, title: tr("wsh_sort_newest"), hint: nil)
+        }
+        .padding(Spacing.lg)
+        .shortSheet()
+    }
+
+    private func option(_ value: WishlistSort, title: String, hint: String?) -> some View {
+        Button { onIntent(.setSort(value)) } label: {
+            HStack(spacing: Spacing.md) {
+                RadioIndicator(isOn: sort == value)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).typeStyle(.body)
+                    if let hint { Text(hint).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted) }
+                }
+                Spacer()
+            }
+            .foregroundStyle(AppColor.onSurface)
+            .frame(minHeight: TouchTarget.row)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+#Preview("Loading") { NavigationStack { WishlistScreen(state: PreviewData.wishlistLoading, onIntent: { _ in }) } }
+#Preview("Owner") { NavigationStack { WishlistScreen(state: PreviewData.wishlistOwner, onIntent: { _ in }) } }
+#Preview("Participant") { NavigationStack { WishlistScreen(state: PreviewData.wishlistParticipant, onIntent: { _ in }) } }
+#Preview("Selection") { NavigationStack { WishlistScreen(state: PreviewData.wishlistSelecting, onIntent: { _ in }) } }
+#Preview("Empty") { NavigationStack { WishlistScreen(state: PreviewData.wishlistEmpty, onIntent: { _ in }) } }
