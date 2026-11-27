@@ -51,7 +51,6 @@ struct HistoryScreen: View {
 
     var body: some View {
         content
-            .background(AppColor.background)
             .topBar(tr("his_title"))
             .sheet(isPresented: Binding(get: { state.showsActorPicker }, set: { if !$0 { onIntent(.dismissActorPicker) } })) {
                 ActorPickerSheet(members: state.members, selected: state.filter.actorMemberId) { onIntent(.selectActor($0)) }
@@ -60,11 +59,13 @@ struct HistoryScreen: View {
 
     @ViewBuilder private var content: some View {
         if state.isLoading {
-            LoadingState()
+            LoadingState().frame(maxHeight: .infinity, alignment: .top).contentTray()
         } else if let error = state.loadError, state.entries.isEmpty {
             ErrorState(
                 title: tr("his_err_load_title"), message: ErrorText.loadBody(AppError(error)), retryTitle: tr("his_retry")
             ) { onIntent(.retry) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentTray()
         } else {
             ScreenBody {
                 HistoryFilterBar(
@@ -73,7 +74,7 @@ struct HistoryScreen: View {
                 )
                 if state.isStale { Banner(tr("his_offline_banner"), style: .warning) }
                 if state.entries.isEmpty {
-                    EmptyState(illustration: Illustration(Icon.history), title: tr("his_empty"))
+                    EmptyState(illustration: Illustration(.emptyArchive), title: tr("his_empty"))
                 }
                 ForEach(state.sections) { section in
                     SectionHeader(dayTitle(section.date))

@@ -1,69 +1,120 @@
 import SwiftUI
 import UIKit
 
-/// Semantic colours from `tokens.json` (`color.light` / `color.dark`), resolved per trait collection.
+/// Material 3 colour roles of `tokens.json` (`color.light` / `color.dark`), resolved per trait collection.
+/// The roles themselves are generated into `ColorTokens.swift` (`scripts/gen_tokens.py`); this file only holds the
+/// derived values DESIGN.md builds from them (opacities and mixes of a role, never a new hex), light and dark
+/// (DESIGN "Giao diện tối").
 public enum AppColor {
-    public static let primary = dynamic(0x0F5257, 0x5FB8B0)
-    public static let primaryContainer = dynamic(0xDDEBEA, 0x123B3D)
-    public static let onPrimary = dynamic(0xFFFFFF, 0x062625)
-    public static let onPrimaryMuted = dynamic(0xB9D3D1, 0x9CC9C4)
-    public static let onPrimaryContainer = dynamic(0x0B3F43, 0xCDE7E4)
-    public static let background = dynamic(0xF3F6F6, 0x0D1515)
-    public static let surface = dynamic(0xFFFFFF, 0x162120)
-    public static let onSurface = dynamic(0x13201F, 0xE6EEED)
-    public static let onSurfaceMuted = dynamic(0x5F6E6D, 0x9AABA9)
-    public static let outline = dynamic(0xE3EAEA, 0x26332F)
-    public static let positive = dynamic(0x0B7F3D, 0x3FCB7A)
-    public static let negative = dynamic(0xD13438, 0xFF7A7E)
-    public static let negativeContainer = dynamic(0xFDECEC, 0x3A1D1E)
-    public static let warning = dynamic(0xF5A524, 0xF5B544)
-    public static let warningContainer = dynamic(0xFFF3DC, 0x3A2C10)
-    public static let onWarningContainer = dynamic(0x7A4B00, 0xFFD98A)
-    public static let visited = dynamic(0x0B7F3D, 0x3FCB7A)
-    /// Design-system gap: modal scrim rgba(11,30,29,.45) from DESIGN.md, not yet in tokens.json.
-    public static let scrim = Color(red: 11 / 255, green: 30 / 255, blue: 29 / 255).opacity(0.45)
-    /// Design-system gap: unchecked radio/checkbox stroke #B8C6C5 (DESIGN.md).
-    public static let controlStroke = dynamic(0xB8C6C5, 0x4A5A58)
+    private typealias C = Tokens.Component
 
-    /// `color.trip.*` (proposal values, tokens.json).
-    public static func trip(_ key: TripTint) -> Color {
-        let hex: UInt32 = switch key {
-        case .red: 0xE5484D
-        case .orange: 0xE0892B
-        case .amber: 0xEE9A1A
-        case .yellow: 0xE2B203
-        case .lime: 0x7CB518
-        case .green: 0x2E9E5B
-        case .emerald: 0x0F9F74
-        case .teal: 0x1A9C93
-        case .cyan: 0x0EA5C6
-        case .sky: 0x3B9AE8
-        case .blue: 0x2F6FED
-        case .indigo: 0x4F5BD5
-        case .violet: 0x7C5CDB
-        case .purple: 0xA24FCF
-        case .fuchsia: 0xC944B8
-        case .pink: 0xD9468C
-        case .rose: 0xE25A73
-        case .brown: 0x9A6B4A
-        case .slate: 0x5D7287
-        case .graphite: 0x3C4448
-        }
-        return Color(uiColor: UIColor(hex: hex))
+    /// Secondary line on primary surfaces (profile card, invite button): on-primary 78 %.
+    public static let onPrimaryMuted = alpha(onPrimary, C.Invite.mutedMix, dark: C.Invite.mutedMix)
+    /// Modal scrim: `scrim` at 32 % (dark 56 %) — dialogs, sheets, open FAB menu.
+    public static let scrimOverlay = alpha(scrim, 0.32, dark: Tokens.Elevation.Dark.scrim)
+    /// Segmented track placed on the content tray: primary 9 % (dark 8 %).
+    public static let segmentTrack = alpha(primary, C.Segmented.trayTint, dark: C.Segmented.trayTintDark)
+    /// Inner 1pt ring of the segmented track on the tray: primary 14 % (dark 16 %).
+    public static let segmentTrackStroke = alpha(primary, C.Segmented.trayRing, dark: C.Segmented.trayRingDark)
+    /// Segmented track inside the header band: white 62 % (dark: black 28 %, `segmented.bandAlphaDark`).
+    public static let segmentTrackOnBand = dynamic(0xFFFFFF, 0x000000, lightAlpha: C.Segmented.bandAlpha, darkAlpha: 0.28)
+    /// Segmented track inside a card or sheet: white with an outline-variant ring (dark: surface).
+    public static let segmentTrackInCard = pick(surfaceContainerLowest, surface)
+    /// Field with an error: error-container 35 % (dark 22 %) over the card.
+    public static let fieldErrorFill = alpha(errorContainer, C.TextField.errorWash, dark: C.TextField.errorWashDark)
+    /// Disabled filled button: on-surface 10 % (dark 12 %) container, 38 % content (`stateLayer`).
+    public static let disabledContainer = alpha(onSurface, 0.10, dark: 0.12)
+    public static let disabledContent = onSurface.opacity(0.38)
+    /// Rejected-sync row tint (E5): error-container 40 %.
+    public static let rejectedRow = errorContainer.opacity(0.40)
+    /// Guest sign-in card: warning-container 45 % over the card.
+    public static let guestCard = warningContainer.opacity(C.GuestCard.warningMix)
+    /// Danger row tile (delete, leave): error-container (dark: 60 % over the card).
+    public static let dangerTile = alpha(errorContainer, 1, dark: 0.60)
+    /// Favourite star when on (DESIGN "Thẻ chuyến đi": `tripCard.favoriteStarColor` = trip amber).
+    public static let favorite = trip(.amber)
+
+    /// Dialog card: white (dark: surface-container-high).
+    public static let dialogSurface = pick(surfaceContainerLowest, surfaceContainerHigh)
+    /// Secondary / Huỷ pill of a dialog: surface-container-high (dark: highest).
+    public static let dialogSecondary = pick(surfaceContainerHigh, surfaceContainerHighest)
+    /// Icon tile of a dialog and the front tile of illustrations: white (dark: surface-container-highest).
+    public static let raisedTile = pick(surfaceContainerLowest, surfaceContainerHighest)
+    /// Pressed / focused ⋯ menu item: surface-container-low (dark: highest).
+    public static let menuItemPressed = pick(surfaceContainerLow, surfaceContainerHighest)
+    /// Unselected cell of a picker grid on a sheet (icon picker): surface (dark: surface-container-high).
+    public static let pickerCell = pick(surface, surfaceContainerHigh)
+    /// Settings profile card: primary block (dark: primary-container, primary is too bright for a big block).
+    public static let profileCard = pick(primary, primaryContainer)
+    public static let onProfileCard = pick(onPrimary, onPrimaryContainer)
+    /// Light rim of dialogs, menus and sheets in dark (`elevation.dark.overlayRim`); clear in light.
+    public static let overlayRim = dynamic(0xFFFFFF, 0xFFFFFF, lightAlpha: 0, darkAlpha: Tokens.Elevation.Dark.overlayRimAlpha)
+
+    /// Floating navigation bar: warning-container 14 % over surface-container-lowest, warm cream (dark:
+    /// surface-container-high) — `component.navigationBar.background`.
+    /// Guest banner (SCR-003): secondary container 55 % over the lowest surface (dark: 40 % over surface container).
+    public static let guestBanner = blend(pick(surfaceContainerLowest, surfaceContainer), secondaryContainer, 0.55, dark: 0.40)
+    public static let navigationBar = pick(blend(surfaceContainerLowest, warningContainer, 0.14, dark: 0.14), surfaceContainerHigh)
+    /// Shadow tone of the navigation bar: deep teal `#00282C` (dark: black).
+    static let navigationBarShadow = dynamic(0x00282C, 0x000000)
+
+    /// Snackbar error icon on the inverse surface (`inverseError`).
+    public static let snackbarAlert = inverseError
+
+    /// `color.trip.*` (proposal values); graphite and slate are lifted in dark (`trip.dark`).
+    public static func trip(_ key: TripTint) -> Color { dynamic(key.hex, key.darkHex) }
+
+    /// Trip icon tile: 16 % of the trip colour over white (dark: 26 % over the card) — `assets.tripIcons.containerMix`.
+    public static func tripContainer(_ key: TripTint) -> Color {
+        blend(card, trip(key), Tokens.TripIcon.ContainerMix.light, dark: Tokens.TripIcon.ContainerMix.dark)
     }
 
-    /// `containerMix`: 16 % of the trip colour over surface.
-    public static func tripContainer(_ key: TripTint) -> Color { trip(key).opacity(0.16) }
-
-    private static func dynamic(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+    /// Trip icon glyph: 72 % trip colour + 28 % black (dark: 62 % + 38 % white) — `assets.tripIcons.glyphMix`.
+    public static func tripGlyph(_ key: TripTint) -> Color {
+        let base = trip(key)
+        let tone = dynamic(0x000000, 0xFFFFFF)
+        return blend(base, tone, 0.28, dark: 0.38)
     }
-}
 
-/// The 20 `color.trip.*` tokens. Same keys as the trip colour of the domain; the app maps one to the other.
-public enum TripTint: String, Sendable, CaseIterable {
-    case red, orange, amber, yellow, lime, green, emerald, teal, cyan, sky
-    case blue, indigo, violet, purple, fuchsia, pink, rose, brown, slate, graphite
+    // MARK: - Builders
+
+    static func dynamic(_ light: UInt32, _ dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
+        Color(uiColor: UIColor {
+            $0.userInterfaceStyle == .dark
+                ? UIColor(hex: dark).withAlphaComponent(darkAlpha) : UIColor(hex: light).withAlphaComponent(lightAlpha)
+        })
+    }
+
+    /// `base` at `light` opacity, or `dark` opacity in dark mode.
+    static func alpha(_ base: Color, _ light: CGFloat, dark: CGFloat) -> Color {
+        let ui = UIColor(base)
+        return Color(uiColor: UIColor { trait in
+            ui.resolvedColor(with: trait).withAlphaComponent(trait.userInterfaceStyle == .dark ? dark : light)
+        })
+    }
+
+    /// One role in light, another in dark.
+    static func pick(_ light: Color, _ dark: Color) -> Color {
+        let lightUI = UIColor(light), darkUI = UIColor(dark)
+        return Color(uiColor: UIColor { trait in
+            (trait.userInterfaceStyle == .dark ? darkUI : lightUI).resolvedColor(with: trait)
+        })
+    }
+
+    /// Opaque mix: `over` at `light` share over `base` (`dark` share in dark mode).
+    static func blend(_ base: Color, _ over: Color, _ light: CGFloat, dark: CGFloat) -> Color {
+        let baseUI = UIColor(base), overUI = UIColor(over)
+        return Color(uiColor: UIColor { trait in
+            let share = trait.userInterfaceStyle == .dark ? dark : light
+            var b = (r: CGFloat(0), g: CGFloat(0), b: CGFloat(0), a: CGFloat(0))
+            var o = b
+            baseUI.resolvedColor(with: trait).getRed(&b.r, green: &b.g, blue: &b.b, alpha: &b.a)
+            overUI.resolvedColor(with: trait).getRed(&o.r, green: &o.g, blue: &o.b, alpha: &o.a)
+            return UIColor(
+                red: b.r + (o.r - b.r) * share, green: b.g + (o.g - b.g) * share, blue: b.b + (o.b - b.b) * share, alpha: 1
+            )
+        })
+    }
 }
 
 extension UIColor {

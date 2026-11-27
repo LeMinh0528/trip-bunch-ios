@@ -105,6 +105,15 @@ public enum TimelineLayout {
         )
     }
 
+    /// Where the start-time wheel opens for an item without a start (SCR-007): end of the last timed place of `dayId`
+    /// rounded up to 5 min (≤ 23:55); 09:00 for the Wishlist (nil) or a day with nothing timed.
+    public static func suggestedStartMinute(_ places: [Place], dayId: DayID?) -> Int {
+        let timed = places.filter { dayId != nil && $0.dayId == dayId && $0.kind == .place && $0.startMinute != nil }
+        guard let last = timed.max(by: { ($0.startMinute ?? 0, end(of: $0)) < ($1.startMinute ?? 0, end(of: $1)) })
+        else { return 9 * 60 }
+        return min((end(of: last) + 4) / 5 * 5, 23 * 60 + 55)
+    }
+
     private static func end(of place: Place) -> Int {
         (place.startMinute ?? 0) + (place.durationMinutes ?? missingDurationMinutes)
     }

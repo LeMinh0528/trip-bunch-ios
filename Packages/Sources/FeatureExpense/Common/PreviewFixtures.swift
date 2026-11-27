@@ -70,7 +70,7 @@ enum PreviewFixtures {
     }
 
     static var plannedBudget: PlannedBudget {
-        let day = TripDay(id: DayID("d2"), tripId: tripId, date: LocalDate(year: 2026, month: 12, day: 13), index: 2, title: "Langbiang")
+        let day = TripDay(id: DayID("d2"), tripId: tripId, date: LocalDate(year: 2026, month: 12, day: 13), index: 2)
         let places = [
             Place(id: PlaceID("pl1"), tripId: tripId, dayId: day.id, position: 0, name: "Đỉnh Langbiang", category: .sight,
                   estimatedCosts: [EstimatedCost(label: "Vé vào cổng", amount: Money(30_000, .vnd), type: .perPerson)],

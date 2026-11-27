@@ -10,6 +10,7 @@ public struct AppLogo: View {
             .scaledToFit()
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: size * 0.2237, style: .continuous))
+            .elevation(.appIcon, cornerRadius: size * 0.2237)
             .accessibilityHidden(true)
     }
 }

@@ -15,8 +15,9 @@ struct DayTimelineView: View {
     let placeTotal: (Place) -> Int64?
     let onIntent: (ItineraryIntent) -> Void
 
-    private let hourHeight: CGFloat = 60
-    private let gutter: CGFloat = 48
+    /// wireframe `.tl.v2`: 44pt per hour, 40pt hour gutter.
+    private let hourHeight: CGFloat = 44
+    private let gutter: CGFloat = 40
     private var pointsPerMinute: CGFloat { hourHeight / 60 }
 
     /// [min(07:00, earliest start), max(22:00, latest end)] in whole hours (SCR-005 §1.1).
@@ -76,10 +77,11 @@ struct DayTimelineView: View {
         ForEach(startHour..<endHour, id: \.self) { hour in
             HStack(alignment: .top, spacing: Spacing.sm) {
                 Text(DateText.clock(minutes: hour * 60))
-                    .typeStyle(.micro)
-                    .foregroundStyle(AppColor.onSurfaceMuted)
+                    .typeStyle(.labelSmall)
+                    .foregroundStyle(AppColor.outline)
+                    .fixedSize()  // one line: 12pt "07:00" may run into the 8pt gap rather than wrap
                     .frame(width: gutter - Spacing.sm, alignment: .leading)
-                Rectangle().fill(AppColor.outline).frame(height: 1)
+                DashedRule().stroke(AppColor.outlineVariant, style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1)
             }
             .frame(width: width, alignment: .topLeading)
             .offset(y: CGFloat(hour - startHour) * hourHeight)
@@ -93,10 +95,15 @@ struct DayTimelineView: View {
             let minute = Self.minuteOfDay(context.date, timeZone: timeZone)
             let label = DateText.time(context.date, timeZone: timeZone)
             if minute >= startHour * 60 && minute <= endHour * 60 {
-                HStack(spacing: Spacing.xs) {
-                    Text(label).typeStyle(.micro).foregroundStyle(AppColor.negative).frame(width: gutter - Spacing.xs, alignment: .leading)
-                    Circle().fill(AppColor.negative).frame(width: 6, height: 6)
-                    Rectangle().fill(AppColor.negative).frame(height: 1.5)
+                HStack(spacing: 0) {
+                    Text(label)
+                        .typeStyle(.labelSmall)
+                        .foregroundStyle(AppColor.onError)
+                        .padding(.horizontal, 5)
+                        .background(AppColor.error, in: RoundedRectangle(cornerRadius: 6))
+                        .frame(width: gutter, alignment: .leading)
+                    Circle().fill(AppColor.error).frame(width: 8, height: 8)
+                    Rectangle().fill(AppColor.error).frame(height: 2)
                 }
                 .frame(width: width)
                 .offset(y: CGFloat(minute - startHour * 60) * pointsPerMinute - 6)
@@ -114,7 +121,17 @@ struct DayTimelineView: View {
     }
 }
 
-/// Narrow "+n mục" block over the overlapping range.
+/// Horizontal dashed hour line.
+private struct DashedRule: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
+    }
+}
+
+/// Narrow "+n mục" block over the overlapping range: secondary-container, outline-variant ring, 12pt corners.
 private struct OverflowBlockView: View {
     let count: Int
     let action: () -> Void
@@ -122,12 +139,13 @@ private struct OverflowBlockView: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 0) {
-                Text(tr("iti_overlap_more", ["n": String(count)])).typeStyle(.bodyStrong)
-                Text(tr("iti_more_items")).typeStyle(.micro)
+                Text(tr("iti_overlap_more", ["n": String(count)])).typeStyle(.titleMedium)
+                Text(tr("iti_more_items")).typeStyle(.labelSmall)
             }
-            .foregroundStyle(AppColor.onPrimaryContainer)
+            .foregroundStyle(AppColor.onSecondaryContainer)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AppColor.primaryContainer, in: RoundedRectangle(cornerRadius: Radius.sm))
+            .background(AppColor.secondaryContainer, in: RoundedRectangle(cornerRadius: Radius.md))
+            .overlay(RoundedRectangle(cornerRadius: Radius.md).strokeBorder(AppColor.outlineVariant, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tr("iti_overflow_a11y", ["n": String(count)]))

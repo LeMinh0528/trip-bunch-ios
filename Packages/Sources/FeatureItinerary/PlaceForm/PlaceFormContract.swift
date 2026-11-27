@@ -23,10 +23,17 @@ struct CostLineInput: Identifiable, Equatable {
 }
 
 struct PlaceFormUiState: Equatable {
+    enum TimeSheet: Hashable, Identifiable {
+        case start, duration
+        var id: Self { self }
+    }
+
     var phase: LoadPhase = .loading
     var mode: PlaceFormMode
     var trip: Trip?
     var days: [TripDay] = []
+    /// All places of the trip, for where the start wheel opens.
+    var places: [Place] = []
     var editing: Place?
     var kind: PlaceKind = .place
     /// nil ⇒ Wishlist.
@@ -45,9 +52,13 @@ struct PlaceFormUiState: Equatable {
     var isCategorySheetOpen = false
     var currencyPickerLine: UUID?
     var isConfirmingDelete = false
+    var isDiscardConfirmVisible = false
+    var timeSheet: TimeSheet?
 
     var isOwner: Bool { trip?.isOwner == true }
     var isEdit: Bool { editing != nil }
+    /// Unsaved changes since the form opened (closing then asks PSR-11).
+    var isDirty: Bool { phase == .content && initialDraft != nil && draft != initialDraft }
     var isBudgetItem: Bool { kind == .budgetItem }
     var isWishlistTarget: Bool { target == nil }
     var baseCurrency: CurrencyCode { trip?.baseCurrency ?? .vnd }
@@ -75,7 +86,7 @@ struct PlaceFormUiState: Equatable {
             category: isBudgetItem ? .other : category,
             address: isBudgetItem ? "" : address,
             dayId: target,
-            startMinute: isBudgetItem || isWishlistTarget ? nil : startMinute,
+            startMinute: isBudgetItem ? nil : startMinute,
             durationMinutes: isBudgetItem ? nil : durationMinutes,
             estimatedCosts: costs.map { line in
                 EstimatedCost(
@@ -89,7 +100,16 @@ struct PlaceFormUiState: Equatable {
 
     var errors: [PlaceRules.DraftError] { PlaceRules.validate(draft) }
     var urlError: Bool { errors.contains(.urlInvalid) }
-    var durationError: Bool { errors.contains(.durationInvalid) }
+    /// Always set for a place (default 1 giờ); the wheel only produces valid values.
+    var duration: Int { durationMinutes ?? 60 }
+    var endMinute: Int? { startMinute.map { min($0 + duration, 1440) } }
+    /// Where the start wheel opens: current value, else the slot that opened the form, else after the target day's
+    /// last timed place (09:00 for the Wishlist / an empty day).
+    var startSheetMinute: Int {
+        if let startMinute { return startMinute }
+        if case .create(_, let slot?) = mode { return slot }
+        return TimelineLayout.suggestedStartMinute(places, dayId: target)
+    }
     func costError(_ index: Int) -> Bool {
         guard costs.indices.contains(index), attemptedSave || costs[index].isTouched else { return false }
         return errors.contains(.costLineInvalid(index: index)) || (isBudgetItem && errors.contains(.budgetItemNeedsOneAmount))
@@ -112,6 +132,8 @@ enum PlaceFormIntent {
     case closeCategorySheet
     case setStartMinute(Int?)
     case setDuration(Int?)
+    case openTimeSheet(PlaceFormUiState.TimeSheet)
+    case closeTimeSheet
     case addCost
     case removeCost(UUID)
     case setCostLabel(UUID, String)
@@ -125,6 +147,8 @@ enum PlaceFormIntent {
     case requestDelete
     case confirmDelete
     case cancelDelete
+    case confirmDiscard
+    case cancelDiscard
 }
 
 enum PlaceFormUiEffect: Sendable {

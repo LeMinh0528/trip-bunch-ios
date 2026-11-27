@@ -52,7 +52,7 @@ extension AppNavigator {
                 }
             },
             openDayBudget: { router.present(.expense(.plannedBudget($0, dayId: $1))) },
-            openTripEdit: { router.present(.trips(.form(.edit($0)))) },
+            openTripEdit: { router.present(.trips(.form(.edit($0))), onDismiss: $1) },
             openSyncStatus: { router.push(.sync(.status(focusTrip: $0))) },
             close: { router.close() }
         )
@@ -75,7 +75,7 @@ extension AppNavigator {
         return MembersNavigation(
             showQr: { router.presentQr($0) },
             openBalance: { router.push(.expense(.balance($0, $1))) },
-            openTrip: { showTrip($0, tab: .expenses, from: router) },
+            openTrip: { showTrip($0, tab: .itinerary, from: router) },
             openJoin: { token in inJoinFlow ? router.replaceModal(with: .members(.join(token: token))) : router.present(.members(.join(token: token))) },
             openScan: { inJoinFlow ? router.replaceModal(with: .members(.scan)) : router.present(.members(.scan)) },
             openPasteLink: { inJoinFlow ? router.replaceModal(with: .members(.pasteLink)) : router.present(.members(.pasteLink)) },

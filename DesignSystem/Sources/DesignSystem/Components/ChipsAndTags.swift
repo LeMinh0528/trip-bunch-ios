@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Filter / choice chip (DESIGN "Chips"): white pill, teal when selected, optional trailing icon (▾ or ×).
+/// Filter chip (wireframe `.chip`): 32pt pill, 14pt sides, outline-variant border, Label Large on-surface-variant,
+/// 16pt icons; selected (`.chip.on`): primary fill, on-primary text, leading ✓ 18pt, 10pt leading padding.
 public struct Chip: View {
     private let title: String
     private let isSelected: Bool
@@ -20,89 +21,98 @@ public struct Chip: View {
     }
 
     public var body: some View {
+        let shape = Capsule()
         Button(action: action) {
-            HStack(spacing: Spacing.xs) {
-                if let leadingIcon { Image(systemName: leadingIcon).imageScale(.small) }
-                Text(title).typeStyle(isSelected ? .label : .caption).lineLimit(1)
-                if let trailingIcon { Image(systemName: trailingIcon).imageScale(.small) }
+            HStack(spacing: Spacing.sm) {
+                if isSelected {
+                    Image(systemName: Icon.check).font(.system(size: ComponentSize.iconButtonLabel, weight: .medium))
+                } else if let leadingIcon {
+                    Image(systemName: leadingIcon).font(.system(size: ComponentSize.iconChip))
+                }
+                Text(title).typeStyle(.labelLarge).lineLimit(1)
+                if let trailingIcon { Image(systemName: trailingIcon).font(.system(size: ComponentSize.iconChip)) }
             }
-            .padding(.horizontal, Spacing.md)
-            .frame(minHeight: 32)
-            .foregroundStyle(isSelected ? AppColor.onPrimary : AppColor.onSurface)
-            .background(isSelected ? AppColor.primary : AppColor.surface, in: Capsule())
-            .overlay { if !isSelected { Capsule().stroke(AppColor.outline, lineWidth: 1) } }
+            .padding(.leading, isSelected || leadingIcon != nil ? 10 : 14)
+            .padding(.trailing, 14)
+            .frame(minHeight: ComponentSize.chip)
+            .foregroundStyle(isSelected ? AppColor.onPrimary : AppColor.onSurfaceVariant)
+            .background(isSelected ? AppColor.primary : Color.clear, in: shape)
+            .overlay { if !isSelected { shape.strokeBorder(AppColor.outlineVariant, lineWidth: 1) } }
             .frame(minHeight: TouchTarget.minimum)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
-/// Small pill label (DESIGN "Tag"): role, status, "placeholder", "Chuyển tiền"…
+/// Status label, not tappable (DESIGN "Tag"): 24pt, 8pt corners, Label Medium; neutral secondary-container,
+/// warning warning-container, danger (rejected) error-container. `isCompact`: the 20pt / 11pt variant beside a
+/// trip name.
 public struct Tag: View {
     public enum Style: Sendable {
         case neutral, warning, danger, success
-        /// Translucent white inside the teal band.
+        /// On the header band: white 62 % (trip sync count).
         case onBand
     }
 
     private let text: String
     private let icon: String?
     private let style: Style
+    private let isCompact: Bool
 
-    public init(_ text: String, icon: String? = nil, style: Style = .neutral) {
+    public init(_ text: String, icon: String? = nil, style: Style = .neutral, isCompact: Bool = false) {
         self.text = text
         self.icon = icon
         self.style = style
+        self.isCompact = isCompact
     }
 
     public var body: some View {
-        HStack(spacing: 3) {
-            if let icon { Image(systemName: icon).imageScale(.small) }
-            Text(text).typeStyle(.micro).lineLimit(1)
+        HStack(spacing: Spacing.xs) {
+            if let icon { Image(systemName: icon).font(.system(size: isCompact ? 12 : ComponentSize.iconChip)) }
+            Text(text).typeStyle(isCompact ? .labelSmall : .labelMedium).lineLimit(1)
         }
-        .padding(.horizontal, Spacing.sm)
-        .padding(.vertical, 2)
+        .padding(.horizontal, isCompact ? 6 : Spacing.sm)
+        .frame(minHeight: isCompact ? 20 : 24)
         .foregroundStyle(colors.foreground)
-        .background(colors.background, in: Capsule())
+        .background(colors.background, in: RoundedRectangle(cornerRadius: Radius.sm))
     }
 
     private var colors: (background: Color, foreground: Color) {
         switch style {
-        case .neutral: (AppColor.primaryContainer, AppColor.onPrimaryContainer)
+        case .neutral: (AppColor.secondaryContainer, AppColor.onSecondaryContainer)
         case .warning: (AppColor.warningContainer, AppColor.onWarningContainer)
-        case .danger: (AppColor.negativeContainer, AppColor.negative)
-        case .success: (AppColor.primaryContainer, AppColor.positive)
-        case .onBand: (Color.white.opacity(0.16), AppColor.onPrimary)
+        case .danger: (AppColor.errorContainer, AppColor.onErrorContainer)
+        case .success: (AppColor.successContainer, AppColor.onSuccessContainer)
+        case .onBand: (AppColor.segmentTrackOnBand, AppColor.onSurface)
         }
     }
 }
 
-/// Red count pill (pending join requests on the Members tab); inverted inside the band.
+/// M3 badge (DESIGN "badge"): 16pt, full radius, error / on-error, Label Small.
 public struct CountBadge: View {
     private let count: Int
-    private let isOnBand: Bool
 
-    public init(_ count: Int, isOnBand: Bool = false) {
-        self.count = count
-        self.isOnBand = isOnBand
-    }
+    /// `isOnBand` is kept for callers; the M3 badge looks the same on the band.
+    public init(_ count: Int, isOnBand: Bool = false) { self.count = count }
 
     public var body: some View {
         Text(String(count))
-            .font(.system(size: 11, weight: .bold))
-            .padding(.horizontal, 6)
-            .frame(minWidth: 18, minHeight: 18)
-            .foregroundStyle(isOnBand ? AppColor.primary : Color.white)
-            .background(isOnBand ? Color.white : AppColor.negative, in: Capsule())
+            .typeStyle(.labelSmall)
+            .padding(.horizontal, Spacing.xs)
+            .frame(minWidth: 16, minHeight: 16)
+            .foregroundStyle(AppColor.onError)
+            .background(AppColor.error, in: Capsule())
     }
 }
 
 #Preview("Chips & tags") {
     VStack(alignment: .leading, spacing: Spacing.md) {
         HStack { Chip("Tất cả", isSelected: true) {}; Chip("Danh mục", trailingIcon: Icon.chevronDown) {}; Chip("Có tôi") {} }
-        HStack { Tag("Owner"); Tag("tạm tính", style: .warning); Tag("Bị từ chối", icon: Icon.alert, style: .danger); Tag("Đã chuyển", icon: Icon.check, style: .success) }
-        HStack { CountBadge(2); CountBadge(1, isOnBand: true).padding(4).background(AppColor.primary) }
+        HStack { Tag("Trưởng nhóm"); Tag("tạm tính", style: .warning); Tag("Bị từ chối", icon: Icon.alert, style: .danger) }
+        HStack { Tag("Sau 1.0.0", style: .warning, isCompact: true); CountBadge(2) }
     }
     .padding()
+    .background(AppColor.contentTray)
 }

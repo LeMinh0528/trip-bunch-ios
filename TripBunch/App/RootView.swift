@@ -1,6 +1,7 @@
 import DesignSystem
 import FeatureUpdate
 import SwiftUI
+import UIKit
 
 /// Switches the whole navigation: SCR-030 gate › onboarding (no session) › main tabs.
 struct RootView: View {
@@ -8,13 +9,25 @@ struct RootView: View {
     let navigator: AppNavigator
 
     var body: some View {
+        #if DEBUG
+        if let preview = AppModel.debugPreview {
+            preview.windowColorScheme(app.colorScheme).task { await app.observe() }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+
+    private var content: some View {
         Group {
             if app.forceUpdate {
                 // Replaces every stack; no back (SCR-030).
                 updateView(.forceUpdate, dependencies: navigator.updateDependencies)
             } else {
                 switch app.session {
-                case .loading: LoadingState().frame(maxWidth: .infinity, maxHeight: .infinity).background(AppColor.background)
+                case .loading: LoadingState().frame(maxWidth: .infinity, maxHeight: .infinity).background(AppColor.contentTray)
                 case .signedOut:
                     RouterStack(
                         router: app.onboardingRouter,
@@ -25,8 +38,46 @@ struct RootView: View {
                 }
             }
         }
-        .preferredColorScheme(app.colorScheme)
+        .windowColorScheme(app.colorScheme)
         .task { await app.observe() }
         .onOpenURL { app.handle(url: $0) }
+    }
+}
+
+extension View {
+    /// Settings › Giao diện (Theo hệ thống / Sáng / Tối): overrides the window's interface style, so sheets, covers
+    /// and UIKit colours follow too. `preferredColorScheme(nil)` does not always return to the system style after
+    /// a forced one; `.unspecified` on the window does.
+    fileprivate func windowColorScheme(_ scheme: ColorScheme?) -> some View {
+        let style: UIUserInterfaceStyle = switch scheme {
+        case .light: .light
+        case .dark: .dark
+        default: .unspecified
+        }
+        return background(WindowStyleSetter(style: style))
+    }
+}
+
+private struct WindowStyleSetter: UIViewRepresentable {
+    let style: UIUserInterfaceStyle
+
+    func makeUIView(context: Context) -> StyleView { StyleView() }
+
+    func updateUIView(_ view: StyleView, context: Context) {
+        view.style = style
+        view.apply()
+    }
+
+    final class StyleView: UIView {
+        var style: UIUserInterfaceStyle = .unspecified
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            apply()
+        }
+
+        func apply() {
+            window?.overrideUserInterfaceStyle = style
+        }
     }
 }

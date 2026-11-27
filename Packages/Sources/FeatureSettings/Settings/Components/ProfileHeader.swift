@@ -3,40 +3,27 @@ import DesignSystem
 import SwiftUI
 import UserDomain
 
-/// Profile row inside the band (SCR-024 §1.1): avatar, name (tap → edit), sign-in line; guests also get the
-/// "Guest" tag, the device-only warning and "Đăng nhập bằng Google".
+/// Profile card in the header band (SCR-024 §1.1, DESIGN "Thẻ hồ sơ Cài đặt"): initials, name, sign-in line;
+/// guests also get the "Khách" tag. Tap → edit the display name.
 struct ProfileHeader: View {
     let user: User
     let onEditName: () -> Void
-    let onUpgrade: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.md) {
-            Button(action: onEditName) {
-                HStack(spacing: Spacing.md) {
-                    MemberAvatar(name: user.displayName, seed: user.id.rawValue)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(user.displayName).typeStyle(.bodyStrong).lineLimit(1)
-                        Text(statusLine).typeStyle(.caption).foregroundStyle(AppColor.onPrimaryMuted).lineLimit(1)
-                    }
-                    Spacer(minLength: Spacing.sm)
-                    if user.isGuest { Tag(tr("prf_guest_tag"), style: .onBand) }
-                    Image(systemName: Icon.chevronRight).imageScale(.small)
+        Button(action: onEditName) {
+            ProfileCard(name: user.displayName, initials: initials, subtitle: statusLine) {
+                HStack(spacing: Spacing.sm) {
+                    if user.isGuest { Tag(tr("prf_guest_tag"), style: .warning) }  // `.tag.on-brand` = warning container
+                    Image(systemName: Icon.chevronRight).font(.system(size: ComponentSize.iconSmall))
                 }
-                .foregroundStyle(AppColor.onPrimary)
-                .frame(minHeight: TouchTarget.row)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityHint(tr("prf_display_name"))
-            if user.isGuest {
-                Label { Text(tr("prf_guest_warning")) } icon: { Image(systemName: Icon.warning) }
-                    .typeStyle(.caption)
-                    .foregroundStyle(AppColor.onPrimary)
-                GoogleButton(tr("prf_guest_sign_in_google"), action: onUpgrade)
             }
         }
+        .buttonStyle(.plain)
+        .accessibilityHint(tr("prf_display_name"))
+    }
+
+    private var initials: String {
+        user.displayName.split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }.joined().uppercased()
     }
 
     private var statusLine: String {
@@ -46,28 +33,45 @@ struct ProfileHeader: View {
     }
 }
 
-/// 3-icon appearance switch: phone = system, sun = light, moon = dark (wireframe 02).
+/// Guest sign-in card in the tray (DESIGN "Thẻ đăng nhập của Khách"): warning-container 45 % over white, warning
+/// icon tile, the device-only explanation and "Đăng nhập bằng Google" inside the card.
+struct GuestSignInCard: View {
+    let onUpgrade: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.md)
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            HStack(alignment: .top, spacing: Spacing.md) {
+                IconTile(Icon.warning, isWarning: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("prf_guest_warning")).typeStyle(.titleSmall).foregroundStyle(AppColor.onSurface)
+                    Text(tr("prf_guest_warning_body")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            GoogleButton(tr("prf_guest_sign_in_google"), action: onUpgrade)
+        }
+        .padding(Spacing.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { shape.fill(AppColor.card).overlay(shape.fill(AppColor.guestCard)) }
+        .panelShadow()
+    }
+}
+
+/// Appearance switch on the title row: phone = system, sun = light, moon = dark (DESIGN "Giao diện").
 struct ThemeSegment: View {
     let selection: ThemePreference
     let onSelect: (ThemePreference) -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(ThemePreference.allCases, id: \.self) { theme in
-                let isOn = theme == selection
-                Button { onSelect(theme) } label: {
-                    Image(systemName: Self.icon(theme))
-                        .foregroundStyle(isOn ? AppColor.onPrimaryContainer : AppColor.onSurfaceMuted)
-                        .frame(width: 40, height: 32)
-                        .background { if isOn { RoundedRectangle(cornerRadius: 9).fill(AppColor.surface) } }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Self.label(theme))
-                .accessibilityAddTraits(isOn ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(AppColor.outline, in: RoundedRectangle(cornerRadius: Radius.md))
+        let themes = ThemePreference.allCases
+        IconSegmentedControl(
+            options: themes.map { IconSegmentedControl.Option(icon: Self.icon($0), accessibilityLabel: Self.label($0)) },
+            selection: Binding(
+                get: { themes.firstIndex(of: selection) ?? 0 },
+                set: { onSelect(themes[$0]) }
+            )
+        )
     }
 
     static func icon(_ theme: ThemePreference) -> String {
@@ -85,4 +89,15 @@ struct ThemeSegment: View {
         case .dark: tr("prf_theme_dark")
         }
     }
+}
+
+#Preview("Profile & guest card") {
+    VStack(spacing: Spacing.md) {
+        ProfileHeader(user: SettingsPreviewData.minh) {}
+        ProfileHeader(user: SettingsPreviewData.huy) {}
+        GuestSignInCard {}
+        ThemeSegment(selection: .dark) { _ in }
+    }
+    .padding()
+    .background(AppColor.headerBand)
 }

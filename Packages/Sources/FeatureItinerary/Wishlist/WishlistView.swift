@@ -23,6 +23,7 @@ struct WishlistView: View {
                 for await effect in viewModel.effects.stream() {
                     switch effect {
                     case .navigate(let route): navigation.open(route)
+                    case .openTripEdit(let trip): navigation.openTripEdit(trip) { viewModel.send(.tripEditClosed) }
                     case .close: navigation.close()
                     case .moved(let text, let trip, let day):
                         snackbar = SnackbarMessage(text, actionTitle: tr("wsh_moved_view")) {
@@ -42,7 +43,7 @@ struct WishlistScreen: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(AppColor.background)
+            .background(AppColor.headerBand.ignoresSafeArea())
             .topBar(title, subtitle: subtitle)
             .navigationBarBackButtonHidden(state.isSelecting)
             .toolbar {
@@ -59,7 +60,7 @@ struct WishlistScreen: View {
             }
             .overlay(alignment: .bottomTrailing) {
                 if state.canAdd && state.phase == .content {
-                    ExtendedFab(tr("action_more")) { onIntent(.add) }.padding(Spacing.lg)
+                    ExtendedFab(tr("iti_fab_add")) { onIntent(.add) }.padding(Spacing.lg)
                 }
             }
             .safeAreaInset(edge: .bottom) { if state.isSelecting { selectionBar } }
@@ -71,13 +72,17 @@ struct WishlistScreen: View {
                                     onSelect: { onIntent(.setCategory($0)) }, onClose: { onIntent(.closeCategory) })
                     .fullHeightSheet()
             }
-            .sheet(isPresented: Binding(get: { state.isDayPickerOpen }, set: { if !$0 { onIntent(.closeDayPicker) } })) {
+            .sheet(
+                isPresented: Binding(get: { state.isDayPickerOpen }, set: { if !$0 { onIntent(.closeDayPicker) } }),
+                onDismiss: { onIntent(.dayPickerDismissed) }
+            ) {
                 DayPickerSheet(
                     title: tr("wsh_pick_day", ["n": String(state.selected.count)]),
                     options: (state.snapshot?.overview.days ?? []).map { .init(day: $0.day, placeCount: $0.timeline.placeCount) },
-                    hint: tr("wsh_pick_day_hint"),
+                    hint: state.dayPickerHint,
                     confirmTitle: { tr("wsh_pick_day_confirm", ["k": String($0.index)]) },
-                    onConfirm: { onIntent(.pickDay($0)) }, onClose: { onIntent(.closeDayPicker) }
+                    onConfirm: { onIntent(.pickDay($0)) }, onClose: { onIntent(.closeDayPicker) },
+                    onSetDates: { onIntent(.setDates) }
                 )
             }
     }
@@ -93,18 +98,20 @@ struct WishlistScreen: View {
 
     @ViewBuilder private var content: some View {
         switch state.phase {
-        case .loading: LoadingState()
-        case .missing: ErrorState(title: tr("trd_err_load_title"), message: tr("trd_err_load_server"), onRetry: nil)
+        case .loading: LoadingState().frame(maxHeight: .infinity, alignment: .top).contentTray()
+        case .missing:
+            ErrorState(title: tr("trd_err_load_title"), message: tr("trd_err_load_server"), onRetry: nil)
+                .frame(maxWidth: .infinity, maxHeight: .infinity).contentTray()
         case .content:
             if let snapshot = state.snapshot { list(snapshot) }
         }
     }
 
     private func list(_ snapshot: ItinerarySnapshot) -> some View {
-        ScreenBody {
+        ScreenBody(clearsFab: true) {
             if !state.isSelecting { WishlistFilters(state: state, onIntent: onIntent) }
             if state.allPending.isEmpty {
-                EmptyState(illustration: Illustration(Icon.heart, satellites: [Icon.pin, Icon.users]), title: tr("wsh_empty")) {
+                EmptyState(illustration: Illustration(.emptyFavorites), title: tr("wsh_empty")) {
                     if state.canAdd { PrimaryButton(tr("wsh_add")) { onIntent(.add) } }
                 }
             } else {
@@ -123,7 +130,7 @@ struct WishlistScreen: View {
                 Button { onIntent(.toggleScheduled) } label: {
                     SectionHeader(tr("wsh_section_scheduled_count", ["n": String(state.scheduled.count)])) {
                         Image(systemName: state.isScheduledExpanded ? Icon.chevronUp : Icon.chevronDown)
-                            .foregroundStyle(AppColor.onSurfaceMuted)
+                            .font(.system(size: ComponentSize.iconChip))
                     }
                 }
                 .buttonStyle(.plain)
@@ -144,7 +151,9 @@ struct WishlistScreen: View {
             } ?? tr("wsh_move", ["n": String(state.selected.count)])
             PrimaryButton(title, icon: Icon.calendarAdd, isLoading: state.isWriting) { onIntent(.confirmSelection) }
                 .disabled(state.selected.isEmpty)
+                .environment(\.buttonSize, .regular)  // `.selbar`: regular 40pt button, not the 56pt form footer
         }
+        .elevation(.selectionBar)  // `elevation.selectionBar`: 0 -4 16 ink 8 %
     }
 }
 
@@ -171,10 +180,14 @@ private struct SortSheet: View {
     let onIntent: (WishlistIntent) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            option(.popular, title: tr("wsh_sort_votes"), hint: tr("wsh_sort_votes_hint"))
-            RowDivider()
-            option(.newest, title: tr("wsh_sort_newest"), hint: nil)
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            SheetTitle(tr("wsh_sort_a11y"))
+            GroupedSection(isFlat: true) {
+                option(.popular, title: tr("wsh_sort_votes"), hint: tr("wsh_sort_votes_hint"))
+                RowDivider()
+                option(.newest, title: tr("wsh_sort_newest"), hint: nil)
+            }
+            Spacer(minLength: 0)
         }
         .padding(Spacing.lg)
         .shortSheet()
@@ -185,8 +198,8 @@ private struct SortSheet: View {
             HStack(spacing: Spacing.md) {
                 RadioIndicator(isOn: sort == value)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).typeStyle(.body)
-                    if let hint { Text(hint).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted) }
+                    Text(title).typeStyle(.bodyMedium)
+                    if let hint { Text(hint).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant) }
                 }
                 Spacer()
             }
@@ -203,3 +216,9 @@ private struct SortSheet: View {
 #Preview("Participant") { NavigationStack { WishlistScreen(state: PreviewData.wishlistParticipant, onIntent: { _ in }) } }
 #Preview("Selection") { NavigationStack { WishlistScreen(state: PreviewData.wishlistSelecting, onIntent: { _ in }) } }
 #Preview("Empty") { NavigationStack { WishlistScreen(state: PreviewData.wishlistEmpty, onIntent: { _ in }) } }
+
+#Preview("Day picker") {
+    NavigationStack {
+        WishlistScreen(state: previewVariant(PreviewData.wishlistSelecting) { $0.isDayPickerOpen = true }, onIntent: { _ in })
+    }
+}

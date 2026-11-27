@@ -66,15 +66,15 @@ struct TransferOwnerSheet: View {
     var body: some View {
         SheetScaffold(tr("tse_transfer_owner"), subtitle: tr("tse_transfer_pick"), onClose: onClose) {
             if candidates.isEmpty {
-                Text(tr("tse_transfer_empty")).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                Text(tr("tse_transfer_empty")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
             } else {
-                GroupedSection {
+                GroupedSection(isFlat: true) {
                     ForEach(candidates) { member in
                         if member.id != candidates.first?.id { RowDivider() }
                         Button { onPick(member) } label: {
                             HStack(spacing: Spacing.md) {
                                 MemberAvatar(name: member.displayName, seed: member.id.rawValue)
-                                Text(member.displayName).typeStyle(.body).foregroundStyle(AppColor.onSurface)
+                                Text(member.displayName).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
                                 Spacer()
                                 Tag(member.role.label)
                             }
@@ -104,7 +104,7 @@ struct DeleteTripSheet: View {
         } footer: {
             StickyFooter {
                 if !state.isOnline { OfflineNote(tr("tse_need_network")) }
-                PrimaryButton(tr("tse_delete"), icon: Icon.delete, isLoading: state.isSubmitting) { onIntent(.confirmDelete) }
+                PrimaryButton(tr("tse_delete"), icon: Icon.delete, isLoading: state.isSubmitting, isDestructive: true) { onIntent(.confirmDelete) }
                     .disabled(!state.deleteMatches || !state.canAct)
             }
         }

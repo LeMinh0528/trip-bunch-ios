@@ -12,23 +12,29 @@ struct UntimedTray: View {
     let onIntent: (ItineraryIntent) -> Void
 
     var body: some View {
-        Card(style: .soft, padding: Spacing.md) {
-            SectionHeader(tr("iti_untimed_group")) {
-                if canEdit { Text(tr("iti_untimed_hint")).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted) }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(tr("iti_untimed_group")).typeStyle(.titleSmall).foregroundStyle(AppColor.primary).accessibilityAddTraits(.isHeader)
+                Spacer()
+                if canEdit { Text(tr("iti_untimed_hint")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant) }
             }
             ForEach(places) { place in
                 Button { onIntent(.openPlace(place.id)) } label: {
-                    HStack(spacing: Spacing.sm) {
-                        if canEdit { Image(systemName: Icon.grip).foregroundStyle(AppColor.onSurfaceMuted) }
-                        Image(systemName: place.category.symbol).foregroundStyle(AppColor.onPrimaryContainer)
-                        Text(place.name).typeStyle(.body).lineLimit(1)
-                        Spacer(minLength: 0)
+                    HStack(spacing: 6) {
+                        if canEdit { Image(systemName: Icon.grip).font(.system(size: ComponentSize.iconMeta)).foregroundStyle(AppColor.outline) }
+                        Image(systemName: place.category.symbol).font(.system(size: ComponentSize.iconMeta)).foregroundStyle(place.category.hue.on)
+                        Text(place.name).typeStyle(.labelMedium).lineLimit(1)
                         if place.syncStatus != .synced { SyncBadge(place.syncStatus) }
                     }
+                    // wireframe `.pill`: hugs its label, 6/10/6/6 padding, 8pt corners; the 44pt touch area stays.
                     .foregroundStyle(AppColor.onSurface)
-                    .padding(.horizontal, Spacing.md)
+                    .padding(.vertical, 6)
+                    .padding(.leading, 6)
+                    .padding(.trailing, 10)
+                    .background(AppColor.card, in: RoundedRectangle(cornerRadius: Radius.sm))
+                    .panelShadow(cornerRadius: Radius.sm)
                     .frame(minHeight: TouchTarget.minimum)
-                    .background(AppColor.surface, in: Capsule())
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
@@ -36,5 +42,9 @@ struct UntimedTray: View {
                 }
             }
         }
+        .padding(.horizontal, 10)
+        .padding(.top, Spacing.sm)
+        .padding(.bottom, 10)
+        .overlay(RoundedRectangle(cornerRadius: Radius.md).strokeBorder(AppColor.outlineVariant, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
     }
 }

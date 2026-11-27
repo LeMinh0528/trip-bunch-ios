@@ -15,7 +15,8 @@ struct ChooseNameSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            Text(tr("join_who_are_you")).typeStyle(.title).accessibilityAddTraits(.isHeader)
+            Text(tr("join_who_are_you")).typeStyle(.titleCard).foregroundStyle(AppColor.onSurface).padding(.top, Spacing.sm)
+                .accessibilityAddTraits(.isHeader)
             if !placeholders.isEmpty {
                 GroupedSection {
                     ForEach(placeholders) { member in
@@ -23,7 +24,7 @@ struct ChooseNameSection: View {
                             HStack(spacing: Spacing.md) {
                                 RadioIndicator(isOn: member.id == selected)
                                 MemberAvatar(name: member.displayName, seed: member.id.rawValue)
-                                Text(member.displayName).typeStyle(.body).foregroundStyle(AppColor.onSurface)
+                                Text(member.displayName).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
                                 Spacer()
                             }
                             .frame(minHeight: TouchTarget.row)
@@ -53,5 +54,5 @@ struct ChooseNameSection: View {
         ownerName: "Trang", onSelect: { _ in }, onNewName: { _ in }
     )
     .padding()
-    .background(AppColor.background)
+    .background(AppColor.contentTray)
 }

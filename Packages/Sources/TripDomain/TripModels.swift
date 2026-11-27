@@ -26,12 +26,17 @@ public struct Trip: Identifiable, Sendable, Equatable {
     /// ≥ 1 expense → base currency locked (FR-TRIP-03).
     public var hasExpenses: Bool
     public var version: Int
+    /// Active members (`Trip.member_count`).
+    public var memberCount: Int
+    /// Up to 3 active members for the card avatars, owner first then `joined_at` (`Trip.member_preview`, SCR-003 FR-16).
+    public var memberPreview: [MemberPreview]
 
     public init(
         id: TripID, title: String, description: String, icon: TripIconKey, color: TripColorKey,
         startDate: LocalDate?, endDate: LocalDate?, destinationName: String?, timezone: String,
         baseCurrency: CurrencyCode, status: TripStatus, archivedAt: Date?, myMemberId: MemberID, myRole: MemberRole,
-        isFavorite: Bool, favoritedAt: Date?, joinURL: URL?, hasExpenses: Bool, version: Int
+        isFavorite: Bool, favoritedAt: Date?, joinURL: URL?, hasExpenses: Bool, version: Int,
+        memberCount: Int = 1, memberPreview: [MemberPreview] = []
     ) {
         self.id = id
         self.title = title
@@ -52,6 +57,8 @@ public struct Trip: Identifiable, Sendable, Equatable {
         self.joinURL = joinURL
         self.hasExpenses = hasExpenses
         self.version = version
+        self.memberCount = memberCount
+        self.memberPreview = memberPreview
     }
 
     public var timeZone: TimeZone { TimeZone(identifier: timezone) ?? .current }
@@ -80,6 +87,19 @@ public struct Trip: Identifiable, Sendable, Equatable {
     public func isPastEndDate(now: Date = Date()) -> Bool {
         guard let endDate, status == .ongoing || status == .planning, !isArchived else { return false }
         return today(now: now) > endDate
+    }
+}
+
+/// `Trip.member_preview[]` item.
+public struct MemberPreview: Sendable, Equatable, Identifiable {
+    public let id: MemberID
+    public let displayName: String
+    public let isPlaceholder: Bool
+
+    public init(id: MemberID, displayName: String, isPlaceholder: Bool) {
+        self.id = id
+        self.displayName = displayName
+        self.isPlaceholder = isPlaceholder
     }
 }
 
@@ -147,11 +167,14 @@ public struct JoinRequest: Identifiable, Sendable, Equatable {
     public let newDisplayName: String?
     public let createdAt: Date
     public var status: Status
+    /// Rejected because another request got the placeholder (`reject_reason = placeholder_taken`).
+    public var isRejectedAsTaken: Bool
 
     public init(
         id: JoinRequestID, tripId: TripID, requesterName: String, claimMemberId: MemberID?, claimName: String?,
-        newDisplayName: String?, createdAt: Date, status: Status
+        newDisplayName: String?, createdAt: Date, status: Status, isRejectedAsTaken: Bool = false
     ) {
+        self.isRejectedAsTaken = isRejectedAsTaken
         self.id = id
         self.tripId = tripId
         self.requesterName = requesterName

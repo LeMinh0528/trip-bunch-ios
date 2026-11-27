@@ -31,8 +31,8 @@ enum PreviewData {
     ]
 
     static let days = [
-        TripDay(id: day1, tripId: tripId, date: today.adding(days: -1), index: 1, title: "Đến nơi"),
-        TripDay(id: day2, tripId: tripId, date: today, index: 2, title: "Langbiang"),
+        TripDay(id: day1, tripId: tripId, date: today.adding(days: -1), index: 1),
+        TripDay(id: day2, tripId: tripId, date: today, index: 2),
         TripDay(id: day3, tripId: tripId, date: today.adding(days: 1), index: 3),
     ]
 
@@ -70,7 +70,7 @@ enum PreviewData {
         place("j", day: day2, name: "Thuê xe máy", category: .other,
               costs: [EstimatedCost(label: nil, amount: vnd(400_000), type: .total)], kind: .budgetItem),
         place("w1", day: nil, name: "Thác Datanla", duration: 180, voters: [minh]),
-        place("w2", day: nil, name: "Lẩu bò Ba Toa", category: .food, duration: 120,
+        place("w2", day: nil, name: "Lẩu bò Ba Toa", category: .food, start: 1080, duration: 120,
               costs: [EstimatedCost(label: "Suất lẩu", amount: Money(600, .usd), type: .perPerson)], by: lan,
               voters: [lan, minh, phuc]),
     ]
@@ -87,4 +87,8 @@ enum PreviewData {
     }
 
     static func overview(status: TripStatus) -> ItineraryOverview { snapshot(status: status).overview }
+
+    static var dayOptions: [DayPickerSheet.Option] {
+        overview(status: .planning).days.map { DayPickerSheet.Option(day: $0.day, placeCount: $0.timeline.placeCount) }
+    }
 }

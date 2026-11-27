@@ -56,8 +56,8 @@ public struct ItineraryNavigation {
     let open: @MainActor (ItineraryRoute) -> Void
     /// Day budget chip → "Khoản dự kiến" sheet of FeatureExpense filtered to the day.
     let openDayBudget: @MainActor (TripID, DayID) -> Void
-    /// "Đặt ngày" → SCR-004 edit (FeatureTrips).
-    let openTripEdit: @MainActor (TripID) -> Void
+    /// "Đặt ngày" / "Đặt ngày đi" → SCR-004 edit (FeatureTrips); the closure runs once that form is gone.
+    let openTripEdit: @MainActor (TripID, (@MainActor () -> Void)?) -> Void
     /// Sync tag of a place → SCR-025 focused on the trip.
     let openSyncStatus: @MainActor (TripID) -> Void
     /// Back / dismiss the current screen (after save, delete, X).
@@ -66,7 +66,7 @@ public struct ItineraryNavigation {
     public init(
         open: @escaping @MainActor (ItineraryRoute) -> Void,
         openDayBudget: @escaping @MainActor (TripID, DayID) -> Void,
-        openTripEdit: @escaping @MainActor (TripID) -> Void,
+        openTripEdit: @escaping @MainActor (TripID, (@MainActor () -> Void)?) -> Void,
         openSyncStatus: @escaping @MainActor (TripID) -> Void,
         close: @escaping @MainActor () -> Void
     ) {

@@ -39,19 +39,19 @@ struct TripCalendarScreen: View {
         content
             .topBar(tr("cal_title"))
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { SmallButton(tr("cal_today")) { onIntent(.today) } }
+                ToolbarItem(placement: .primaryAction) { SmallButton(tr("date_today")) { onIntent(.today) } }
             }
     }
 
     @ViewBuilder private var content: some View {
         if state.isLoading {
-            LoadingState().frame(maxHeight: .infinity).background(AppColor.background)
+            LoadingState().frame(maxHeight: .infinity).contentTray()
         } else if let error = state.loadError {
             ErrorState(title: tr("cal_err_load_title"), message: error) { onIntent(.retry) }
-                .frame(maxHeight: .infinity).background(AppColor.background)
+                .frame(maxHeight: .infinity).contentTray()
         } else {
             ScreenBody {
-                Card {
+                Card(padding: Spacing.xs) {
                     MonthGrid(state: state, onIntent: onIntent)
                 }
                 if let date = state.selectedDate {
@@ -60,7 +60,7 @@ struct TripCalendarScreen: View {
                 } else {
                     SectionHeader(tr("cal_upcoming"))
                     if state.upcoming.isEmpty {
-                        EmptyState(illustration: Illustration(Icon.calendar, satellites: [Icon.plane]), title: tr("cal_empty")) {
+                        EmptyState(illustration: Illustration(.emptyItinerary), title: tr("cal_empty")) {
                             PrimaryButton(tr("trl_create_trip"), icon: Icon.add) { onIntent(.createTapped) }
                         }
                     } else {
@@ -74,13 +74,11 @@ struct TripCalendarScreen: View {
     @ViewBuilder
     private func tripRows(_ trips: [Trip], emptyText: String?) -> some View {
         if trips.isEmpty, let emptyText {
-            Text(emptyText).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+            Text(emptyText).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurfaceVariant).padding(.horizontal, Spacing.xs)
         }
         ForEach(trips) { trip in
             Button { onIntent(.openTrip(trip.id)) } label: {
-                TripCard(icon: trip.icon, color: trip.color, title: trip.title, lines: [TripText.datesAndDestination(trip)]) {
-                    Tag(tag(for: trip))
-                }
+                TripCard(icon: trip.icon, color: trip.color, title: trip.title, statusTag: tag(for: trip), meta: [TripText.datesMeta(trip)])
             }
             .buttonStyle(.plain)
         }

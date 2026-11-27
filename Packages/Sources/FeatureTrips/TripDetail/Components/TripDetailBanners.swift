@@ -16,11 +16,12 @@ struct TripDetailBanners: View {
                     PromptCard(icon: Icon.archive, title: tr("trd_archived_banner"))
                 }
                 if state.showsPastEndPrompt {
-                    PromptCard(icon: Icon.flag, title: tr("trd_past_end_banner")) {
-                        HStack(spacing: Spacing.sm) {
+                    PromptCard(icon: Icon.flag, title: tr("trd_past_end_title"), message: tr("trd_past_end_body"), isWarning: true) {
+                        ButtonRow {
+                            GhostButton(tr("trf_created_later")) { onIntent(.dismissPastEnd) }
+                        } primary: {
                             PrimaryButton(tr("ext_end_trip"), isLoading: state.isEnding) { onIntent(.endTripTapped) }
                                 .disabled(!state.isOnline)
-                            GhostButton(tr("trf_created_later")) { onIntent(.dismissPastEnd) }
                         }
                         if !state.isOnline { OfflineNote(tr("ext_end_need_network")) }
                     }
@@ -33,7 +34,7 @@ struct TripDetailBanners: View {
                 }
             }
             .padding(.horizontal, Spacing.lg)
-            .padding(.top, Spacing.md)
+            .padding(.top, Spacing.lg)
         }
     }
 }

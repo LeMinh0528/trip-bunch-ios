@@ -2,7 +2,7 @@ import CoreModel
 import TripDomain
 
 enum TripFormSheet: String, Identifiable {
-    case icon, currency
+    case icon, currency, dates, timezone
     var id: String { rawValue }
 }
 
@@ -16,11 +16,21 @@ struct TripFormUiState: Equatable {
     var isDetailsExpanded: Bool
     /// Edit only: trip has expenses (FR-TRIP-03).
     var currencyLocked = false
+    /// Edit of a settling trip: start / end dates can no longer change (the rest of the form stays as is).
+    var datesLocked = false
     var isOnline = true
     var isSubmitting = false
     var isDirty = false
     var sheet: TripFormSheet?
     var isDiscardConfirmVisible = false
+    /// Edit: new dates drop days that hold places → "Chuyến đi còn n ngày" / "Bỏ ngày của chuyến đi?" before saving.
+    var shrink: UpdateTripUseCase.Shrink?
+    /// The 8 icons of the form row: picked-from-sheet icons move to the front (SCR-004 `iconRow`).
+    var iconRow: [TripIconKey] = TripIconKey.quickPicks
+    /// "Thường dùng" of the currency sheet (max 5).
+    var frequentCurrencies: [CurrencyCode] = ["VND", "USD", "EUR", "THB", "JPY"]
+    /// Earliest date of the dates sheet: today − 2 months, or the saved start when earlier (edit).
+    var savedStartDate: LocalDate?
 
     var isCreate: Bool { mode == .create }
     /// Draft as submitted: empty "+ Thêm người" rows are ignored.
@@ -48,6 +58,10 @@ enum TripFormIntent {
     case titleChanged(String)
     case messageChanged(String)
     case iconSelected(TripIconKey)
+    /// From the full picker: selects, moves the icon to the front of the row and closes the sheet.
+    case iconPicked(TripIconKey)
+    case datesChosen(start: LocalDate?, end: LocalDate?)
+    case timezoneSelected(String)
     case colorSelected(TripColorKey)
     case currencySelected(CurrencyCode)
     case openSheet(TripFormSheet)
@@ -56,13 +70,13 @@ enum TripFormIntent {
     case addMember
     case removeMember(index: Int)
     case toggleDetails
-    case startDateChanged(LocalDate?)
-    case endDateChanged(LocalDate?)
     case destinationChanged(String)
     case save
     case closeTapped
     case confirmDiscard
     case cancelDiscard
+    case confirmShrink
+    case cancelShrink
 }
 
 enum TripFormUiEffect: Sendable {

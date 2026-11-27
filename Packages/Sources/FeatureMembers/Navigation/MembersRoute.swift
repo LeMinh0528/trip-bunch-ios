@@ -24,6 +24,7 @@ public struct MembersDependencies: Sendable {
     let trips: any TripRepository
     let members: any MembersRepository
     let connectivity: any Connectivity
+    let inviteLinks: InviteLinkParser
     let addPlaceholder: AddPlaceholderUseCase
     let setNickname: SetNicknameUseCase
     let removeMember: RemoveMemberUseCase
@@ -38,7 +39,7 @@ public struct MembersDependencies: Sendable {
 
     public init(
         trips: any TripRepository, members: any MembersRepository, connectivity: any Connectivity,
-        addPlaceholder: AddPlaceholderUseCase, setNickname: SetNicknameUseCase, removeMember: RemoveMemberUseCase,
+        inviteLinks: InviteLinkParser, addPlaceholder: AddPlaceholderUseCase, setNickname: SetNicknameUseCase, removeMember: RemoveMemberUseCase,
         unassignMember: UnassignMemberUseCase, mergePlaceholder: MergePlaceholderUseCase,
         approveRequest: ApproveJoinRequestUseCase, rejectRequest: RejectJoinRequestUseCase,
         getJoinLink: GetJoinLinkUseCase, previewJoin: PreviewJoinUseCase, sendJoinRequest: SendJoinRequestUseCase,
@@ -47,6 +48,7 @@ public struct MembersDependencies: Sendable {
         self.trips = trips
         self.members = members
         self.connectivity = connectivity
+        self.inviteLinks = inviteLinks
         self.addPlaceholder = addPlaceholder
         self.setNickname = setNickname
         self.removeMember = removeMember
@@ -99,8 +101,8 @@ public func membersView(_ route: MembersRoute, dependencies: MembersDependencies
     case .join(let token):
         JoinTripView(viewModel: JoinTripViewModel(token: token, dependencies: dependencies), navigation: navigation)
     case .scan:
-        JoinScanView(viewModel: JoinScanViewModel(connectivity: dependencies.connectivity), navigation: navigation)
+        JoinScanView(viewModel: JoinScanViewModel(connectivity: dependencies.connectivity, inviteLinks: dependencies.inviteLinks), navigation: navigation)
     case .pasteLink:
-        JoinLinkView(viewModel: JoinLinkViewModel(connectivity: dependencies.connectivity), navigation: navigation)
+        JoinLinkView(viewModel: JoinLinkViewModel(connectivity: dependencies.connectivity, inviteLinks: dependencies.inviteLinks), navigation: navigation)
     }
 }

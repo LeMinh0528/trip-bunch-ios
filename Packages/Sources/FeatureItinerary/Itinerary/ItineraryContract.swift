@@ -28,9 +28,11 @@ struct ItineraryUiState: Equatable {
     var selectedDayId: DayID?
     var isOnline = true
     var isAddingDay = false
-    /// Owner tapped an empty slot: start minute rounded down to 15.
+    /// Owner tapped an empty slot: start minute rounded down to 5.
     var slotPromptMinute: Int?
     var overflow: OverflowSelection?
+    /// "Toàn chuyến" day tapped: its full-screen sheet (FR-39), view mode unchanged.
+    var daySheet: DayID?
     var picker: PlacePicker?
 
     var overview: ItineraryOverview? { snapshot?.overview }
@@ -38,6 +40,7 @@ struct ItineraryUiState: Equatable {
     var selectedDay: ItineraryOverview.DayPlan? {
         overview?.days.first { $0.id == selectedDayId } ?? overview?.days.first
     }
+    var daySheetPlan: ItineraryOverview.DayPlan? { daySheet.flatMap { id in overview?.days.first { $0.id == id } } }
     var hasDates: Bool { overview?.trip.startDate != nil && overview?.days.isEmpty == false }
     var wishlistCount: Int { overview?.wishlist.filter { $0.kind == .place }.count ?? 0 }
     /// FAB / CTA visibility: Owner adds to the day, others to the Wishlist.
@@ -61,9 +64,12 @@ enum ItineraryIntent {
     case dismissSlot
     case openOverflow(DayTimeline.Overflow)
     case dismissOverflow
+    case openDaySheet(DayID)
+    case dismissDaySheet
     case requestSetTime(PlaceID)
     case requestMoveDay(PlaceID)
-    case pickTime(Int)
+    /// nil = "Bỏ" in the start wheel.
+    case pickTime(Int?)
     case pickDay(DayID)
     case clearTime(PlaceID)
     case moveToWishlist(PlaceID)

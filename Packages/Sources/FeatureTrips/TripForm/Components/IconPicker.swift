@@ -5,50 +5,68 @@ import SwiftUI
 
 /// One row of 8 icons (selected one first) + a grid button opening the full picker (SCR-004).
 struct IconQuickRow: View {
+    let items: [TripIconKey]
     let selected: TripIconKey
+    let color: TripColorKey
     let onSelect: (TripIconKey) -> Void
     let onShowAll: () -> Void
 
     var body: some View {
+        // wireframe SCR-004: 9 equal columns (8 icons + grid), 30pt trip-icon tiles (radius 10, glyph 18) 4pt apart,
+        // all on the trip colour; selected = 2pt primary ring; the grid cell white with an outline. 44pt touch height.
         VStack(alignment: .leading, spacing: Spacing.xs) {
             FieldLabel(tr("trf_field_icon"))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Spacing.sm) {
-                    ForEach(items, id: \.self) { icon in
-                        IconCell(icon: icon, isSelected: icon == selected, showsLabel: false) { onSelect(icon) }
-                    }
-                    Button(action: onShowAll) {
-                        Image(systemName: Icon.grid)
-                            .frame(width: 44, height: 44)
-                            .foregroundStyle(AppColor.onPrimaryContainer)
-                            .background(AppColor.primaryContainer, in: RoundedRectangle(cornerRadius: Radius.icon))
+            HStack(spacing: Spacing.xs) {
+                ForEach(items.prefix(8), id: \.self) { icon in
+                    Button { onSelect(icon) } label: {
+                        cell(Image(systemName: icon.symbol), ink: AppColor.tripGlyph(color), fill: AppColor.tripContainer(color),
+                             isSelected: icon == selected)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(tr("trf_icon_more"))
+                    .accessibilityLabel(icon.label)
+                    .accessibilityAddTraits(icon == selected ? .isSelected : [])
                 }
+                Button(action: onShowAll) {
+                    cell(Image(systemName: Icon.grid), ink: AppColor.onSurfaceVariant, fill: AppColor.card, isSelected: false, outlined: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tr("trf_icon_see_all"))
             }
         }
     }
 
-    private var items: [TripIconKey] {
-        let quick = TripIconKey.quickPicks
-        return quick.contains(selected) ? quick : [selected] + quick.prefix(7)
+    private func cell(_ image: Image, ink: Color, fill: Color, isSelected: Bool, outlined: Bool = false) -> some View {
+        typealias Tile = Tokens.TripIcon.Sizes.FormTile
+        let shape = RoundedRectangle(cornerRadius: Tile.radius)
+        return image
+            .font(.system(size: Tile.glyph))
+            .foregroundStyle(ink)
+            .frame(maxWidth: .infinity)
+            .frame(height: Tile.height)
+            .background(fill, in: shape)
+            .overlay {
+                if isSelected { shape.strokeBorder(AppColor.primary, lineWidth: 2) }
+                else if outlined { shape.strokeBorder(AppColor.outlineVariant, lineWidth: 1) }
+            }
+            .frame(minHeight: TouchTarget.minimum)
+            .contentShape(Rectangle())
     }
 }
 
 /// Full-height picker: 40 icons in 4 groups; tapping selects and closes.
 struct IconPickerSheet: View {
     let selected: TripIconKey
+    let color: TripColorKey
     let onSelect: (TripIconKey) -> Void
     let onClose: () -> Void
 
     var body: some View {
-        SheetScaffold(tr("trf_icon_picker_title"), onClose: onClose) {
+        SheetScaffold(tr("trf_icon_sheet_title"), onClose: onClose) {
             ForEach(TripIconKey.Group.allCases, id: \.self) { group in
                 SectionHeader(group.label)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: Spacing.sm)], spacing: Spacing.sm) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.sm), count: 4), spacing: Spacing.sm) {
                     ForEach(TripIconKey.allCases.filter { $0.group == group }, id: \.self) { icon in
-                        IconCell(icon: icon, isSelected: icon == selected, showsLabel: true) { onSelect(icon) }
+                        IconCell(icon: icon, color: color, isSelected: icon == selected) { onSelect(icon) }
                     }
                 }
             }
@@ -56,24 +74,28 @@ struct IconPickerSheet: View {
     }
 }
 
+/// Cell of the full picker (wireframe `.pick > span`): surface tile (dark surface-container-high), 16pt corners, the
+/// 40pt trip-icon tile over an 11pt label; selected = secondary-container with a 2pt primary ring.
 private struct IconCell: View {
     let icon: TripIconKey
+    let color: TripColorKey
     let isSelected: Bool
-    let showsLabel: Bool
     let action: () -> Void
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.lg)
         Button(action: action) {
             VStack(spacing: Spacing.xs) {
-                Image(systemName: icon.symbol).font(.system(size: 18, weight: .medium))
-                if showsLabel { Text(icon.label).typeStyle(.micro).lineLimit(2).multilineTextAlignment(.center) }
+                TripIconBadge(icon: icon, color: color, size: .picker)
+                Text(icon.label).typeStyle(.labelSmall).lineLimit(2).multilineTextAlignment(.center)
             }
-            .frame(minWidth: 44, minHeight: 44)
-            .frame(maxWidth: showsLabel ? .infinity : nil, minHeight: showsLabel ? 64 : 44)
-            .padding(.horizontal, showsLabel ? Spacing.xs : 0)
-            .foregroundStyle(isSelected ? AppColor.onPrimary : AppColor.onPrimaryContainer)
-            .background(isSelected ? AppColor.primary : AppColor.surface, in: RoundedRectangle(cornerRadius: Radius.icon))
-            .overlay { if !isSelected { RoundedRectangle(cornerRadius: Radius.icon).stroke(AppColor.outline, lineWidth: 1) } }
+            .padding(.top, 10)
+            .padding(.bottom, Spacing.sm)
+            .padding(.horizontal, Spacing.xs)
+            .frame(maxWidth: .infinity, minHeight: TouchTarget.minimum)
+            .foregroundStyle(isSelected ? AppColor.onPrimaryContainer : AppColor.onSurfaceVariant)
+            .background(isSelected ? AppColor.secondaryContainer : AppColor.pickerCell, in: shape)
+            .overlay { if isSelected { shape.strokeBorder(AppColor.primary, lineWidth: 2) } }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(icon.label)
@@ -83,7 +105,7 @@ private struct IconCell: View {
 
 #Preview("Icon picker") {
     VStack {
-        IconQuickRow(selected: .christmas, onSelect: { _ in }, onShowAll: {}).padding()
-        IconPickerSheet(selected: .plane, onSelect: { _ in }, onClose: {})
+        IconQuickRow(items: [.christmas] + TripIconKey.quickPicks.prefix(7), selected: .christmas, color: .blue, onSelect: { _ in }, onShowAll: {}).padding()
+        IconPickerSheet(selected: .plane, color: .blue, onSelect: { _ in }, onClose: {})
     }
 }

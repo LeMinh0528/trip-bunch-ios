@@ -1,0 +1,5 @@
+// Copy to Local.xcconfig (git-ignored) to point Debug / Debug-Alpha builds at a local backend.
+// Never read by Release configurations. `/$()/` keeps `//` from starting an xcconfig comment.
+// Simulator: localhost is the Mac. Physical device: use the Mac's LAN address — note ATS only exempts localhost,
+// so a device needs an https tunnel (e.g. a dev tunnel URL) instead of plain http.
+API_BASE_URL = http:/$()/localhost:8080/v1

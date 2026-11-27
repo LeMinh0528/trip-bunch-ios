@@ -22,6 +22,9 @@ final class OnboardingViewModel: ObservableObject {
 
     func send(_ intent: OnboardingIntent) {
         switch intent {
+        case .pageChanged(let page): state.page = min(max(page, 0), OnboardingUiState.pageCount - 1)
+        case .nextTapped: state.page = min(state.page + 1, OnboardingUiState.pageCount - 1)
+        case .skipTapped: state.page = OnboardingUiState.pageCount - 1
         case .signInTapped: effects.send(.openSignIn)
         case .tryGuestTapped: state.step = .guestName
         case .backToWelcome:

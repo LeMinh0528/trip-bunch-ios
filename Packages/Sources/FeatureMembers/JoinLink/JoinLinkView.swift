@@ -14,6 +14,12 @@ struct JoinLinkView: View {
 
     var body: some View {
         JoinLinkScreen(state: viewModel.state, onIntent: viewModel.send)
+            // wireframe: back arrow (the route is a cover with no system back).
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    TopBarIconButton(Icon.back, accessibilityLabel: tr("action_back")) { navigation.close() }
+                }
+            }
             .task { await viewModel.observe() }
             .task {
                 for await effect in viewModel.effects.stream() {
@@ -35,9 +41,9 @@ struct JoinLinkScreen: View {
         VStack(spacing: 0) {
             ScreenBody {
                 VStack(spacing: Spacing.md) {
-                    Illustration(Icon.link, satellites: [Icon.plane, Icon.users])
+                    Illustration(.pasteLink)
                     Text(tr("jsc_link_heading")).typeStyle(.titleLarge).accessibilityAddTraits(.isHeader)
-                    Text(tr("jsc_link_body")).typeStyle(.body).foregroundStyle(AppColor.onSurfaceMuted)
+                    Text(tr("jsc_link_body")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
@@ -48,9 +54,9 @@ struct JoinLinkScreen: View {
                 )
                 if state.showsOfflineNote { OfflineNote(tr("jsc_offline")) }
                 HStack(spacing: Spacing.xs) {
-                    Text(tr("jsc_link_have_qr")).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                    Text(tr("jsc_link_have_qr")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
                     Button { onIntent(.openScan) } label: {
-                        Label(tr("jsc_link_scan"), systemImage: Icon.scanQr).typeStyle(.label).foregroundStyle(AppColor.primary)
+                        Label(tr("jsc_link_scan"), systemImage: Icon.scanQr).typeStyle(.labelLarge).foregroundStyle(AppColor.primary)
                     }
                     .buttonStyle(.plain)
                     .frame(minHeight: TouchTarget.minimum)

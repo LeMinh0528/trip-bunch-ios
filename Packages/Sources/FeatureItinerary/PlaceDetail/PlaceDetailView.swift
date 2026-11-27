@@ -27,6 +27,7 @@ struct PlaceDetailView: View {
                     case .openURL(let url, let isMap):
                         openURL(url) { accepted in if !accepted { viewModel.send(.openFailed(map: isMap)) } }
                     case .openSyncStatus(let trip): navigation.openSyncStatus(trip)
+                    case .openTripEdit(let trip): navigation.openTripEdit(trip) { viewModel.send(.tripEditClosed) }
                     case .close: navigation.close()
                     case .snackbar(let text): snackbar = SnackbarMessage(text, style: .error)
                     }
@@ -42,70 +43,95 @@ struct PlaceDetailScreen: View {
     var body: some View {
         Group {
             switch state.phase {
-            case .loading: LoadingState()
+            case .loading: LoadingState().frame(maxHeight: .infinity, alignment: .top).contentTray()
             case .missing:
                 ErrorState(title: tr("plc_err_deleted_title"), message: tr("plc_err_deleted_body"),
                            retryTitle: tr("action_back")) { onIntent(.back) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).contentTray()
             case .content:
                 if let place = state.place, let snapshot = state.snapshot { content(place, snapshot) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppColor.background)
+        .background(AppColor.headerBand.ignoresSafeArea())
         .topBar(state.place?.name ?? "")
         .toolbar { ToolbarItemGroup(placement: .navigationBarTrailing) { toolbarItems } }
-        .confirmationDialog(tr("plc_delete_confirm"), isPresented: Binding(
-            get: { state.isConfirmingDelete }, set: { if !$0 { onIntent(.cancelDelete) } }
-        ), titleVisibility: .visible) {
-            Button(tr("plc_delete"), role: .destructive) { onIntent(.confirmDelete) }
-            Button(tr("action_cancel"), role: .cancel) { onIntent(.cancelDelete) }
+        .tripDialog(isPresented: Binding(get: { state.isConfirmingDelete }, set: { if !$0 { onIntent(.cancelDelete) } })) {
+            TripDialog(
+                kind: .danger, icon: Icon.delete, title: tr("plc_delete_confirm"),
+                primary: .init(tr("plc_delete"), isDestructive: true) { onIntent(.confirmDelete) },
+                cancel: .init(tr("action_cancel")) { onIntent(.cancelDelete) }
+            )
         }
-        .sheet(isPresented: Binding(get: { state.dayPicker != nil }, set: { if !$0 { onIntent(.dismissDayPicker) } })) {
+        .sheet(
+            isPresented: Binding(get: { state.dayPicker != nil }, set: { if !$0 { onIntent(.dismissDayPicker) } }),
+            onDismiss: { onIntent(.dayPickerDismissed) }
+        ) {
             DayPickerSheet(
-                title: tr(state.dayPicker == .schedule ? "plc_choose_day" : "plc_move_to_day"),
+                title: tr(state.dayPicker == .schedule ? "wsh_pick_day_single" : "plc_move_to_day"),
                 options: (state.snapshot?.overview.days ?? []).map { .init(day: $0.day, placeCount: $0.timeline.placeCount) },
-                initial: state.place?.dayId,
+                initial: state.place?.dayId, hint: state.dayPicker == .schedule ? scheduleHint : nil,
                 confirmTitle: { tr("wsh_pick_day_confirm", ["k": String($0.index)]) },
-                onConfirm: { onIntent(.pickDay($0)) }, onClose: { onIntent(.dismissDayPicker) }
+                onConfirm: { onIntent(.pickDay($0)) }, onClose: { onIntent(.dismissDayPicker) },
+                onSetDates: { onIntent(.setDates) }
             )
         }
     }
+
+    /// "Vào lúc 18:00 – 20:00 của ngày đó." when the item has a start time, else the "Chưa xếp giờ" sentence.
+    private var scheduleHint: String {
+        guard let place = state.place, let start = place.startMinute else { return tr("wsh_pick_day_hint", ["n": "1"]) }
+        return tr("wsh_pick_day_hint_timed", ["start": DateText.clock(minutes: start), "end": DateText.clock(minutes: Self.end(place))])
+    }
+
+    /// End of a timed place; a Wishlist item without a duration counts the form default (1 giờ).
+    static func end(_ place: Place) -> Int { min((place.startMinute ?? 0) + (place.durationMinutes ?? 60), 1440) }
 
     @ViewBuilder private var toolbarItems: some View {
         if state.canEdit {
             TopBarIconButton(Icon.edit, accessibilityLabel: tr("plc_edit")) { onIntent(.edit) }
         }
         if state.canMoveDay || state.canDelete {
-            Menu {
-                if state.canMoveDay {
-                    Button { onIntent(.requestMoveDay) } label: { Label(tr("plc_move_to_day"), systemImage: Icon.calendar) }
-                }
-                if state.canDelete {
-                    Button(role: .destructive) { onIntent(.requestDelete) } label: { Label(tr("plc_delete"), systemImage: Icon.delete) }
-                }
-            } label: {
-                Image(systemName: Icon.more).frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
-            }
-            .accessibilityLabel(tr("action_more"))
+            OverflowMenuButton(items: menuItems)
         }
     }
 
+    private var menuItems: [OverflowMenuItem] {
+        var items: [OverflowMenuItem] = []
+        if state.canMoveDay {
+            items.append(OverflowMenuItem(icon: Icon.calendar, title: tr("plc_move_to_day")) { onIntent(.requestMoveDay) })
+        }
+        if state.canDelete {
+            items.append(OverflowMenuItem(icon: Icon.delete, title: tr("plc_delete"), isDestructive: true) { onIntent(.requestDelete) })
+        }
+        return items
+    }
+
     private func content(_ place: Place, _ snapshot: ItinerarySnapshot) -> some View {
+        VStack(spacing: 0) {
+            details(place, snapshot)
+            // wireframe SCR-006 Wishlist: "Đưa vào lịch trình" sticks to the bottom (Owner only).
+            if place.isWishlist && state.canSchedule {
+                StickyFooter {
+                    PrimaryButton(tr("plc_move_to_itinerary"), icon: Icon.calendarAdd) { onIntent(.requestSchedule) }
+                }
+            }
+        }
+    }
+
+    private func details(_ place: Place, _ snapshot: ItinerarySnapshot) -> some View {
         ScreenBody {
             HStack(spacing: Spacing.sm) {
                 CategoryThumb(place.category)
                 Tag(place.category.label)
+                if place.isWishlist { Tag(tr("plc_wishlist"), icon: Icon.heart) }
                 Button { onIntent(.openSyncStatus) } label: { SyncBadge(place.syncStatus) }.buttonStyle(.plain)
             }
-            if place.isWishlist { WishlistActions(state: state, place: place, snapshot: snapshot, onIntent: onIntent) }
             GroupedSection {
-                ListRow(title: timeText(place, snapshot), leadingIcon: Icon.clock)
+                ListRow(title: timeText(place, snapshot), subtitle: place.isWishlist ? tr("plc_no_day") : nil, leadingIcon: Icon.clock)
                 if let address = place.address {
                     RowDivider()
-                    HStack {
-                        ListRow(title: address, leadingIcon: Icon.pin)
-                        SmallButton(tr("plc_open_maps"), icon: Icon.map) { onIntent(.openMap) }
-                    }
+                    AddressRow(address: address) { onIntent(.openMap) }
                 }
             }
             if !place.estimatedCosts.isEmpty {
@@ -114,36 +140,40 @@ struct PlaceDetailScreen: View {
             }
             if place.note != nil || place.url != nil {
                 Card {
-                    if let note = place.note { Text(note).typeStyle(.body) }
+                    if let note = place.note { Text(note).typeStyle(.bodyMedium) }
                     if let url = place.url {
                         Button { onIntent(.openLink) } label: {
-                            Label(url.host ?? url.absoluteString, systemImage: Icon.link).typeStyle(.label).foregroundStyle(AppColor.primary)
+                            Label(url.host ?? url.absoluteString, systemImage: Icon.link).typeStyle(.labelLarge).foregroundStyle(AppColor.primary)
                         }
                         .buttonStyle(.plain)
                         .accessibilityHint(tr("psr_field_url"))
                     }
                 }
             }
+            if place.isWishlist { WishlistActions(state: state, place: place, snapshot: snapshot, onIntent: onIntent) }
             if !place.isWishlist && place.fromWishlist {
                 Text(tr("plc_from_wishlist", ["name": snapshot.name(of: place.createdBy), "n": String(place.voterIds.count)]))
-                    .typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                    .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
             }
-            HStack(spacing: Spacing.sm) {
-                MemberAvatar(name: snapshot.name(of: place.createdBy), seed: place.createdBy.rawValue, size: .small)
+            HStack(spacing: Spacing.md) {
+                MemberAvatar(name: snapshot.name(of: place.createdBy), seed: place.createdBy.rawValue)
                 Text(tr("plc_added_by", [
                     "name": snapshot.name(of: place.createdBy),
                     "time": DateText.dayMonthTime(place.createdAt, timeZone: snapshot.trip.timeZone),
                 ]))
-                .typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
             }
         }
     }
 
     private func timeText(_ place: Place, _ snapshot: ItinerarySnapshot) -> String {
         guard let day = snapshot.day(place.dayId) else {
-            let wishlist = tr("plc_wishlist")
-            guard let duration = place.durationMinutes else { return wishlist }
-            return ItineraryText.dot(wishlist, ItineraryText.dot(tr("plc_duration_suggested"), ItineraryText.duration(duration)))
+            // Wishlist: "18:00 – 20:00 (2 giờ)" / "Chưa có giờ · 2 giờ" over "Chưa có ngày".
+            let duration = ItineraryText.duration(place.durationMinutes ?? 60)
+            guard let start = place.startMinute else { return tr("plc_time_untimed_no_day", ["duration": duration]) }
+            return tr("plc_time_range_no_day", [
+                "start": DateText.clock(minutes: start), "end": DateText.clock(minutes: Self.end(place)), "duration": duration,
+            ])
         }
         guard let start = place.startMinute else { return tr("plc_time_row_untimed", ["n": String(day.index)]) }
         let duration = place.durationMinutes ?? 0
@@ -154,7 +184,30 @@ struct PlaceDetailScreen: View {
     }
 }
 
-/// Wishlist-only actions: "Đưa vào lịch trình" (Owner) and the "Muốn đi" toggle with voters.
+/// Address with "Mở bản đồ" under it (wireframe 04 SCR-006).
+private struct AddressRow: View {
+    let address: String
+    let onOpenMap: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.lg) {
+            Image(systemName: Icon.pin)
+                .font(.system(size: ComponentSize.iconSmall))
+                .foregroundStyle(AppColor.onSurfaceVariant)
+                .frame(width: ComponentSize.icon)
+                .padding(.top, 2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(address).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
+                SmallButton(tr("plc_open_maps"), icon: Icon.map) { onOpenMap() }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, Spacing.md)
+    }
+}
+
+/// Wishlist-only: the "Muốn đi" toggle with voters ("Đưa vào lịch trình" is the sticky footer).
 private struct WishlistActions: View {
     let state: PlaceDetailUiState
     let place: Place
@@ -163,17 +216,14 @@ private struct WishlistActions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            if state.canSchedule {
-                PrimaryButton(tr("plc_move_to_itinerary"), icon: Icon.calendarAdd) { onIntent(.requestSchedule) }
-            }
             HStack(spacing: Spacing.sm) {
                 SmallButton(tr("plc_vote"), icon: state.votedByMe ? Icon.heartFilled : Icon.heart,
                             kind: state.votedByMe ? .primary : .ghost) { onIntent(.toggleVote) }
                     .disabled(!state.canVote)
                     .accessibilityValue(tr("plc_vote_count", ["n": String(place.voterIds.count)]))
                     .accessibilityAddTraits(state.votedByMe ? .isSelected : [])
-                AvatarStack(place.voterIds.prefix(3).map { (name: snapshot.name(of: $0), seed: $0.rawValue) })
-                Text(tr("plc_vote_count", ["n": String(place.voterIds.count)])).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                AvatarStack(place.voterIds.map { (name: snapshot.name(of: $0), seed: $0.rawValue) }, ring: AppColor.contentTray)
+                Text(tr("plc_vote_count", ["n": String(place.voterIds.count)])).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
             }
         }
     }
@@ -184,5 +234,8 @@ private struct WishlistActions: View {
 #Preview("Wishlist · participant") {
     NavigationStack { PlaceDetailScreen(state: PreviewData.placeDetailWishlistParticipant, onIntent: { _ in }) }
 }
+#Preview("Wishlist · owner") { NavigationStack { PlaceDetailScreen(state: PreviewData.placeDetailWishlistOwner, onIntent: { _ in }) } }
+#Preview("Wishlist · day sheet") { NavigationStack { PlaceDetailScreen(state: PreviewData.placeDetailDaySheet, onIntent: { _ in }) } }
+#Preview("Wishlist · no dates") { NavigationStack { PlaceDetailScreen(state: PreviewData.placeDetailNoDates, onIntent: { _ in }) } }
 #Preview("Settling · notes only") { NavigationStack { PlaceDetailScreen(state: PreviewData.placeDetailSettling, onIntent: { _ in }) } }
 #Preview("Deleted") { NavigationStack { PlaceDetailScreen(state: PreviewData.placeDetailDeleted, onIntent: { _ in }) } }

@@ -30,6 +30,8 @@ struct TripSettingsExplain: Equatable {
     let message: String
     /// "Xem số dư của bạn" (leave refused because of a balance).
     var showsBalanceAction = false
+    /// Header art (`dialog-*`): plain white dialog with the picture instead of the warning icon tile.
+    var art: String?
 }
 
 struct TripSettingsUiState: Equatable {

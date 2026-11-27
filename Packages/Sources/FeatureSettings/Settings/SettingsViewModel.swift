@@ -53,7 +53,10 @@ final class SettingsViewModel: ObservableObject {
         switch intent {
         case .editNameTapped: state.nameEditor = .init(text: state.user?.displayName ?? "")
         case .nameChanged(let text): state.nameEditor?.text = text
-        case .dismissNameEditor: state.nameEditor = nil
+        case .dismissNameEditor:
+            if state.nameEditor?.isDirty == true { state.nameEditor?.isDiscardConfirmVisible = true } else { state.nameEditor = nil }
+        case .confirmDiscardName: state.nameEditor = nil
+        case .cancelDiscardName: state.nameEditor?.isDiscardConfirmVisible = false
         case .saveName: saveName()
         case .languageTapped: effects.send(.openAppSettings)
         case .currencyTapped: state.isCurrencyPickerShown = true
@@ -70,9 +73,9 @@ final class SettingsViewModel: ObservableObject {
             if let url = state.export.downloadURL { effects.send(.openURL(url)) }
         case .logoutTapped: state.isLogoutChoiceShown = true
         case .dismissLogoutChoice: state.isLogoutChoiceShown = false
-        case .logoutConfirmed(let allDevices):
+        case .logoutConfirmed:
             state.isLogoutChoiceShown = false
-            logout(allDevices: allDevices)
+            logout()
         case .deleteAccountTapped: state.isDeleteConfirmShown = true
         case .dismissDeleteConfirm: state.isDeleteConfirmShown = false
         case .deleteAccountConfirmed:
@@ -102,11 +105,12 @@ final class SettingsViewModel: ObservableObject {
     }
 
     private func saveName() {
-        guard let editor = state.nameEditor, editor.isValid else { return }
+        guard let editor = state.nameEditor, editor.canSave else { return }
         let update = deps.updateDisplayName
         run(.saveName, { [weak self] in
-            try await update(editor.text)
+            try await update(editor.text.trimmingCharacters(in: .whitespaces))
             self?.state.nameEditor = nil
+            self?.effects.send(.info(tr("prf_saved")))
         }, onError: { [weak self] in self?.effects.send(.error(ErrorText.e3(tr("prf_err_save"), error: $0), retry: .saveName)) })
     }
 
@@ -124,10 +128,11 @@ final class SettingsViewModel: ObservableObject {
         })
     }
 
-    private func logout(allDevices: Bool) {
+    /// SCR-024 (2026-11-23): logout only asks for confirmation and signs out this device.
+    private func logout() {
         let useCase = deps.logout
-        run(.logout, { try await useCase(allDevices: allDevices) }, onError: { [weak self] in
-            self?.effects.send(.error(ErrorText.e3(tr("prf_err_logout"), error: $0), retry: .logoutConfirmed(allDevices: allDevices)))
+        run(.logout, { try await useCase(allDevices: false) }, onError: { [weak self] in
+            self?.effects.send(.error(ErrorText.e3(tr("prf_err_logout"), error: $0), retry: .logoutConfirmed))
         })
     }
 

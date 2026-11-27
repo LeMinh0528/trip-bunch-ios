@@ -54,66 +54,64 @@ struct JoinScanScreen: View {
                 topBar(onDark: true)
                 Spacer()
                 VStack(spacing: Spacing.xs) {
-                    Text(tr("jsc_hint_title")).typeStyle(.bodyStrong)
-                    Text(tr("jsc_hint_body")).typeStyle(.caption)
+                    Text(tr("jsc_hint_title")).typeStyle(.titleCard)
+                    Text(tr("jsc_hint_body")).typeStyle(.bodyMedium)
                 }
-                .foregroundStyle(Color.white)
+                // Forced dark scheme: on-surface is the light text over the camera feed.
+                .foregroundStyle(AppColor.onSurface)
                 .multilineTextAlignment(.center)
                 HStack(spacing: Spacing.sm) {
                     ImagePickButton { onIntent(.imagePicked($0)) }
                     Button { onIntent(.pasteLink) } label: {
                         Label(tr("jsc_paste_link"), systemImage: Icon.link)
-                            .typeStyle(.bodyStrong)
-                            .frame(maxWidth: .infinity, minHeight: TouchTarget.minimum)
-                            .foregroundStyle(Color.white)
-                            .background(Color.white.opacity(0.16), in: RoundedRectangle(cornerRadius: Radius.md))
+                            .typeStyle(.labelLarge)
+                            .frame(maxWidth: .infinity, minHeight: ComponentSize.buttonMedium)
+                            .foregroundStyle(AppColor.onSurface)
+                            .background(AppColor.onSurface.opacity(0.16), in: Capsule())
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(Spacing.lg)
         }
-        .preferredColorScheme(.dark)
+        // Local dark scheme only: `preferredColorScheme` leaked into the whole cover, so the permission state
+        // (light band + tray in the wireframe) came out dark too.
+        .environment(\.colorScheme, .dark)
     }
 
     private var permission: some View {
         VStack(spacing: 0) {
-            topBar(onDark: false).padding(.horizontal, Spacing.lg)
-            Spacer()
-            EmptyState(
-                illustration: Illustration(Icon.cameraOff, satellites: [Icon.qr, Icon.link]),
+            topBar(onDark: false).padding(.horizontal, Spacing.xs).frame(minHeight: ComponentSize.topAppBar)
+            VStack {
+                Spacer()
+                EmptyState(
+                illustration: Illustration(.cameraDenied),
                 title: tr("jsc_permission_title"), message: tr("jsc_permission_body")
             ) {
                 if state.camera == .permissionDenied {
                     PrimaryButton(tr("jsc_open_settings"), icon: Icon.settings) { onIntent(.openSettings) }
                 }
                 GhostButton(tr("jsc_paste_link"), icon: Icon.link) { onIntent(.pasteLink) }
+                }
+                Spacer()
             }
-            Spacer()
+            .contentTray()
         }
-        .background(AppColor.background)
+        .background(AppColor.headerBand.ignoresSafeArea())
     }
 
     private func topBar(onDark: Bool) -> some View {
         HStack {
-            Button { onIntent(.close) } label: {
-                Image(systemName: Icon.close).frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
-            }
-            .accessibilityLabel(tr("jsc_close"))
-            Spacer()
-            Text(tr("jsc_title")).typeStyle(.title).accessibilityAddTraits(.isHeader)
+            TopBarIconButton(Icon.close, accessibilityLabel: tr("jsc_close")) { onIntent(.close) }
+            Text(tr("jsc_title")).typeStyle(.titleLarge).foregroundStyle(AppColor.onSurface).accessibilityAddTraits(.isHeader)
             Spacer()
             if onDark && state.hasTorch {
-                Button { onIntent(.toggleTorch) } label: {
-                    Image(systemName: state.torchOn ? Icon.torchOff : Icon.torch)
-                        .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
-                }
-                .accessibilityLabel(tr(state.torchOn ? "jsc_torch_off" : "jsc_torch_on"))
+                IconButton(state.torchOn ? Icon.torchOff : Icon.torch, accessibilityLabel: tr(state.torchOn ? "jsc_torch_off" : "jsc_torch_on"),
+                           isLeading: true) { onIntent(.toggleTorch) }
             } else {
-                Color.clear.frame(width: TouchTarget.minimum, height: TouchTarget.minimum)
+                Color.clear.frame(width: ComponentSize.iconButton, height: ComponentSize.iconButton)
             }
         }
-        .foregroundStyle(onDark ? Color.white : AppColor.onSurface)
     }
 }
 

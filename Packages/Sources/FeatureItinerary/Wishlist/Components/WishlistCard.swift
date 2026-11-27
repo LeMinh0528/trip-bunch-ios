@@ -5,7 +5,7 @@ import ItineraryDomain
 import SwiftUI
 
 /// Wishlist item card: category, title, meta, added-by, "Muốn đi · n" + voters.
-/// Selection mode: checkbox, teal ring, static vote count. Scheduled items show "Ngày n · 14:00" and are dimmed.
+/// Selection mode: round check, secondary-container fill with a 2pt primary ring, static vote count. Scheduled items show "Ngày n · 14:00" and are dimmed.
 struct WishlistCard: View {
     enum Mode: Equatable {
         case normal(canVote: Bool)
@@ -20,26 +20,27 @@ struct WishlistCard: View {
     let onVote: () -> Void
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.md)
         Button(action: onTap) {
-            HStack(alignment: .top, spacing: Spacing.sm) {
-                if case .selecting(let isSelected) = mode { CheckboxIndicator(isOn: isSelected).padding(.top, 10) }
-                VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack(alignment: .top, spacing: Spacing.md) {
+                if case .selecting(let isSelected) = mode { CheckboxIndicator(isOn: isSelected, isRound: true).padding(.top, 2) }
+                VStack(alignment: .leading, spacing: Spacing.sm) {
                     HStack(alignment: .top, spacing: Spacing.md) {
                         CategoryThumb(place.category)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(place.name).typeStyle(.bodyStrong).foregroundStyle(AppColor.onSurface).lineLimit(2)
-                            Text(meta).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
-                            if let note = place.note { Text(note).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted).lineLimit(2) }
-                            if let host = place.url?.host { Text(host).typeStyle(.caption).foregroundStyle(AppColor.primary) }
+                            Text(place.name).typeStyle(.titleSmall).foregroundStyle(AppColor.onSurface).lineLimit(2)
+                            Text(meta).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
+                            if let note = place.note { Text(note).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant).lineLimit(2) }
+                            if let host = place.url?.host { Text(host).typeStyle(.bodySmall).foregroundStyle(AppColor.primary) }
                         }
                     }
                     footer
                 }
             }
-            .padding(14)
+            .padding(Spacing.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isSelected ? AppColor.primaryContainer.opacity(0.4) : AppColor.surface, in: RoundedRectangle(cornerRadius: Radius.lg))
-            .overlay { if isSelected { RoundedRectangle(cornerRadius: Radius.lg).stroke(AppColor.primary, lineWidth: 1.5) } }
+            .background(isSelected ? AppColor.secondaryContainer : AppColor.card, in: shape)
+            .overlay { if isSelected { shape.strokeBorder(AppColor.primary, lineWidth: 2) } }
             .panelShadow()
             .opacity(isScheduled ? 0.7 : 1)
         }
@@ -48,30 +49,46 @@ struct WishlistCard: View {
         .accessibilityHint(isSelecting ? tr("wsh_select_item_a11y", ["title": place.name]) : "")
     }
 
+    /// Wireframe 04 SCR-029: added-by line, then "Muốn đi · n" + voters (normal) or added-by ⟷ ♥ n (selecting).
     @ViewBuilder private var footer: some View {
-        HStack(spacing: Spacing.sm) {
-            Text(addedBy).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
-            Spacer(minLength: 0)
-            if place.syncStatus != .synced { SyncBadge(place.syncStatus) }
-            switch mode {
-            case .normal(let canVote):
+        switch mode {
+        case .normal(let canVote):
+            addedByLine
+            HStack(spacing: Spacing.sm) {
                 let mine = snapshot.me.map { place.voterIds.contains($0.id) } ?? false
                 SmallButton(tr("wsh_vote_button", ["n": String(place.voterIds.count)]),
-                            icon: mine ? Icon.heartFilled : Icon.heart, kind: mine ? .primary : .ghost, action: onVote)
+                            icon: mine ? Icon.heartFilled : Icon.heart, kind: mine ? .secondary : .ghost, action: onVote)
                     .disabled(!canVote)
                     .accessibilityAddTraits(mine ? .isSelected : [])
                 if !place.voterIds.isEmpty {
-                    AvatarStack(place.voterIds.prefix(3).map { (name: snapshot.name(of: $0), seed: $0.rawValue) })
+                    AvatarStack(place.voterIds.map { (name: snapshot.name(of: $0), seed: $0.rawValue) })
                 }
-            case .selecting:
+                Spacer(minLength: 0)
+                if place.syncStatus != .synced { SyncBadge(place.syncStatus) }
+            }
+        case .selecting:
+            HStack(spacing: Spacing.sm) {
+                addedByLine
+                Spacer(minLength: 0)
                 if !place.voterIds.isEmpty {
-                    Label(String(place.voterIds.count), systemImage: Icon.heart).typeStyle(.label).foregroundStyle(AppColor.onSurfaceMuted)
+                    Label(String(place.voterIds.count), systemImage: Icon.heartFilled)
+                        .typeStyle(.labelMedium)
+                        .foregroundStyle(AppColor.onPrimaryContainer)  // `.votes`: brand-d
                         .accessibilityLabel(tr("wsh_want_count", ["n": String(place.voterIds.count)]))
                 }
-            case .scheduled(let day):
-                if let day { Text(scheduledLabel(day)).typeStyle(.label).foregroundStyle(AppColor.onSurfaceMuted) }
+            }
+        case .scheduled(let day):
+            HStack(spacing: Spacing.sm) {
+                addedByLine
+                Spacer(minLength: 0)
+                if place.syncStatus != .synced { SyncBadge(place.syncStatus) }
+                if let day { Text(scheduledLabel(day)).typeStyle(.labelLarge).foregroundStyle(AppColor.onSurfaceVariant) }
             }
         }
+    }
+
+    private var addedByLine: some View {
+        Text(addedBy).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant).lineLimit(1)
     }
 
     private var isSelected: Bool { mode == .selecting(isSelected: true) }
@@ -90,7 +107,7 @@ struct WishlistCard: View {
     private var addedBy: String {
         tr("wsh_added_by", [
             "name": snapshot.name(of: place.createdBy),
-            "time": place.createdAt.formatted(.relative(presentation: .named)),
+            "relative_time": place.createdAt.formatted(.relative(presentation: .named)),
         ])
     }
 
@@ -98,4 +115,17 @@ struct WishlistCard: View {
         guard let start = place.startMinute else { return tr("wsh_scheduled_untimed", ["n": String(day.index)]) }
         return tr("wsh_scheduled_at", ["n": String(day.index), "time": DateText.clock(minutes: start)])
     }
+}
+
+#Preview("Wishlist cards") {
+    let snapshot = PreviewData.snapshot()
+    ScrollView {
+        VStack(spacing: Spacing.sm) {
+            WishlistCard(place: PreviewData.places[11], snapshot: snapshot, mode: .normal(canVote: true), onTap: {}, onVote: {})
+            WishlistCard(place: PreviewData.places[11], snapshot: snapshot, mode: .selecting(isSelected: true), onTap: {}, onVote: {})
+            WishlistCard(place: PreviewData.places[1], snapshot: snapshot, mode: .scheduled(PreviewData.days[1]), onTap: {}, onVote: {})
+        }
+        .padding()
+    }
+    .background(AppColor.contentTray)
 }

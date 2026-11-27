@@ -16,16 +16,17 @@ struct InviteLinkField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             HStack(spacing: Spacing.sm) {
-                Image(systemName: Icon.link).foregroundStyle(AppColor.onSurfaceMuted)
+                Image(systemName: Icon.link).font(.system(size: ComponentSize.icon)).foregroundStyle(AppColor.onSurfaceVariant)
                 TextField(tr("jsc_link_placeholder"), text: Binding(get: { text }, set: { onChange($0) }))
-                    .typeStyle(.body)
+                    .typeStyle(.bodyLarge)
+                    .tint(AppColor.primary)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($isFocused)
                     .accessibilityLabel(tr("jsc_link_field_label"))
                 if isValid {
-                    Image(systemName: Icon.checkCircle).foregroundStyle(AppColor.positive)
+                    Image(systemName: Icon.checkCircle).foregroundStyle(AppColor.success)
                         .accessibilityLabel(tr("jsc_link_valid"))
                 }
                 if text.isEmpty {
@@ -37,19 +38,24 @@ struct InviteLinkField: View {
                     .tint(AppColor.primary)
                 } else {
                     Button(action: onClear) {
-                        Image(systemName: Icon.clear).foregroundStyle(AppColor.onSurfaceMuted)
+                        Image(systemName: Icon.clear).foregroundStyle(AppColor.onSurfaceVariant)
                             .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(tr("jsc_link_clear"))
                 }
             }
-            .padding(.horizontal, Spacing.md)
-            .frame(minHeight: TouchTarget.minimum)
-            .background(showsError ? AppColor.negativeContainer : AppColor.surface, in: RoundedRectangle(cornerRadius: Radius.md))
+            // TripBunch field box (DESIGN "Inputs"): white, 16pt corners; focus 2pt primary, error 2pt error on error tint.
+            .padding(.horizontal, Spacing.lg)
+            .frame(minHeight: 52)
+            .background {
+                RoundedRectangle(cornerRadius: Radius.lg).fill(AppColor.card)
+                    .overlay { if showsError { RoundedRectangle(cornerRadius: Radius.lg).fill(AppColor.fieldErrorFill) } }
+            }
             .overlay {
-                RoundedRectangle(cornerRadius: Radius.md)
-                    .stroke(showsError ? AppColor.negative : (isFocused ? AppColor.primary : AppColor.outline), lineWidth: 1)
+                RoundedRectangle(cornerRadius: Radius.lg)
+                    .strokeBorder(showsError ? AppColor.error : (isFocused ? AppColor.primary : AppColor.outlineVariant),
+                                  lineWidth: showsError || isFocused ? 2 : 1)
             }
             .onChange(of: isFocused) { focused in if !focused { onFocusLost() } }
             if showsError { FieldError(tr("jsc_paste_invalid")) }
@@ -66,5 +72,5 @@ struct InviteLinkField: View {
                         onChange: { _ in }, onPaste: { _ in }, onFocusLost: {}, onClear: {})
     }
     .padding()
-    .background(AppColor.background)
+    .background(AppColor.contentTray)
 }

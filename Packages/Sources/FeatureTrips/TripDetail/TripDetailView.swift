@@ -60,12 +60,26 @@ struct TripDetailScreen<TabContent: View>: View {
             if let trip = state.trip {
                 VStack(spacing: 0) {
                     TripBandHeader(trip: trip, state: state, onIntent: onIntent)
-                    TripDetailBanners(trip: trip, state: state, onIntent: onIntent)
-                    tabContent(state.selectedTab)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Banners open the content tray; the tab body (its own ScreenBody) continues it.
+                    VStack(spacing: 0) {
+                        TripDetailBanners(trip: trip, state: state, onIntent: onIntent)
+                        tabContent(state.selectedTab)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .environment(\.tripPastEndPromptVisible, state.showsPastEndPrompt)
+                            .nestedInContentTray()
+                    }
+                    .contentTray()
                 }
-                .background(AppColor.background)
-                .overlay { if state.isCreatedDialogVisible { CreatedDialog(trip: trip, onIntent: onIntent) } }
+                .background(AppColor.headerBand.ignoresSafeArea())
+                // Dialogs are state-driven: each button (and the scrim = Huỷ) sends its intent; the ViewModel closes it.
+                .tripDialog(isPresented: Binding(get: { state.isCreatedDialogVisible }, set: { _ in })) {
+                    TripDialog(
+                        kind: .success, icon: trip.icon.symbol, title: tr("trf_created_title"), message: tr("trf_created_body"),
+                        primary: .init(tr("inv_share"), icon: Icon.share) { onIntent(.createdShareTapped) },
+                        cancel: .init(tr("trf_created_later")) { onIntent(.dismissCreatedDialog) },
+                        dismissesOnScrim: false
+                    )
+                }
                 .sheet(isPresented: Binding(get: { state.isInviteVisible }, set: { if !$0 { onIntent(.closeInvite) } })) {
                     InviteSheet(
                         tripTitle: trip.title, joinURL: trip.joinURL, isArchived: trip.isArchived,
@@ -79,27 +93,34 @@ struct TripDetailScreen<TabContent: View>: View {
                                      dates: TripText.dates(trip)) { onIntent(.closeQr) }
                     }
                 }
-                .alert(
-                    tr("ext_end_confirm_title"),
-                    isPresented: Binding(get: { state.isEndConfirmVisible }, set: { if !$0 { onIntent(.cancelEnd) } })
-                ) {
-                    Button(tr("ext_end_confirm")) { onIntent(.confirmEnd) }
-                    Button(tr("action_cancel"), role: .cancel) { onIntent(.cancelEnd) }
-                } message: {
-                    Text(tr("ext_end_confirm_body"))
+                .tripDialog(isPresented: Binding(get: { state.isEndConfirmVisible }, set: { _ in })) {
+                    TripDialog(
+                        kind: .brand, icon: Icon.flag, title: tr("ext_end_confirm_title"), message: endConfirmMessage,
+                        primary: .init(tr("ext_end_confirm")) { onIntent(.confirmEnd) },
+                        cancel: .init(tr("action_cancel")) { onIntent(.cancelEnd) }
+                    )
                 }
             } else if let error = state.loadError {
                 VStack(alignment: .leading, spacing: 0) {
                     TopBarIconButton(Icon.back, accessibilityLabel: tr("action_back")) { onIntent(.back) }
-                        .padding(.horizontal, Spacing.sm)
+                        .padding(.horizontal, Spacing.xs)
+                        .frame(minHeight: ComponentSize.topAppBar)
+                    // wireframe E7: the message is centred in the tray.
                     ErrorState(title: tr("trd_err_load_title"), message: error) { onIntent(.retry) }
-                    Spacer()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentTray()
                 }
-                .background(AppColor.background)
+                .background(AppColor.headerBand.ignoresSafeArea())
             } else {
-                LoadingState().frame(maxHeight: .infinity).background(AppColor.background)
+                LoadingState().frame(maxHeight: .infinity).contentTray()
             }
         }
+    }
+
+    /// Unsynced expenses would be left out of the settlement: say so inside the confirmation.
+    private var endConfirmMessage: String {
+        guard state.syncCount > 0 else { return tr("ext_end_confirm_body") }
+        return tr("ext_end_confirm_body") + "\n\n" + tr("ext_end_confirm_unsynced", ["n": String(state.syncCount)])
     }
 }
 
@@ -125,4 +146,16 @@ struct TripDetailScreen<TabContent: View>: View {
 
 #Preview("Loading") {
     TripDetailScreen(state: TripDetailPreviewData.loading, onIntent: { _ in }) { _ in TripDetailPreviewData.tabPlaceholder }
+}
+
+#Preview("End confirm") {
+    TripDetailScreen(state: previewVariant(TripDetailPreviewData.pastEnd) { $0.isEndConfirmVisible = true }, onIntent: { _ in }) { _ in
+        TripDetailPreviewData.tabPlaceholder
+    }
+}
+
+#Preview("Invite sheet") {
+    TripDetailScreen(state: previewVariant(TripDetailPreviewData.owner) { $0.isInviteVisible = true }, onIntent: { _ in }) { _ in
+        TripDetailPreviewData.tabPlaceholder
+    }
 }

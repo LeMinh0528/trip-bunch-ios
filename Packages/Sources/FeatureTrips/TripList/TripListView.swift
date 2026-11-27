@@ -53,7 +53,7 @@ struct TripListScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             BrandHeader(tr("trl_title"), trailing: {
-                BandIconButton(Icon.calendar, accessibilityLabel: tr("trl_open_calendar")) { onIntent(.openCalendar) }
+                HeaderActionButton(Icon.calendar, accessibilityLabel: tr("trl_open_calendar")) { onIntent(.openCalendar) }
             }, bottom: {
                 BandSegmentedControl(
                     options: [tr("trl_filter_all"), tr("trl_tab_favorites"), tr("trl_tab_archived")],
@@ -62,7 +62,7 @@ struct TripListScreen: View {
             })
             content
         }
-        .background(AppColor.background)
+        .rootHeaderBackground()
         .overlay(alignment: .bottomTrailing) {
             if state.showsFab {
                 FabMenuOverlay(isOpen: state.isFabMenuOpen, onIntent: onIntent)
@@ -72,17 +72,23 @@ struct TripListScreen: View {
 
     @ViewBuilder private var content: some View {
         if let list = state.list {
-            ScreenBody {
+            ScreenBody(clearsFab: true) {
                 if state.isGuest { GuestBanner { onIntent(.guestBannerTapped) } }
                 TripListContent(list: list, filter: state.filter, onIntent: onIntent)
             }
             .refreshable { onIntent(.refresh) }
         } else if let error = state.loadError {
-            ErrorState(title: tr("trl_err_load_title"), message: error) { onIntent(.retry) }
-            Spacer()
+            VStack {
+                ErrorState(title: tr("trl_err_load_title"), message: error) { onIntent(.retry) }
+                Spacer()
+            }
+            .contentTray()
         } else {
-            LoadingState()
-            Spacer()
+            VStack {
+                LoadingState()
+                Spacer()
+            }
+            .contentTray()
         }
     }
 }

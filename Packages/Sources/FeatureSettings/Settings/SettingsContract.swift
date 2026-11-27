@@ -25,9 +25,20 @@ struct SettingsUiState: Equatable {
 
     enum Busy: Equatable { case saveName, currency, logout, delete, export }
 
+    /// "Sửa hồ sơ" (full screen) while non-nil.
     struct NameEditor: Equatable {
         var text: String
+        var original: String
+        var isDiscardConfirmVisible = false
+
+        init(text: String) {
+            self.text = text
+            original = text
+        }
+
         var isValid: Bool { UserRules.validDisplayName(text) != nil }
+        var isDirty: Bool { text != original }
+        var canSave: Bool { isValid && text.trimmingCharacters(in: .whitespaces) != original }
     }
 
     var isGuest: Bool { user?.isGuest ?? false }
@@ -38,6 +49,8 @@ enum SettingsIntent: Sendable {
     case nameChanged(String)
     case saveName
     case dismissNameEditor
+    case confirmDiscardName
+    case cancelDiscardName
     case languageTapped
     case currencyTapped
     case currencyPicked(CurrencyCode?)
@@ -45,7 +58,7 @@ enum SettingsIntent: Sendable {
     case exportTapped
     case downloadTapped
     case logoutTapped
-    case logoutConfirmed(allDevices: Bool)
+    case logoutConfirmed
     case dismissLogoutChoice
     case deleteAccountTapped
     case deleteAccountConfirmed
@@ -67,4 +80,5 @@ enum SettingsUiEffect: Sendable {
     case composeSupportMail(URL, fallbackAddress: String)
     /// E3 snackbar with "Thử lại" re-sending `retry`.
     case error(String, retry: SettingsIntent)
+    case info(String)
 }

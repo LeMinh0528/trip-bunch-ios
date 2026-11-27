@@ -12,9 +12,7 @@ struct MemberBalanceSection: View {
     let onOpen: (MemberID) -> Void
 
     var body: some View {
-        SectionHeader(tr("ext_section_members")) {
-            Text(tr("ext_col_remaining")).typeStyle(.label).foregroundStyle(AppColor.onSurfaceMuted)
-        }
+        SectionHeader(tr("ext_section_members")) { Text(tr("ext_col_remaining")) }
         GroupedSection {
             ForEach(rows) { row in
                 Button { onOpen(row.member.id) } label: {
@@ -47,13 +45,13 @@ private struct MemberBalanceRow: View {
         HStack(spacing: Spacing.md) {
             MemberAvatar(name: member.displayName, seed: member.id.rawValue, isPlaceholder: member.isPlaceholder)
             HStack(spacing: Spacing.xs) {
-                Text(member.displayName).typeStyle(.body).foregroundStyle(AppColor.onSurface)
-                if member.isMe { Text(tr("common_you_suffix")).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted) }
+                Text(member.displayName).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
+                if member.isMe { Text(tr("common_you_suffix")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant) }
                 if member.isPlaceholder { Tag(tr("mem_placeholder_label")) }
             }
             Spacer(minLength: Spacing.sm)
-            MoneyText(balance, sign: .always, style: member.isMe ? .bodyStrong : .body)
-            Image(systemName: Icon.chevronRight).imageScale(.small).foregroundStyle(AppColor.onSurfaceMuted)
+            MoneyText(balance, sign: .always, style: member.isMe ? .titleSmall : .bodyMedium)
+            Image(systemName: Icon.chevronRight).font(.system(size: ComponentSize.iconChip)).foregroundStyle(AppColor.onSurfaceVariant)
         }
         .frame(minHeight: TouchTarget.row)
         .contentShape(Rectangle())

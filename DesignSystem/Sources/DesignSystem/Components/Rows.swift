@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// Standard ≥ 48pt row: optional icon tile, title + subtitle, trailing value and chevron (settings, menus).
+/// M3 list item (DESIGN "list-item"): 56pt (72pt with a subtitle), plain 24pt leading icon (on-surface-variant),
+/// Body Medium title, Body Small subtitle, trailing value followed by a 22pt "›" (settings, menus).
+/// `leadingTile` uses the 40pt round icon container instead of the plain icon.
 public struct ListRow: View {
     public enum Tone: Sendable { case normal, danger }
 
@@ -8,37 +10,58 @@ public struct ListRow: View {
     private let subtitle: String?
     private let value: String?
     private let leadingIcon: String?
+    private let leadingTile: Bool
     private let showsChevron: Bool
     private let tone: Tone
 
     public init(
-        title: String, subtitle: String? = nil, value: String? = nil, leadingIcon: String? = nil,
+        title: String, subtitle: String? = nil, value: String? = nil, leadingIcon: String? = nil, leadingTile: Bool = false,
         showsChevron: Bool = false, tone: Tone = .normal
     ) {
         self.title = title
         self.subtitle = subtitle
         self.value = value
         self.leadingIcon = leadingIcon
+        self.leadingTile = leadingTile
         self.showsChevron = showsChevron
         self.tone = tone
     }
 
     public var body: some View {
+        // wireframe `.row` gap 12; `.row.danger .ic` error-container tile, `.row.danger .grow` 500.
         HStack(spacing: Spacing.md) {
             if let leadingIcon {
-                IconTile(leadingIcon, tint: tone == .danger ? AppColor.negative : AppColor.onPrimaryContainer)
+                if leadingTile {
+                    if tone == .danger {
+                        Image(systemName: leadingIcon).font(.system(size: ComponentSize.iconSmall)).foregroundStyle(AppColor.error)
+                            .frame(width: 40, height: 40).background(AppColor.dangerTile, in: Circle()).accessibilityHidden(true)
+                    } else {
+                        IconTile(leadingIcon)
+                    }
+                } else {
+                    Image(systemName: leadingIcon)
+                        .font(.system(size: ComponentSize.iconSmall))
+                        .foregroundStyle(tone == .danger ? AppColor.error : AppColor.onSurfaceVariant)
+                        .frame(width: ComponentSize.icon)
+                }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).typeStyle(.body).foregroundStyle(tone == .danger ? AppColor.negative : AppColor.onSurface)
-                if let subtitle { Text(subtitle).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted) }
+                Text(title).typeStyle(tone == .danger ? .labelLarge : .bodyMedium)
+                    .foregroundStyle(tone == .danger ? AppColor.error : AppColor.onSurface)
+                if let subtitle { Text(subtitle).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant) }
             }
             Spacer(minLength: Spacing.sm)
-            if let value { Text(value).typeStyle(.body).foregroundStyle(AppColor.onSurfaceMuted).lineLimit(1) }
-            if showsChevron {
-                Image(systemName: Icon.chevronRight).font(.footnote.weight(.semibold)).foregroundStyle(AppColor.onSurfaceMuted)
+            HStack(spacing: 2) {
+                // `.group > .row > .m`: value in Body Small next to the 22pt chevron.
+                if let value { Text(value).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant).lineLimit(1) }
+                if showsChevron {
+                    Image(systemName: Icon.chevronRight).font(.system(size: 15, weight: .medium)).foregroundStyle(AppColor.onSurfaceVariant)
+                        .frame(width: 22)
+                }
             }
         }
-        .frame(minHeight: TouchTarget.row)
+        .padding(.vertical, Spacing.sm)
+        .frame(minHeight: subtitle == nil ? ComponentSize.listItemOneLine : ComponentSize.listItemTwoLine)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
@@ -58,13 +81,46 @@ public struct KeyValueRow<Value: View>: View {
 
     public var body: some View {
         HStack(alignment: .firstTextBaseline) {
+            // wireframe `.row.between > .m` label (Body Small) / `.b` when emphasized.
             Text(label)
-                .typeStyle(isEmphasized ? .bodyStrong : .body)
-                .foregroundStyle(isEmphasized ? AppColor.onSurface : AppColor.onSurfaceMuted)
+                .typeStyle(isEmphasized ? .titleSmall : .bodySmall)
+                .foregroundStyle(isEmphasized ? AppColor.onSurface : AppColor.onSurfaceVariant)
             Spacer(minLength: Spacing.sm)
             value
         }
-        .frame(minHeight: 32)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Secondary line made of icon + text items (DESIGN "Dòng phụ có biểu tượng"): 12/16 on-surface-variant, one line,
+/// 14pt icons 4pt from their text, items 10pt apart, the last one truncates.
+public struct IconMetaLine: View {
+    public struct Item: Hashable, Sendable {
+        public let icon: String
+        public let text: String
+
+        public init(icon: String, text: String) {
+            self.icon = icon
+            self.text = text
+        }
+    }
+
+    private let items: [Item]
+
+    public init(_ items: [Item]) { self.items = items }
+
+    public var body: some View {
+        HStack(spacing: 10) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                HStack(spacing: Spacing.xs) {
+                    Image(systemName: item.icon).font(.system(size: ComponentSize.iconMeta))
+                    if !item.text.isEmpty { Text(item.text).lineLimit(1) }
+                }
+                .fixedSize(horizontal: index < items.count - 1, vertical: false)
+            }
+        }
+        .typeStyle(.bodySmall)
+        .foregroundStyle(AppColor.onSurfaceVariant)
         .accessibilityElement(children: .combine)
     }
 }
@@ -76,13 +132,16 @@ public struct KeyValueRow<Value: View>: View {
             RowDivider()
             ListRow(title: "Liên hệ hỗ trợ", subtitle: "capybanana.dev@gmail.com", leadingIcon: Icon.mail, showsChevron: true)
             RowDivider()
+            ListRow(title: "Ngôn ngữ", value: "Tiếng Việt", leadingIcon: Icon.language, showsChevron: true)
+            RowDivider()
             ListRow(title: "Xoá tài khoản", leadingIcon: Icon.delete, showsChevron: true, tone: .danger)
         }
         Card {
-            KeyValueRow("Tổng chi", isEmphasized: true) { MoneyText("6.400.000đ", style: .bodyStrong) }
+            KeyValueRow("Tổng chi", isEmphasized: true) { MoneyText("6.400.000đ", style: .figureMedium) }
             KeyValueRow("Chi trung bình/người") { MoneyText("2.133.333đ") }
+            IconMetaLine([.init(icon: Icon.calendar, text: "12/12 – 14/12"), .init(icon: Icon.pin, text: "Đà Lạt, Lâm Đồng, Việt Nam")])
         }
     }
     .padding()
-    .background(AppColor.background)
+    .background(AppColor.contentTray)
 }

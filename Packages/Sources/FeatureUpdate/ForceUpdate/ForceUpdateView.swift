@@ -40,7 +40,7 @@ struct ForceUpdateScreen: View {
                 PrimaryButton(tr("upd_button")) { onIntent(.updateTapped) }
             }
         }
-        .background(AppColor.background)
+        .background(AppColor.surface.ignoresSafeArea())
         .interactiveDismissDisabled()
     }
 }
@@ -49,8 +49,8 @@ private struct ForceUpdateMessage: View {
     var body: some View {
         VStack(spacing: Spacing.md) {
             AppLogo()
-            Text(tr("upd_title")).typeStyle(.titleLarge).accessibilityAddTraits(.isHeader)
-            Text(tr("upd_body")).typeStyle(.body).foregroundStyle(AppColor.onSurfaceMuted)
+            Text(tr("upd_title")).typeStyle(.headlineMedium).foregroundStyle(AppColor.onSurface).accessibilityAddTraits(.isHeader)
+            Text(tr("upd_body")).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurfaceVariant)
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, Spacing.xl)

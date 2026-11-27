@@ -9,6 +9,7 @@ struct MembersUiState: Equatable {
     var trip: Trip?
     /// Active members, Owner first.
     var members: [TripMember] = []
+    /// Pending join requests, newest first.
     var requests: [JoinRequest] = []
     var requestsFailed = false
     var isOnline = true
@@ -25,26 +26,26 @@ struct MembersUiState: Equatable {
     var isAlone: Bool { isOwner && members.count == 1 && requests.isEmpty }
     var canWrite: Bool { isOnline && trip?.isArchived == false }
     var showsRequests: Bool { isOwner && isOnline && !isAlone }
-
-    /// Requests that claim the same placeholder as another pending request.
-    func sharesPlaceholder(_ request: JoinRequest) -> Bool {
-        guard let claim = request.claimMemberId else { return false }
-        return requests.filter { $0.claimMemberId == claim }.count > 1
-    }
 }
 
 enum MembersSheet: Equatable, Identifiable {
     /// Shared "Mời bạn bè" sheet (SCR-028 §1.2).
     case invite
+    /// Full-height "Chờ duyệt" list (2026-11-25).
+    case pending
     case addPlaceholder
     case nickname(TripMember)
+    /// Owner renames a placeholder (⋯ "Đổi tên").
+    case rename(TripMember)
     case merge(TripMember)
 
     var id: String {
         switch self {
         case .invite: "invite"
+        case .pending: "pending"
         case .addPlaceholder: "add"
         case .nickname(let member): "nick-\(member.id)"
+        case .rename(let member): "rename-\(member.id)"
         case .merge(let member): "merge-\(member.id)"
         }
     }
@@ -65,11 +66,13 @@ enum MembersIntent: Sendable {
     case retryRequests
     case showQr
     case openInvite
+    case openPending
     case linkCopied
     case approve(JoinRequestID)
     case reject(JoinRequestID)
     case openAddPlaceholder
     case openNickname(TripMember)
+    case openRename(TripMember)
     case openMerge(TripMember)
     case nameChanged(String)
     case submitName

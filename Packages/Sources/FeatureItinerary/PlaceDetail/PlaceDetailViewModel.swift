@@ -37,6 +37,14 @@ final class PlaceDetailViewModel: ObservableObject {
         case .requestMoveDay: state.dayPicker = .move
         case .requestSchedule: state.dayPicker = .schedule
         case .dismissDayPicker: state.dayPicker = nil
+        case .setDates:
+            state.opensTripEditOnDismiss = true
+            state.dayPicker = nil
+        case .dayPickerDismissed:
+            guard state.opensTripEditOnDismiss else { return }
+            state.opensTripEditOnDismiss = false
+            effects.send(.openTripEdit(tripId))
+        case .tripEditClosed: if state.canSchedule { state.dayPicker = .schedule }
         case .pickDay(let day): pick(day)
         case .toggleVote:
             guard let trip = state.trip, let place = state.place, let me = state.snapshot?.me else { return }

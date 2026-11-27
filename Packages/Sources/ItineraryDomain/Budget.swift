@@ -29,10 +29,12 @@ public struct PlannedBudget: Sendable, Equatable {
 
     public let baseCurrency: CurrencyCode
     public let days: [Day]
+    /// Budget items of a trip whose dates were removed: in `totalBase`, shown in the trip-level sheet only.
+    public var undated: [Line] = []
     public let totalBase: Int64
     public let missingFxCurrencies: [CurrencyCode]
 
-    public var lineCount: Int { days.reduce(0) { $0 + $1.lines.count } }
+    public var lineCount: Int { days.reduce(0) { $0 + $1.lines.count } + undated.count }
     public var isEmpty: Bool { lineCount == 0 }
 
     public func total(for day: DayID) -> Int64 { days.first { $0.id == day }?.totalBase ?? 0 }
@@ -65,11 +67,11 @@ public enum BudgetCalculator {
     ) -> PlannedBudget {
         var missing = Set<CurrencyCode>()
         var total: Int64 = 0
-        let planDays = days.sorted { $0.index < $1.index }.map { day -> PlannedBudget.Day in
-            let dayPlaces = places.filter { $0.dayId == day.id }.sorted { ($0.startMinute ?? Int.max, $0.position) < ($1.startMinute ?? Int.max, $1.position) }
+        func lines(of group: [Place]) -> (lines: [PlannedBudget.Line], total: Int64) {
+            let sorted = group.sorted { ($0.startMinute ?? Int.max, $0.position) < ($1.startMinute ?? Int.max, $1.position) }
             var lines: [PlannedBudget.Line] = []
             var dayTotal: Int64 = 0
-            for place in dayPlaces {
+            for place in sorted {
                 for (index, cost) in place.estimatedCosts.enumerated() {
                     let lineTotal = lineTotal(cost, activeMembers: activeMembers)
                     let lineBase = toBase(lineTotal, base: base, rates: rates)
@@ -82,8 +84,13 @@ public enum BudgetCalculator {
                 }
             }
             total += dayTotal
-            return PlannedBudget.Day(day: day, lines: lines, totalBase: dayTotal)
+            return (lines, dayTotal)
         }
-        return PlannedBudget(baseCurrency: base, days: planDays, totalBase: total, missingFxCurrencies: missing.sorted())
+        let planDays = days.sorted { $0.index < $1.index }.map { day -> PlannedBudget.Day in
+            let group = lines(of: places.filter { $0.dayId == day.id })
+            return PlannedBudget.Day(day: day, lines: group.lines, totalBase: group.total)
+        }
+        let undated = lines(of: places.filter { $0.dayId == nil && $0.kind == .budgetItem }).lines
+        return PlannedBudget(baseCurrency: base, days: planDays, undated: undated, totalBase: total, missingFxCurrencies: missing.sorted())
     }
 }

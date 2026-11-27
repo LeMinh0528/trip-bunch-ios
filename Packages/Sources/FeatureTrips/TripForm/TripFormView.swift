@@ -41,26 +41,42 @@ struct TripFormScreen: View {
             .topBar(tr(state.isCreate ? "trf_title_create" : "trf_title_edit"))
             .closeButton { onIntent(.closeTapped) }
             .interactiveDismissDisabled()
-            .confirmationDialog(
-                tr("trf_discard_title"),
-                isPresented: Binding(get: { state.isDiscardConfirmVisible }, set: { if !$0 { onIntent(.cancelDiscard) } }),
-                titleVisibility: .visible
-            ) {
-                Button(tr("trf_discard_confirm"), role: .destructive) { onIntent(.confirmDiscard) }
-                Button(tr("action_cancel"), role: .cancel) { onIntent(.cancelDiscard) }
+            // Dialogs are state-driven: each button (and the scrim = Huỷ) sends its intent; the ViewModel closes it.
+            .tripDialog(isPresented: Binding(get: { state.isDiscardConfirmVisible }, set: { _ in })) {
+                .discardChanges(
+                    title: tr(state.isCreate ? "trf_discard_title" : "form_discard_title_edit"),
+                    onKeep: { onIntent(.cancelDiscard) }, onDiscard: { onIntent(.confirmDiscard) }
+                )
+            }
+            .tripDialog(isPresented: Binding(get: { state.shrink != nil }, set: { if !$0 { onIntent(.cancelShrink) } })) {
+                shrinkDialog(state.shrink)
             }
             .sheet(item: Binding(get: { state.sheet }, set: { if $0 == nil { onIntent(.dismissSheet) } })) { sheet in
                 switch sheet {
                 case .icon:
-                    IconPickerSheet(selected: state.draft.icon, onSelect: { onIntent(.iconSelected($0)) }) {
+                    IconPickerSheet(selected: state.draft.icon, color: state.draft.color, onSelect: { onIntent(.iconPicked($0)) }) {
                         onIntent(.dismissSheet)
                     }
                     .fullHeightSheet()
                 case .currency:
                     CurrencyPickerSheet(
-                        title: tr("trf_field_currency"), selected: state.draft.baseCurrency,
+                        title: tr("trf_field_currency"), selected: state.draft.baseCurrency, frequent: state.frequentCurrencies,
                         onSelect: { onIntent(.currencySelected($0)) }, onClose: { onIntent(.dismissSheet) }
                     )
+                    .fullHeightSheet()
+                case .dates:
+                    let today = LocalDate(Date(), in: TimeZone(identifier: state.draft.timezone) ?? .current)
+                    DateRangeSheet(
+                        start: state.draft.startDate, end: state.draft.endDate, today: today,
+                        earliest: DateRangeSheet.earliestDate(today: today, savedStart: state.savedStartDate),
+                        firstWeekday: Calendar.current.firstWeekday,
+                        onDone: { onIntent(.datesChosen(start: $0, end: $1)) }, onClose: { onIntent(.dismissSheet) }
+                    )
+                    .fullHeightSheet()
+                case .timezone:
+                    TimezonePickerSheet(selected: state.draft.timezone, onSelect: { onIntent(.timezoneSelected($0)) }) {
+                        onIntent(.dismissSheet)
+                    }
                     .fullHeightSheet()
                 }
             }
@@ -68,13 +84,13 @@ struct TripFormScreen: View {
 
     @ViewBuilder private var content: some View {
         if state.isLoading {
-            LoadingState().frame(maxHeight: .infinity).background(AppColor.background)
+            LoadingState().frame(maxHeight: .infinity).contentTray()
         } else if state.notFound {
             ErrorState(title: tr("trf_err_not_found_title"), message: tr("trf_err_not_found_body"), retryTitle: tr("action_back")) {
                 onIntent(.confirmDiscard)
             }
             .frame(maxHeight: .infinity)
-            .background(AppColor.background)
+            .contentTray()
         } else {
             VStack(spacing: 0) {
                 ScreenBody { fields }
@@ -90,14 +106,17 @@ struct TripFormScreen: View {
     }
 
     @ViewBuilder private var fields: some View {
-        IconQuickRow(selected: state.draft.icon, onSelect: { onIntent(.iconSelected($0)) }) { onIntent(.openSheet(.icon)) }
+        IconQuickRow(items: state.iconRow, selected: state.draft.icon, color: state.draft.color, onSelect: { onIntent(.iconSelected($0)) }) {
+            onIntent(.openSheet(.icon))
+        }
         FormField(
             tr("trf_field_title"), placeholder: tr("trf_title_placeholder"),
             text: Binding(get: { state.draft.title }, set: { onIntent(.titleChanged($0)) }), maxLength: 100
         )
         TextAreaField(
             tr("trf_field_message"), placeholder: tr("trf_field_message_hint"),
-            text: Binding(get: { state.draft.description }, set: { onIntent(.messageChanged($0)) }), maxLength: 2000
+            text: Binding(get: { state.draft.description }, set: { onIntent(.messageChanged($0)) }), maxLength: 2000,
+            showsCounter: true
         )
         SelectField(
             tr("trf_field_currency"), value: currencyLabel, isLocked: state.currencyLocked
@@ -107,6 +126,20 @@ struct TripFormScreen: View {
             MembersBlock(state: state, onIntent: onIntent)
         }
         DetailsBlock(state: state, onIntent: onIntent)
+    }
+
+    /// SCR-004 "Chuyến đi còn n ngày" (shorter) / "Bỏ ngày của chuyến đi?" (dates removed); Huỷ keeps the form unsaved.
+    private func shrinkDialog(_ shrink: UpdateTripUseCase.Shrink?) -> TripDialog {
+        let count = String(shrink?.movingPlaces ?? 0)
+        let cleared = shrink?.dayCount == 0
+        return TripDialog(
+            icon: Icon.calendar,
+            title: cleared ? tr("trf_clear_dates_title") : tr("trf_shrink_title", ["n": String(shrink?.dayCount ?? 0)]),
+            message: cleared ? tr("trf_clear_dates_body", ["count": count])
+                : tr("trf_shrink_body", ["count": count, "dropped": String(shrink?.droppedDays ?? 0)]),
+            primary: .init(tr("action_save")) { onIntent(.confirmShrink) },
+            cancel: .init(tr("action_cancel")) { onIntent(.cancelShrink) }
+        )
     }
 
     private var currencyLabel: String {
@@ -125,6 +158,14 @@ struct TripFormScreen: View {
 
 #Preview("Edit · currency locked") {
     NavigationStack { TripFormScreen(state: TripFormPreviewData.edit, onIntent: { _ in }) }
+}
+
+#Preview("Edit · shrink dialog") {
+    NavigationStack { TripFormScreen(state: TripFormPreviewData.shrink, onIntent: { _ in }) }
+}
+
+#Preview("Edit · clear dates dialog") {
+    NavigationStack { TripFormScreen(state: TripFormPreviewData.clearDates, onIntent: { _ in }) }
 }
 
 #Preview("Offline") {

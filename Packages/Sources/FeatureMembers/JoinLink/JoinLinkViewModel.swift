@@ -8,8 +8,12 @@ final class JoinLinkViewModel: ObservableObject {
     @Published private(set) var state = JoinLinkUiState()
     let effects = EffectQueue<JoinLinkUiEffect>()
     private let connectivity: any Connectivity
+    private let inviteLinks: InviteLinkParser
 
-    init(connectivity: any Connectivity) { self.connectivity = connectivity }
+    init(connectivity: any Connectivity, inviteLinks: InviteLinkParser) {
+        self.connectivity = connectivity
+        self.inviteLinks = inviteLinks
+    }
 
     func observe() async {
         for await isOnline in connectivity.observeIsOnline() {
@@ -37,7 +41,7 @@ final class JoinLinkViewModel: ObservableObject {
 
     private func update(_ text: String, revealError: Bool) {
         state.input = text
-        state.token = InviteLinkParser.token(in: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        state.token = inviteLinks.token(in: text.trimmingCharacters(in: .whitespacesAndNewlines))
         state.showsError = revealError && !text.isEmpty && state.token == nil
         state.showsOfflineNote = false
     }

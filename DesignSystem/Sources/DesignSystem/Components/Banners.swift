@@ -1,82 +1,171 @@
 import SwiftUI
 
-/// Full-width message bar (info: teal mist; warning: amber; danger: red-soft) with optional action text.
+/// Full-width message (DESIGN "banner"): 12pt corners, 12/16 padding, Body Medium. Info secondary-container,
+/// warning warning-container, danger error-container (E5 sync banner). Optional action text.
 public struct Banner: View {
     public enum Style: Sendable { case info, warning, danger }
 
     private let text: String
     private let style: Style
+    private let icon: String?
     private let actionTitle: String?
     private let action: (() -> Void)?
 
-    public init(_ text: String, style: Style = .info, actionTitle: String? = nil, action: (() -> Void)? = nil) {
+    /// `icon` overrides the style's default (info / warning triangle).
+    public init(_ text: String, style: Style = .info, icon: String? = nil, actionTitle: String? = nil, action: (() -> Void)? = nil) {
         self.text = text
         self.style = style
+        self.icon = icon
         self.actionTitle = actionTitle
         self.action = action
     }
 
     public var body: some View {
         Button { action?() } label: {
-            HStack(alignment: .top, spacing: Spacing.sm) {
-                Image(systemName: style == .info ? Icon.info : Icon.warning)
-                Text(text).typeStyle(.caption).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            // wireframe `.banner`: icon aligned to the first line.
+            HStack(alignment: .top, spacing: Spacing.md) {
+                Image(systemName: icon ?? (style == .info ? Icon.info : Icon.warning)).font(.system(size: ComponentSize.iconSmall))
+                    .frame(height: 20)
+                Text(text).typeStyle(.bodyMedium).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
                 if let actionTitle {
-                    Text(actionTitle).typeStyle(.label)
+                    Text(actionTitle).typeStyle(.labelLarge)
                 } else if action != nil {
-                    Image(systemName: Icon.chevronRight).imageScale(.small)
+                    Image(systemName: Icon.chevronRight).font(.system(size: ComponentSize.iconChip))
                 }
             }
-            .padding(Spacing.md)
+            .padding(.vertical, Spacing.md)
+            .padding(.horizontal, Spacing.lg)
             .foregroundStyle(colors.foreground)
             .background(colors.background, in: RoundedRectangle(cornerRadius: Radius.md))
         }
         .buttonStyle(.plain)
-        .disabled(action == nil)
+        .allowsHitTesting(action != nil)  // not `.disabled`: it greys out an informational banner
         .accessibilityElement(children: .combine)
     }
 
     private var colors: (background: Color, foreground: Color) {
         switch style {
-        case .info: (AppColor.primaryContainer, AppColor.onPrimaryContainer)
+        case .info: (AppColor.secondaryContainer, AppColor.onSecondaryContainer)
         case .warning: (AppColor.warningContainer, AppColor.onWarningContainer)
-        case .danger: (AppColor.negativeContainer, AppColor.negative)
+        case .danger: (AppColor.errorContainer, AppColor.onErrorContainer)
         }
     }
 }
 
-/// Permanent guest banner (FR-USER-12); tap → upgrade (SCR-002).
+/// Permanent guest banner (FR-USER-12, `component.guestBanner`): info icon, "Chỉ lưu trên máy này" (wraps, never cut)
+/// and a primary "Đăng nhập" pill → upgrade (SCR-002); only the pill is tappable.
 public struct GuestBanner: View {
+    private typealias G = Tokens.Component.GuestBanner
     private let action: () -> Void
     public init(action: @escaping () -> Void) { self.action = action }
-    public var body: some View { Banner(tr("trl_guest_banner"), style: .info, action: action) }
+
+    public var body: some View {
+        HStack(spacing: G.gap) {
+            Image(systemName: Icon.info)
+                .font(.system(size: 20))
+                .foregroundStyle(AppColor.onSurfaceVariant)
+                .accessibilityHidden(true)
+            Text(tr("trl_guest_banner"))
+                .typeFace(.bodyLarge, size: 15, lineHeight: 20)
+                .foregroundStyle(AppColor.onSurface)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: action) {
+                Text(tr("trl_guest_sign_in")).typeFace(.labelLarge, size: 14, lineHeight: 20).lineLimit(1)
+                    .padding(.horizontal, G.buttonPaddingX)
+                    .frame(minHeight: G.buttonHeight)
+            }
+            .buttonStyle(PillButtonStyle(background: AppColor.primary, foreground: AppColor.onPrimary))
+            .fixedSize()
+        }
+        .padding(.leading, G.paddingStart)
+        .padding(.trailing, G.paddingEnd)
+        .padding(.vertical, G.paddingY)
+        .background(AppColor.guestBanner, in: RoundedRectangle(cornerRadius: G.radius))
+    }
 }
 
-/// Highlighted card at the top of a trip tab: end-trip prompt, archived/read-only notice, settling progress.
+/// Reminder card at the top of a trip tab (DESIGN "Thẻ nhắc": end-trip prompt, archived notice, settling): white
+/// card, 40pt icon tile + text, then the accessory row — put "Để sau" first (hugging) and the main action last
+/// (`PromptActions`).
 public struct PromptCard<Accessory: View>: View {
     private let icon: String
     private let title: String
     private let message: String?
+    private let isWarning: Bool
     private let accessory: Accessory
 
-    public init(icon: String, title: String, message: String? = nil, @ViewBuilder accessory: () -> Accessory = { EmptyView() }) {
+    public init(
+        icon: String, title: String, message: String? = nil, isWarning: Bool = false,
+        @ViewBuilder accessory: () -> Accessory = { EmptyView() }
+    ) {
         self.icon = icon
         self.title = title
         self.message = message
+        self.isWarning = isWarning
         self.accessory = accessory()
     }
 
     public var body: some View {
-        Card(style: .highlight) {
-            HStack(alignment: .top, spacing: Spacing.md) {
-                IconTile(icon)
+        // wireframe `.card.prompt`: icon row centred, 12pt to the buttons; no extra space without buttons.
+        Card {
+            HStack(alignment: .center, spacing: Spacing.md) {
+                IconTile(icon, isWarning: isWarning)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).typeStyle(.bodyStrong).foregroundStyle(AppColor.onSurface)
-                    if let message { Text(message).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted) }
+                    Text(title).typeStyle(.titleSmall).foregroundStyle(AppColor.onSurface)  // `.card.prompt .b` 14
+                    if let message { Text(message).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant) }
                 }
                 Spacer(minLength: 0)
             }
-            accessory
+            if Accessory.self != EmptyView.self { accessory.padding(.top, Spacing.xs) }
+        }
+    }
+}
+
+/// Two buttons on one row of a `PromptCard`: "Để sau" (tonal, hugging) left, main action (filled, fills) right.
+public struct PromptActions: View {
+    private let laterTitle: String
+    private let actionTitle: String
+    private let onLater: () -> Void
+    private let onAction: () -> Void
+
+    public init(laterTitle: String, actionTitle: String, onLater: @escaping () -> Void, onAction: @escaping () -> Void) {
+        self.laterTitle = laterTitle
+        self.actionTitle = actionTitle
+        self.onLater = onLater
+        self.onAction = onAction
+    }
+
+    public var body: some View {
+        ButtonRow {
+            GhostButton(laterTitle, action: onLater)
+        } primary: {
+            PrimaryButton(actionTitle, action: onAction)
+        }
+    }
+}
+
+/// Secondary (hugging) + main (filling) buttons on one row; stacked full width, main on top, when they do not fit
+/// (large text, English — DESIGN "Cỡ chữ lớn 200%").
+public struct ButtonRow<Secondary: View, Primary: View>: View {
+    private let secondary: Secondary
+    private let primary: Primary
+
+    public init(@ViewBuilder secondary: () -> Secondary, @ViewBuilder primary: () -> Primary) {
+        self.secondary = secondary()
+        self.primary = primary()
+    }
+
+    public var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.sm) {
+                secondary.fixedSize(horizontal: true, vertical: false)
+                primary
+            }
+            VStack(spacing: Spacing.sm) {
+                primary
+                secondary
+            }
         }
     }
 }
@@ -84,13 +173,13 @@ public struct PromptCard<Accessory: View>: View {
 #Preview("Banners") {
     VStack(spacing: Spacing.md) {
         GuestBanner {}
-        Banner("1 khoản chi chưa gửi được nên trip này tạm dừng đồng bộ", style: .danger, actionTitle: "Xử lý") {}
-        Banner("Trip này đã đủ 2.000 khoản chi.", style: .warning)
+        Banner("1 khoản chi chưa gửi được nên chuyến đi này tạm dừng đồng bộ", style: .danger, actionTitle: "Xử lý") {}
+        Banner("Chuyến đi này đã đủ 2.000 khoản chi.", style: .warning)
         PromptCard(icon: Icon.flag, title: "Chuyến đi đã qua ngày kết thúc", message: "Kết thúc hành trình để tính tiền?") {
-            HStack { PrimaryButton("Kết thúc hành trình") {}; GhostButton("Để sau") {} }
+            PromptActions(laterTitle: "Để sau", actionTitle: "Kết thúc hành trình", onLater: {}, onAction: {})
         }
-        PromptCard(icon: Icon.archive, title: "Trip đã lưu trữ, chỉ xem")
+        PromptCard(icon: Icon.archive, title: "Chuyến đi đã lưu trữ, chỉ xem")
     }
     .padding()
-    .background(AppColor.background)
+    .background(AppColor.contentTray)
 }

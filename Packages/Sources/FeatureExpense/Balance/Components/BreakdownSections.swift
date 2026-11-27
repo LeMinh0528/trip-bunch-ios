@@ -12,13 +12,13 @@ struct BreakdownTotals: View {
     var body: some View {
         let currency = content.currency
         GroupedSection {
-            KeyValueRow(tr("ext_col_paid"), money: Money(content.paid, currency))
+            KeyValueRow(tr("ext_col_paid"), money: Money(content.paid, currency)).frame(minHeight: TouchTarget.row)
             RowDivider()
-            KeyValueRow(tr("ext_col_share"), money: Money(content.share, currency))
+            KeyValueRow(tr("ext_col_share"), money: Money(content.share, currency)).frame(minHeight: TouchTarget.row)
             RowDivider()
-            KeyValueRow(tr("ext_col_settled"), money: Money(content.settledNet, currency), sign: .always)
+            KeyValueRow(tr("ext_col_settled"), money: Money(content.settledNet, currency), sign: .always).frame(minHeight: TouchTarget.row)
             RowDivider()
-            KeyValueRow(tr("ext_col_remaining"), money: Money(content.balance, currency), sign: .always, isEmphasized: true)
+            KeyValueRow(tr("ext_col_remaining"), money: Money(content.balance, currency), sign: .always, isEmphasized: true).frame(minHeight: TouchTarget.row)
         }
     }
 }
@@ -44,7 +44,7 @@ struct BreakdownList: View {
                               timeZone: timeZone)
                 RowDivider()
             }
-            KeyValueRow(tr("bal_total"), money: Money(content.balance, currency), sign: .always, isEmphasized: true)
+            KeyValueRow(tr("bal_total"), money: Money(content.balance, currency), sign: .always, isEmphasized: true).frame(minHeight: TouchTarget.row)
         }
     }
 }
@@ -56,18 +56,18 @@ private struct ItemRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.md) {
-            if item.kind == .transfer { IconTile(Icon.transfer) } else { CategoryThumb(item.category ?? .other) }
+            if item.kind == .transfer { CategoryThumb(symbol: Icon.transfer) } else { CategoryThumb(item.category ?? .other) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).typeStyle(.body).foregroundStyle(AppColor.onSurface).lineLimit(2)
-                Text(subtitle).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                Text(item.title).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface).lineLimit(2)
+                Text(subtitle).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
             }
             Spacer(minLength: Spacing.sm)
             VStack(alignment: .trailing, spacing: 2) {
                 if item.paidBase != 0 && item.shareBase != 0 {
-                    MoneyText(Money(item.paidBase, currency), sign: .always, style: .label)
-                    MoneyText(Money(-item.shareBase, currency), sign: .always, style: .label)
+                    MoneyText(Money(item.paidBase, currency), sign: .always, style: .labelLarge)
+                    MoneyText(Money(-item.shareBase, currency), sign: .always, style: .labelLarge)
                 } else {
-                    MoneyText(Money(item.net, currency), sign: .always, style: .label)
+                    MoneyText(Money(item.net, currency), sign: .always, style: .labelLarge)
                 }
             }
         }
@@ -98,14 +98,14 @@ private struct SettlementRow: View {
                 Text(tr(sent ? "bal_settlement_sent" : "bal_settlement_received", [
                     "name": ExpenseText.name(sent ? settlement.to : settlement.from, in: members),
                 ]))
-                .typeStyle(.body)
+                .typeStyle(.bodyMedium)
                 if let paidAt = settlement.paidAt {
-                    Text(DateText.dayMonth(LocalDate(paidAt, in: timeZone))).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                    Text(DateText.dayMonth(LocalDate(paidAt, in: timeZone))).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
                 }
             }
             Spacer()
             // Sending money raises the sender's balance (Data Contracts §6.4.1).
-            MoneyText(Money(sent ? settlement.amount : -settlement.amount, currency), sign: .always, style: .label)
+            MoneyText(Money(sent ? settlement.amount : -settlement.amount, currency), sign: .always, style: .labelLarge)
         }
         .frame(minHeight: TouchTarget.row)
         .accessibilityElement(children: .combine)

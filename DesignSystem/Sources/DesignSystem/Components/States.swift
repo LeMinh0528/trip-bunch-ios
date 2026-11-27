@@ -1,35 +1,73 @@
 import SwiftUI
 
-/// Disc illustration of empty/error states: a main tile with up to two satellite icons.
-public struct Illustration: View {
-    private let main: String
-    private let satellites: [String]
+private typealias E = Tokens.Component.EmptyCard
 
-    public init(_ main: String, satellites: [String] = []) {
-        self.main = main
-        self.satellites = satellites
+/// Illustration of empty/error states: a hand-drawn SVG of `docs/design-system/illustrations` (asset catalog,
+/// vector preserved), shown at its frame (136×116; DESIGN "Minh hoạ"). Decorative only.
+public struct Illustration: View {
+    public enum Asset: String, Sendable, CaseIterable {
+        case emptyTrips = "empty-trips", emptyFavorites = "empty-favorites", emptyArchive = "empty-archive"
+        case emptyItinerary = "empty-itinerary", emptyExpenses = "empty-expenses", emptyMembers = "empty-members"
+        case emptyNoDates = "empty-no-dates"
+        case tripCreated = "trip-created", offline, loadError = "load-error", linkExpired = "link-expired"
+        case requestDeclined = "request-declined", pasteLink = "paste-link", cameraDenied = "camera-denied"
+        case pendingApproval = "pending-approval"
+        case statsEmptyExpensesMini = "stats-empty-expenses-mini", statsEmptyTripsMini = "stats-empty-trips-mini"
+
+        /// `assets.illustrations.frame` and the per-file exceptions.
+        var size: CGSize {
+            switch self {
+            case .tripCreated:
+                CGSize(width: Tokens.Component.CreatedIllustration.frame[0], height: Tokens.Component.CreatedIllustration.frame[1])
+            case .pendingApproval: CGSize(width: 216, height: 60)
+            case .statsEmptyExpensesMini, .statsEmptyTripsMini:
+                CGSize(width: Tokens.Component.EmptyCard.mini[0], height: Tokens.Component.EmptyCard.mini[1])
+            default: CGSize(width: 136, height: 116)
+            }
+        }
+    }
+
+    private let asset: Asset
+    private let scale: CGFloat
+
+    /// `scale`: 0.7 for the inline invite empty state of the Members tab (`empty-members`, "thu .7").
+    public init(_ asset: Asset, scale: CGFloat = 1) {
+        self.asset = asset
+        self.scale = scale
     }
 
     public var body: some View {
-        ZStack {
-            Circle().fill(AppColor.primaryContainer).frame(width: 112, height: 112)
-            Image(systemName: main)
-                .font(.system(size: 30, weight: .medium))
-                .foregroundStyle(AppColor.onPrimary)
-                .frame(width: 60, height: 60)
-                .background(AppColor.primary, in: RoundedRectangle(cornerRadius: Radius.lg))
-            ForEach(Array(satellites.prefix(2).enumerated()), id: \.offset) { index, icon in
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(AppColor.onPrimaryContainer)
-                    .frame(width: 30, height: 30)
-                    .background(AppColor.surface, in: Circle())
-                    .panelShadow()
-                    .offset(x: index == 0 ? -48 : 48, y: index == 0 ? -30 : 32)
+        Image(asset.rawValue, bundle: .module)
+            .resizable()
+            .frame(width: asset.size.width * scale, height: asset.size.height * scale)
+            .accessibilityHidden(true)
+    }
+}
+
+/// `pending-approval` (SCR-016) with its amber ring pulsing around the clock (1.8 s; static with Reduce Motion).
+public struct PendingApprovalIllustration: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isPulsing = false
+
+    public init() {}
+
+    public var body: some View {
+        Illustration(.pendingApproval)
+            .overlay {
+                if !reduceMotion {
+                    // The SVG `.pulse` circle: r 18 around (108, 30), scale .9 → 1.35, opacity .9 → 0.
+                    Circle().stroke(AppColor.trip(.amber), lineWidth: 2)
+                        .frame(width: 36, height: 36)
+                        .scaleEffect(isPulsing ? 1.35 : 0.9)
+                        .opacity(isPulsing ? 0 : 0.9)
+                        .onAppear {
+                            withAnimation(.timingCurve(0.16, 1, 0.3, 1, duration: 1.8).repeatForever(autoreverses: false)) {
+                                isPulsing = true
+                            }
+                        }
+                }
             }
-        }
-        .frame(height: 130)
-        .accessibilityHidden(true)
+            .accessibilityHidden(true)
     }
 }
 
@@ -38,30 +76,69 @@ public struct EmptyState<Actions: View>: View {
     private let illustration: Illustration
     private let title: String
     private let message: String?
+    private let titleStyle: TypeStyle
     private let actions: Actions
 
+    /// `titleStyle`: `.titleSmall` (wireframe `.b`) for most empty states, `.titleLarge` (`.title`) for full-screen outcomes.
     public init(
-        illustration: Illustration, title: String, message: String? = nil,
+        illustration: Illustration, title: String, message: String? = nil, titleStyle: TypeStyle = .titleSmall,
         @ViewBuilder actions: () -> Actions = { EmptyView() }
     ) {
         self.illustration = illustration
+        self.titleStyle = titleStyle
         self.title = title
         self.message = message
         self.actions = actions()
     }
 
     public var body: some View {
+        // wireframe `.empty`: 12pt gaps, `.b` title (14/500), `.m` message (12/16), buttons sized to their label.
         VStack(spacing: Spacing.md) {
             illustration
-            Text(title).typeStyle(.title).foregroundStyle(AppColor.onSurface).multilineTextAlignment(.center)
+            Text(title).typeStyle(titleStyle).foregroundStyle(AppColor.onSurface).multilineTextAlignment(.center)
             if let message {
-                Text(message).typeStyle(.body).foregroundStyle(AppColor.onSurfaceMuted).multilineTextAlignment(.center)
+                Text(message).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant).multilineTextAlignment(.center)
             }
-            VStack(spacing: Spacing.sm) { actions }.padding(.top, Spacing.sm)
+            VStack(spacing: Spacing.md) { actions }.fixedSize(horizontal: true, vertical: false)
         }
-        .padding(.horizontal, Spacing.xl)
+        .padding(.horizontal, Spacing.lg)
         .padding(.vertical, Spacing.xl)
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Empty card of a list inside a screen that keeps its other cards (DESIGN "thẻ trống", SCR-026): one row on the
+/// hue at 38 % (dark 30 %) over the card, 1.5pt dashed ring of the hue text at 30 % (dark 22 %), no shadow, 16pt
+/// padding; the 60×56 mini illustration (`stats-empty-*-mini.svg`) and one 15/21 600 sentence.
+public struct EmptyCard: View {
+    private let text: String
+    private let hue: Hue
+    private let mini: Illustration.Asset
+
+    /// `mini`: `.statsEmptyExpensesMini` (coral) or `.statsEmptyTripsMini` (blue).
+    public init(_ text: String, hue: Hue, mini: Illustration.Asset) {
+        self.text = text
+        self.hue = hue
+        self.mini = mini
+    }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.md)
+        HStack(spacing: Spacing.lg) {
+            Illustration(mini)
+            Text(text)
+                .typeStyle(.emptyCardText)
+                .foregroundStyle(AppColor.onSurface)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Spacing.lg)
+        .background {
+            shape.fill(AppColor.card).overlay(shape.fill(AppColor.alpha(hue.container, E.wash, dark: E.washDark)))
+        }
+        .overlay(shape.strokeBorder(
+            AppColor.alpha(hue.on, E.borderAlpha, dark: E.borderAlphaDark),
+            style: StrokeStyle(lineWidth: E.border, dash: [E.dash, E.dashGap])
+        ))
     }
 }
 
@@ -71,8 +148,14 @@ public struct ErrorState: View {
     private let message: String
     private let retryTitle: String
     private let onRetry: (() -> Void)?
+    private let illustration: Illustration.Asset
 
-    public init(title: String, message: String, retryTitle: String = tr("action_retry"), onRetry: (() -> Void)?) {
+    /// `illustration`: `load-error` (server, gone) or `offline` (no network).
+    public init(
+        title: String, message: String, retryTitle: String = tr("action_retry"), illustration: Illustration.Asset = .loadError,
+        onRetry: (() -> Void)?
+    ) {
+        self.illustration = illustration
         self.title = title
         self.message = message
         self.retryTitle = retryTitle
@@ -80,7 +163,7 @@ public struct ErrorState: View {
     }
 
     public var body: some View {
-        EmptyState(illustration: Illustration(Icon.offline), title: title, message: message) {
+        EmptyState(illustration: Illustration(illustration), title: title, message: message) {
             if let onRetry { PrimaryButton(retryTitle, icon: Icon.retry, action: onRetry) }
         }
     }
@@ -92,22 +175,24 @@ public struct LoadingState: View {
     public var body: some View {
         ProgressView()
             .controlSize(.large)
+            .tint(AppColor.primary)
             .frame(maxWidth: .infinity, minHeight: 240)
             .accessibilityLabel(tr("common_loading"))
     }
 }
 
-/// Grey skeleton bar used while a block is loading (wireframe ".ph").
+/// Skeleton bar used while a block is loading (wireframe ".ph").
 public struct SkeletonBar: View {
     private let width: CGFloat?
     public init(width: CGFloat? = nil) { self.width = width }
     public var body: some View {
-        RoundedRectangle(cornerRadius: 6).fill(AppColor.outline).frame(width: width, height: 12)
+        RoundedRectangle(cornerRadius: Radius.extraSmall).fill(AppColor.surfaceContainerHighest).frame(width: width, height: 12)
             .accessibilityHidden(true)
     }
 }
 
-/// E6: one block failed, the rest of the screen still works.
+/// E6: one block failed, the rest of the screen still works (wireframe `.blockerr`: white card, 24pt icon centred,
+/// 14/500 title over a 14pt on-surface-variant line, Thử lại).
 public struct BlockError: View {
     private let title: String
     private let message: String?
@@ -120,18 +205,18 @@ public struct BlockError: View {
     }
 
     public var body: some View {
-        HStack(alignment: .top, spacing: Spacing.md) {
-            Image(systemName: Icon.offline).foregroundStyle(AppColor.onSurfaceMuted)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).typeStyle(.bodyStrong).foregroundStyle(AppColor.onSurface)
-                if let message { Text(message).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted) }
+        HStack(alignment: .center, spacing: Spacing.md) {
+            Image(systemName: Icon.offline).font(.system(size: ComponentSize.icon)).foregroundStyle(AppColor.onSurfaceVariant)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).typeStyle(.titleSmall).foregroundStyle(AppColor.onSurface)
+                if let message { Text(message).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurfaceVariant) }
             }
             Spacer(minLength: 0)
             if let onRetry { SmallButton(tr("action_retry"), action: onRetry) }
         }
-        .padding(Spacing.md)
-        .background(AppColor.surface, in: RoundedRectangle(cornerRadius: Radius.md))
-        .overlay(RoundedRectangle(cornerRadius: Radius.md).stroke(AppColor.outline, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+        .padding(Spacing.lg)
+        .background(AppColor.card, in: RoundedRectangle(cornerRadius: Radius.md))
+        .panelShadow()
     }
 }
 
@@ -140,14 +225,14 @@ public struct OfflineNote: View {
     private let text: String
     public init(_ text: String) { self.text = text }
     public var body: some View {
-        Label { Text(text) } icon: { Image(systemName: Icon.offline) }
-            .typeStyle(.caption)
-            .foregroundStyle(AppColor.onSurfaceMuted)
+        Label { Text(text) } icon: { Image(systemName: Icon.offline).font(.system(size: ComponentSize.iconMeta)) }
+            .typeStyle(.bodySmall)
+            .foregroundStyle(AppColor.onSurfaceVariant)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-/// Inline E3 box above the only button of a screen (sign-in, guest start).
+/// Inline E3 box above the only button of a screen (sign-in, guest start): error-container, 12pt, 16pt padding.
 public struct InlineErrorBox: View {
     private let title: String
     private let message: String
@@ -158,17 +243,17 @@ public struct InlineErrorBox: View {
     }
 
     public var body: some View {
-        HStack(alignment: .top, spacing: Spacing.sm) {
-            Image(systemName: Icon.alert).foregroundStyle(AppColor.negative)
+        HStack(alignment: .top, spacing: Spacing.md) {
+            Image(systemName: Icon.alert).font(.system(size: ComponentSize.icon)).foregroundStyle(AppColor.error)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).typeStyle(.bodyStrong)
-                Text(message).typeStyle(.caption)
+                Text(title).typeStyle(.titleSmall)
+                Text(message).typeStyle(.bodySmall)
             }
-            .foregroundStyle(AppColor.onSurface)
+            .foregroundStyle(AppColor.onErrorContainer)
             Spacer(minLength: 0)
         }
-        .padding(Spacing.md)
-        .background(AppColor.negativeContainer, in: RoundedRectangle(cornerRadius: Radius.md))
+        .padding(Spacing.lg)
+        .background(AppColor.errorContainer, in: RoundedRectangle(cornerRadius: Radius.md))
         .accessibilityElement(children: .combine)
     }
 }
@@ -177,14 +262,17 @@ public struct InlineErrorBox: View {
     ScrollView {
         VStack(spacing: Spacing.lg) {
             EmptyState(
-                illustration: Illustration(Icon.planeDeparture, satellites: [Icon.pin, Icon.users]),
+                illustration: Illustration(.emptyTrips),
                 title: "Chưa có chuyến đi nào",
                 message: "Tạo chuyến đi đầu tiên rồi mời bạn bè tham gia bằng link hoặc mã QR"
             ) {
-                PrimaryButton("Tạo trip", icon: Icon.add) {}
+                PrimaryButton("Tạo chuyến đi", icon: Icon.add) {}
                 GhostButton("Tham gia bằng mã QR", icon: Icon.scanQr) {}
             }
-            ErrorState(title: "Không tải được trip", message: "Có lỗi khi tải trip. Thử lại sau ít phút.") {}
+            EmptyCard("Chưa có khoản chi nào trong kỳ này", hue: .coral, mini: .statsEmptyExpensesMini)
+            EmptyCard("Chưa có chuyến đi nào trong kỳ này", hue: .blue, mini: .statsEmptyTripsMini)
+            PendingApprovalIllustration()
+            ErrorState(title: "Không tải được chuyến đi", message: "Có lỗi khi tải. Thử lại sau ít phút.") {}
             BlockError(title: "Không tải được lịch sử sửa", message: "Có lỗi khi tải, các phần khác vẫn dùng được") {}
             OfflineNote("Cần mạng để chốt sổ")
             InlineErrorBox(title: "Đăng nhập không thành công", message: "Google chưa xác nhận được tài khoản.")
@@ -192,5 +280,5 @@ public struct InlineErrorBox: View {
         }
         .padding()
     }
-    .background(AppColor.background)
+    .background(AppColor.contentTray)
 }

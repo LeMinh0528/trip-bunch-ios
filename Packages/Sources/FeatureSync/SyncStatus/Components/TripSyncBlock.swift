@@ -15,15 +15,16 @@ struct TripSyncBlock: View {
     var body: some View {
         Card {
             HStack(spacing: Spacing.md) {
-                TripIconBadge(icon: block.icon, color: block.color, size: .small)
-                Text(block.title ?? "").typeStyle(.bodyStrong).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                TripIconBadge(icon: block.icon, color: block.color)
+                Text(block.title ?? "").typeStyle(.titleSmall).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                 Text(tr("syn_item_count", ["n": String(block.sync.items.count)]))
-                    .typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                    .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             if let blocking = block.sync.blockingItem {
-                Banner(SyncText.pausedBanner(blocking), style: .danger) { onBannerTap(blocking.id) }
+                // wireframe SCR-025: tonal `.banner` with the warning triangle (the red E5 banner is for the trip tabs).
+                Banner(SyncText.pausedBanner(blocking), icon: Icon.warning) { onBannerTap(blocking.id) }
             }
             if !block.sync.rejected.isEmpty {
                 SectionHeader(tr("syn_section_rejected", ["n": String(block.sync.rejected.count)]))
@@ -48,12 +49,12 @@ private struct RejectedItemRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.md) {
-            IconTile(SyncText.icon(item.entity), tint: AppColor.negative)
+            IconTile(SyncText.icon(item.entity), tint: AppColor.error)
             VStack(alignment: .leading, spacing: Spacing.xs) {
-                Text(SyncText.title(item)).typeStyle(.body).lineLimit(2)
+                Text(SyncText.title(item)).typeStyle(.bodyMedium).lineLimit(2)
                 HStack(spacing: Spacing.xs) {
                     SyncBadge(.rejected)
-                    Text(SyncText.reason(item)).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                    Text(SyncText.reason(item)).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
                 }
                 HStack(spacing: Spacing.sm) {
                     if item.canEdit {
@@ -76,9 +77,8 @@ private struct PendingItemRow: View {
         HStack(spacing: Spacing.md) {
             IconTile(SyncText.icon(item.entity))
             VStack(alignment: .leading, spacing: 2) {
-                Text(SyncText.title(item)).typeStyle(.body).lineLimit(1)
-                Label { Text(tr("syn_status_pending")) } icon: { Image(systemName: Icon.clock) }
-                    .typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                Text(SyncText.title(item)).typeStyle(.bodyMedium).lineLimit(1)
+                IconMetaLine([.init(icon: Icon.clock, text: tr("syn_status_pending"))])
             }
             Spacer(minLength: 0)
         }

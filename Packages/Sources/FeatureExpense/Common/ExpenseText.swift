@@ -18,9 +18,17 @@ enum ExpenseText {
             let receiver = expense.splits.first.map { name($0.memberId, in: members) } ?? ""
             return tr("ext_transfer_meta", ["from": payer, "to": receiver])
         }
-        return tr("common_dot_join", [
-            "a": (expense.category ?? .other).label, "b": tr("ext_row_paid_by", ["name": payer]),
-        ])
+        // Payers by amount desc, then name A–Z: "Minh trả", "Minh, Lan trả", "Minh + 2 người trả" (FR-EXP-20).
+        let names = expense.payers
+            .map { (name: name($0.memberId, in: members), amount: $0.amountBase) }
+            .sorted { $0.amount != $1.amount ? $0.amount > $1.amount : $0.name < $1.name }
+            .map(\.name)
+        let category = (expense.category ?? .other).label
+        switch names.count {
+        case 0, 1: return tr("ext_row_meta", ["category": category, "payer": names.first ?? payer])
+        case 2: return tr("ext_row_meta_two_payers", ["category": category, "payer1": names[0], "payer2": names[1]])
+        default: return tr("ext_row_meta_many_payers", ["category": category, "payer": names[0], "n": String(names.count - 1)])
+        }
     }
 
     /// "Bạn: +x / −y" (base currency), nil when the user is not involved.

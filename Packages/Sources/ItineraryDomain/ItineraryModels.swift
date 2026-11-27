@@ -84,7 +84,8 @@ public struct Place: Identifiable, Sendable, Equatable {
         self.version = version
     }
 
-    public var isWishlist: Bool { dayId == nil }
+    /// A budget item without a day (trip dates removed) is not in the Wishlist.
+    public var isWishlist: Bool { dayId == nil && kind == .place }
     public var endMinute: Int? { startMinute.map { $0 + (durationMinutes ?? 0) } }
 }
 

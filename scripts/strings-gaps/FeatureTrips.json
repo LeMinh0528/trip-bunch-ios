@@ -4,10 +4,12 @@
     "en": "Trips"
   },
   "trl_role_phase": {
-    "vi": "{role} · {phase}"
+    "vi": "{role} · {phase}",
+    "en": "{role} · {phase}"
   },
   "trl_card_dates_destination": {
-    "vi": "{dates} · {destination}"
+    "vi": "{dates} · {destination}",
+    "en": "{dates} · {destination}"
   },
   "trf_title_placeholder": {
     "vi": "VD: Đà Lạt cuối tuần",
@@ -21,12 +23,8 @@
     "vi": "Bỏ {name}",
     "en": "Remove {name}"
   },
-  "trf_more_details_summary": {
-    "vi": "Ngày đi · Màu · Điểm đến · Múi giờ",
-    "en": "Dates · Colour · Destination · Time zone"
-  },
   "trf_preview_label": {
-    "vi": "Xem trước thẻ trip",
+    "vi": "Xem trước thẻ chuyến đi",
     "en": "Trip card preview"
   },
   "trf_icon_picker_title": {
@@ -53,14 +51,6 @@
     "vi": "Đã có khoản chi nên không đổi được tiền tệ chính",
     "en": "Locked: the trip already has expenses"
   },
-  "trf_discard_title": {
-    "vi": "Bỏ những gì đã nhập?",
-    "en": "Discard changes?"
-  },
-  "trf_discard_confirm": {
-    "vi": "Bỏ",
-    "en": "Discard"
-  },
   "trf_error_title_required": {
     "vi": "Nhập tiêu đề 1–100 ký tự",
     "en": "Enter a title (1–100 characters)"
@@ -78,108 +68,108 @@
     "en": "Name must be 1–50 characters"
   },
   "trf_timezone_value": {
-    "vi": "{offset} · {name}"
+    "vi": "{offset} · {name}",
+    "en": "{offset} · {name}"
   },
   "cal_month": {
-    "vi": "Tháng {month}/{year}"
+    "vi": "Tháng {month}/{year}",
+    "en": "{month}/{year}"
   },
   "cal_selected_day": {
-    "vi": "Ngày {date}"
-  },
-  "cal_day_empty": {
-    "vi": "Không có trip nào trong ngày này",
-    "en": "No trips on this day"
+    "vi": "Ngày {date}",
+    "en": "{date}"
   },
   "trd_more_menu": {
     "vi": "Thêm thao tác",
     "en": "More actions"
   },
   "trd_tab_badge_a11y": {
-    "vi": "{tab}, {n} yêu cầu chờ duyệt"
+    "vi": "{tab}, {n} yêu cầu chờ duyệt",
+    "en": "{tab}, {n, plural, one {# request} other {# requests}} waiting for approval"
   },
   "tse_title": {
-    "vi": "Thông tin & cài đặt trip"
-  },
-  "tse_section_lifecycle": {
-    "vi": "Vòng đời",
-    "en": "Lifecycle"
+    "vi": "Thông tin & cài đặt chuyến đi",
+    "en": "Trip info & settings"
   },
   "tse_section_other": {
     "vi": "Khác",
     "en": "Other"
   },
-  "tse_fx_add": {
-    "vi": "Thêm tiền tệ",
-    "en": "Add currency"
-  },
   "tse_fx_unit": {
-    "vi": "1 {currency}"
-  },
-  "tse_fx_reference": {
-    "vi": "tham khảo {rate}",
-    "en": "reference {rate}"
+    "vi": "1 {currency}",
+    "en": "1 {currency}"
   },
   "tse_fx_empty": {
     "vi": "Chưa có tỉ giá nào. Khoản chi ngoại tệ sẽ dùng tỉ giá tham khảo hoặc tự nhập.",
     "en": "No rates yet."
   },
   "tse_fx_edit_title": {
-    "vi": "Tỉ giá {currency} sang {base}"
+    "vi": "Tỉ giá {currency} sang {base}",
+    "en": "{currency} to {base} rate"
   },
   "tse_fx_rate_label": {
-    "vi": "1 {currency} = ? {base}"
+    "vi": "1 {currency} = ? {base}",
+    "en": "1 {currency} = ? {base}"
   },
   "tse_start_confirm_title": {
     "vi": "Bắt đầu chuyến đi?",
     "en": "Start the trip?"
   },
   "tse_reopen_confirm_title": {
-    "vi": "Mở lại trip?",
+    "vi": "Mở lại chuyến đi?",
     "en": "Reopen the trip?"
   },
   "tse_reopen_confirm_body": {
-    "vi": "Mọi người sẽ thêm và sửa được khoản chi; danh sách ai trả ai sẽ được tính lại khi kết thúc."
+    "vi": "Mọi người sẽ thêm và sửa được khoản chi; danh sách ai trả ai sẽ được tính lại khi kết thúc.",
+    "en": "Everyone can add and edit expenses again; who pays whom is recalculated when the trip ends."
   },
   "tse_archive_confirm_title": {
-    "vi": "Lưu trữ trip?",
+    "vi": "Lưu trữ chuyến đi?",
     "en": "Archive the trip?"
   },
   "tse_archive_confirm_body": {
-    "vi": "Trip sẽ chỉ xem được với mọi thành viên cho tới khi bỏ lưu trữ."
+    "vi": "Chuyến đi sẽ chỉ xem được với mọi thành viên cho tới khi bỏ lưu trữ.",
+    "en": "The trip becomes read-only for every member until it is unarchived."
   },
   "tse_leave_confirm_title": {
-    "vi": "Rời trip {trip}?"
+    "vi": "Rời chuyến đi {trip}?",
+    "en": "Leave {trip}?"
   },
   "tse_leave_confirm_body": {
-    "vi": "Bạn sẽ không còn thấy trip này. Muốn vào lại cần Owner duyệt."
+    "vi": "Bạn sẽ không còn thấy chuyến đi này. Muốn vào lại cần Trưởng nhóm duyệt.",
+    "en": "You won't see this trip anymore. Rejoining needs the Organizer's approval."
   },
   "tse_transfer_pick": {
-    "vi": "Chọn người nhận quyền Owner",
+    "vi": "Chọn người nhận quyền Trưởng nhóm",
     "en": "Choose the new owner"
   },
   "tse_transfer_confirm_title": {
-    "vi": "Chuyển quyền Owner cho {name}?"
+    "vi": "Chuyển quyền Trưởng nhóm cho {name}?",
+    "en": "Make {name} the Organizer?"
   },
   "tse_transfer_empty": {
-    "vi": "Chưa có thành viên nào nhận được quyền Owner",
+    "vi": "Chưa có thành viên nào nhận được quyền Trưởng nhóm",
     "en": "No member can become owner yet"
   },
   "tse_delete_warning": {
-    "vi": "Xoá là vĩnh viễn, không khôi phục được. Gõ \"{trip}\" để xác nhận."
+    "vi": "Xoá là vĩnh viễn, không khôi phục được. Gõ \"{trip}\" để xác nhận.",
+    "en": "Deleting is permanent and can't be undone. Type “{trip}” to confirm."
   },
   "tse_delete_field": {
-    "vi": "Tiêu đề trip",
+    "vi": "Tiêu đề chuyến đi",
     "en": "Trip title"
   },
   "tse_info_currency_timezone": {
-    "vi": "{currency} · {timezone}"
+    "vi": "{currency} · {timezone}",
+    "en": "{currency} · {timezone}"
   },
   "trf_owner_you": {
     "vi": "{name} (bạn)",
     "en": "{name} (you)"
   },
   "trd_sync_paused_items": {
-    "vi": "{n} {entity}"
+    "vi": "{n} {entity}",
+    "en": "{n} {entity}"
   },
   "tse_fx_currency": {
     "vi": "Tiền tệ",

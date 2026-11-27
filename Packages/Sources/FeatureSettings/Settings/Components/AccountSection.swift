@@ -2,7 +2,8 @@ import DesignSystem
 import SwiftUI
 import UserDomain
 
-/// "Tài khoản & dữ liệu": export states, logout (registered) or "Xoá dữ liệu" (guest), delete account.
+/// "Tài khoản & dữ liệu": export states, "Xoá dữ liệu" (guest) or "Xoá tài khoản". Logout is its own button at the
+/// end of the page (`SignOutSection`).
 struct AccountSection: View {
     let state: SettingsUiState
     let onIntent: (SettingsIntent) -> Void
@@ -17,26 +18,24 @@ struct AccountSection: View {
             if state.isGuest {
                 row(tr("prf_delete_guest_data"), icon: Icon.delete, tone: .danger) { onIntent(.guestDeleteTapped) }
             } else {
-                row(tr("prf_logout"), icon: Icon.logout) { onIntent(.logoutTapped) }
-                RowDivider()
                 row(tr("prf_delete_account"), icon: Icon.delete, tone: .danger) { onIntent(.deleteAccountTapped) }
             }
         }
         if !state.isOnline {
             OfflineNote(tr("prf_export_need_network"))
-            OfflineNote(tr(state.isGuest ? "prf_delete_guest_need_network" : "prf_logout_need_network"))
+            OfflineNote(tr(state.isGuest ? "prf_delete_guest_need_network" : "prf_delete_need_network"))
         }
     }
 
     @ViewBuilder private var exportRows: some View {
         switch state.export.status {
         case .processing:
-            ListRow(title: tr("prf_export_data"), subtitle: tr("prf_export_processing"), leadingIcon: Icon.download)
+            ListRow(title: tr("prf_export_data"), subtitle: tr("prf_export_processing"), leadingIcon: Icon.download, leadingTile: true)
         case .ready:
             row(tr("prf_export_data"), icon: Icon.download) { onIntent(.exportTapped) }
             RowDivider()
             Button { onIntent(.downloadTapped) } label: {
-                ListRow(title: tr("prf_export_download"), leadingIcon: Icon.download, showsChevron: true)
+                ListRow(title: tr("prf_export_download"), leadingIcon: Icon.download, leadingTile: true, showsChevron: true)
             }
             .buttonStyle(.plain)
             .disabled(!state.isOnline)
@@ -52,7 +51,7 @@ struct AccountSection: View {
         _ title: String, subtitle: String? = nil, icon: String, tone: ListRow.Tone = .normal, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            ListRow(title: title, subtitle: subtitle, leadingIcon: icon, showsChevron: true, tone: tone)
+            ListRow(title: title, subtitle: subtitle, leadingIcon: icon, leadingTile: true, showsChevron: true, tone: tone)
         }
         .buttonStyle(.plain)
         .disabled(!canWrite)

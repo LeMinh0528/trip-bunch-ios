@@ -23,7 +23,8 @@ struct PlannedBudgetView: View {
                     canEditBudgetItems: trip.isOwner && !trip.lockState.itineraryLocked,
                     onRecord: { navigation.openForm(trip.id, nil, PlannedBudgetText.prefill($0)) },
                     onEditBudgetItem: { navigation.openBudgetItem(trip.id, $0) },
-                    onClose: { navigation.close() }
+                    onClose: { navigation.close() },
+                    today: trip.phase() == .ongoing ? trip.today() : nil
                 )
             } else {
                 LoadingState()

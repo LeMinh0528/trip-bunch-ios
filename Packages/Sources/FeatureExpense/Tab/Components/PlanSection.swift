@@ -13,7 +13,7 @@ struct PlanSection: View {
     var body: some View {
         if !balances.plan.isEmpty {
             SectionHeader(tr("ext_plan_title")) {
-                if balances.planMode == .provisional { Tag(tr("ext_plan_provisional"), style: .warning) }
+                if balances.planMode == .provisional { Tag(tr("ext_plan_provisional")) }
             }
             GroupedSection {
                 ForEach(balances.plan) { row in
@@ -59,9 +59,9 @@ private struct PlanRowView: View {
 
     var body: some View {
         HStack(spacing: Spacing.md) {
-            FromToLabel(from: from, to: to).typeStyle(.body).frame(maxWidth: .infinity, alignment: .leading)
+            FromToLabel(from: from, to: to).typeStyle(.bodyMedium).frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: Spacing.xs) {
-                MoneyText(amount, style: .bodyStrong)
+                MoneyText(amount, style: .titleSmall)
                 trailing
             }
         }
@@ -79,12 +79,12 @@ private struct PlanRowView: View {
         } else {
             switch status {
             case .none: EmptyView()
-            case .pending: Tag(tr("ext_plan_status_pending"), style: .warning)
-            case .paid: Tag(tr("ext_plan_status_paid"), icon: Icon.check, style: .success)
+            case .pending: Tag(tr("ext_plan_status_pending"))
+            case .paid: Tag(tr("ext_plan_status_paid"), icon: Icon.check)
             case .markable: SmallButton(tr("ext_mark_complete"), kind: .primary, action: onMark).disabled(!isOnline)
             case .paidUndoable:
                 HStack(spacing: Spacing.xs) {
-                    Tag(tr("ext_plan_status_paid"), icon: Icon.check, style: .success)
+                    Tag(tr("ext_plan_status_paid"), icon: Icon.check)
                     SmallButton(tr("ext_unmark"), kind: .secondary, action: onUnmark).disabled(!isOnline)
                 }
             }

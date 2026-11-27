@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Label above a field (13/600 ink) with an optional trailing hint ("Tuỳ chọn", "Tất cả ›").
+/// Label of a group of controls outside a field box (Label Large, on-surface) with an optional trailing hint.
 public struct FieldLabel<Trailing: View>: View {
     private let text: String
     private let trailing: Trailing
@@ -13,7 +13,7 @@ public struct FieldLabel<Trailing: View>: View {
 
     public var body: some View {
         HStack {
-            Text(text).typeStyle(.label).foregroundStyle(AppColor.onSurface)
+            Text(text).typeStyle(.labelLarge).foregroundStyle(AppColor.onSurface)
             Spacer()
             trailing
         }
@@ -21,13 +21,14 @@ public struct FieldLabel<Trailing: View>: View {
     }
 }
 
-/// Red message under a field (E1).
+/// Error sentence under a field (E1): Body Small, error.
 public struct FieldError: View {
     private let text: String
     public init(_ text: String) { self.text = text }
     public var body: some View {
-        Text(text).typeStyle(.caption).foregroundStyle(AppColor.negative)
+        Text(text).typeStyle(.bodySmall).foregroundStyle(AppColor.error)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Spacing.lg)
             .accessibilityAddTraits(.updatesFrequently)
     }
 }
@@ -44,39 +45,58 @@ public struct HelpText: View {
 
     public var body: some View {
         HStack(alignment: .top, spacing: Spacing.xs) {
-            Image(systemName: Icon.info).imageScale(.small)
+            if !text.isEmpty { Image(systemName: Icon.info).font(.system(size: ComponentSize.iconMeta)) }
             Text(text).frame(maxWidth: .infinity, alignment: .leading)
             if let counter { Text(counter) }
         }
-        .typeStyle(.caption)
-        .foregroundStyle(AppColor.onSurfaceMuted)
+        .typeStyle(.bodySmall)
+        .foregroundStyle(AppColor.onSurfaceVariant)
+        .padding(.horizontal, Spacing.lg)
     }
 }
 
-/// Field chrome (DESIGN "Inputs"): white, hairline, 12pt radius; teal border + mist halo on focus;
-/// red border + red-soft fill on error.
+/// TripBunch field box (DESIGN "Inputs"; not M3 outlined): white, 1pt outline-variant, 16pt corners.
+/// Focus: 2pt primary. Error: 2pt error over error-container 35 % on white.
 struct FieldChrome: ViewModifier {
     let isFocused: Bool
     let hasError: Bool
+    var minHeight: CGFloat = TouchTarget.minimum
+    /// 12 for two fields side by side (wireframe `.row > .grow > .field`).
+    var horizontalPadding: CGFloat = Spacing.lg
 
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.lg)
         content
-            .padding(.horizontal, Spacing.md)
-            .frame(minHeight: TouchTarget.minimum)
-            .background(hasError ? AppColor.negativeContainer : AppColor.surface, in: RoundedRectangle(cornerRadius: Radius.md))
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.md)
-                    .stroke(hasError ? AppColor.negative : (isFocused ? AppColor.primary : AppColor.outline), lineWidth: 1)
-            }
+            .padding(.horizontal, horizontalPadding)
+            .frame(minHeight: minHeight)
             .background {
-                if isFocused && !hasError {
-                    RoundedRectangle(cornerRadius: Radius.md + 3).stroke(AppColor.primaryContainer, lineWidth: 3).padding(-3)
-                }
+                shape.fill(AppColor.card)
+                    .overlay { if hasError { shape.fill(AppColor.fieldErrorFill) } }
+            }
+            .overlay {
+                shape.strokeBorder(
+                    hasError ? AppColor.error : (isFocused ? AppColor.primary : AppColor.outlineVariant),
+                    lineWidth: hasError || isFocused ? 2 : 1
+                )
             }
     }
 }
 
-/// Single-line text field with label, error, helper, counter and clear button.
+/// Label inside the box, top-left (Label Medium): on-surface-variant, primary on focus, error on error.
+struct InnerLabel: View {
+    let text: String
+    let isFocused: Bool
+    let hasError: Bool
+
+    var body: some View {
+        Text(text)
+            .typeStyle(.labelMedium)
+            .foregroundStyle(hasError ? AppColor.error : (isFocused ? AppColor.primary : AppColor.onSurfaceVariant))
+            .lineLimit(1)
+    }
+}
+
+/// Single-line text field: label inside the box, value in Body Large, error, helper, counter and clear button.
 public struct FormField: View {
     private let label: String?
     private let placeholder: String
@@ -104,69 +124,90 @@ public struct FormField: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            if let label { FieldLabel(label) }
-            HStack(spacing: Spacing.sm) {
-                if let leadingIcon { Image(systemName: leadingIcon).foregroundStyle(AppColor.onSurfaceMuted) }
-                TextField(placeholder, text: $text)
-                    .typeStyle(.body)
-                    .keyboardType(keyboard)
-                    .focused($isFocused)
-                    .accessibilityLabel(label ?? placeholder)
+            HStack(spacing: Spacing.md) {
+                if let leadingIcon {
+                    Image(systemName: leadingIcon).font(.system(size: ComponentSize.icon)).foregroundStyle(AppColor.onSurfaceVariant)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    if let label { InnerLabel(text: label, isFocused: isFocused, hasError: error != nil) }
+                    TextField(placeholder, text: $text)
+                        .typeStyle(.bodyLarge)
+                        .foregroundStyle(AppColor.onSurface)
+                        .tint(AppColor.primary)
+                        .keyboardType(keyboard)
+                        .focused($isFocused)
+                        .accessibilityLabel(label ?? placeholder)
+                }
+                .padding(.vertical, Spacing.sm)
                 if isFocused && !text.isEmpty {
                     Button { text = "" } label: {
-                        Image(systemName: Icon.clear).foregroundStyle(AppColor.onSurfaceMuted)
+                        Image(systemName: Icon.clear).foregroundStyle(AppColor.onSurfaceVariant)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(tr("action_clear"))
                 }
             }
-            .modifier(FieldChrome(isFocused: isFocused, hasError: error != nil))
+            .contentShape(Rectangle())
+            .onTapGesture { isFocused = true }
+            .modifier(FieldChrome(isFocused: isFocused, hasError: error != nil, minHeight: label == nil ? ComponentSize.fieldNoLabel : ComponentSize.field))
             if let error { FieldError(error) }
-            if help != nil || maxLength != nil {
-                HelpText(help ?? "", counter: maxLength.map { tr("common_counter", ["count": String(text.count), "max": String($0)]) })
+            // The "{n} / max" counter rides on the help line only (SRS SCR-004: Điểm đến; SCR-024: tên hiển thị).
+            if let help {
+                HelpText(help, counter: maxLength.map { tr("common_counter", ["count": String(text.count), "max": String($0)]) })
             }
         }
     }
 }
 
-/// Multi-line field with counter (Lời nhắn, Ghi chú).
+/// Multi-line field with counter (Lời nhắn, Ghi chú); label inside the box.
 public struct TextAreaField: View {
     private let label: String?
     private let placeholder: String
     @Binding private var text: String
     private let maxLength: Int?
+    private let showsCounter: Bool
     private let error: String?
     @FocusState private var isFocused: Bool
 
-    public init(_ label: String?, placeholder: String, text: Binding<String>, maxLength: Int? = nil, error: String? = nil) {
+    /// `showsCounter`: "{n} / max" under the box (SCR-004 Lời nhắn only; other notes have none in the wireframes).
+    public init(
+        _ label: String?, placeholder: String, text: Binding<String>, maxLength: Int? = nil, showsCounter: Bool = false,
+        error: String? = nil
+    ) {
         self.label = label
         self.placeholder = placeholder
         _text = text
         self.maxLength = maxLength
+        self.showsCounter = showsCounter
         self.error = error
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            if let label { FieldLabel(label) }
-            TextField(placeholder, text: $text, axis: .vertical)
-                .lineLimit(3...8)
-                .typeStyle(.body)
-                .focused($isFocused)
-                .padding(.vertical, Spacing.md)
-                .modifier(FieldChrome(isFocused: isFocused, hasError: error != nil))
-                .accessibilityLabel(label ?? placeholder)
+            VStack(alignment: .leading, spacing: 2) {
+                if let label { InnerLabel(text: label, isFocused: isFocused, hasError: error != nil) }
+                TextField(placeholder, text: $text, axis: .vertical)
+                    .lineLimit(3...8)
+                    .typeStyle(.bodyLarge)
+                    .tint(AppColor.primary)
+                    .focused($isFocused)
+                    .accessibilityLabel(label ?? placeholder)
+            }
+            .padding(.vertical, Spacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(FieldChrome(isFocused: isFocused, hasError: error != nil))
             if let error { FieldError(error) }
-            if let maxLength {
+            if showsCounter, let maxLength {
                 Text(tr("common_counter", ["count": String(text.count), "max": String(maxLength)]))
-                    .typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                    .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
                     .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.horizontal, Spacing.lg)
             }
         }
     }
 }
 
-/// Amount entry + currency button ("25.00 | USD ▾"). Text stays raw; the ViewModel parses it with
+/// Amount entry + currency box ("25.00 | USD ▾"). Text stays raw; the ViewModel parses it with
 /// `Currency.minorUnits(from:currency:)` so no Double ever touches the amount.
 public struct AmountField: View {
     private let label: String?
@@ -175,6 +216,7 @@ public struct AmountField: View {
     private let error: String?
     private let onCurrencyTap: (() -> Void)?
     @FocusState private var isFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(
         _ label: String?, text: Binding<String>, currencyCode: String, error: String? = nil,
@@ -188,22 +230,32 @@ public struct AmountField: View {
     }
 
     public var body: some View {
+        // Large text (DESIGN "Cỡ chữ lớn 200%"): amount and currency stack instead of sharing the row.
+        let row = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm)) : AnyLayout(HStackLayout(spacing: Spacing.sm))
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            if let label { FieldLabel(label) }
-            HStack(spacing: Spacing.sm) {
-                TextField("0", text: $text)
-                    .typeStyle(.title)
-                    .keyboardType(.decimalPad)
-                    .focused($isFocused)
-                    .modifier(FieldChrome(isFocused: isFocused, hasError: error != nil))
-                    .accessibilityLabel(label ?? currencyCode)
+            row {
+                VStack(alignment: .leading, spacing: 2) {
+                    if let label { InnerLabel(text: label, isFocused: isFocused, hasError: error != nil) }
+                    // wireframe SCR-011 "Số tiền": 24px regular tabular figures.
+                    TextField("0", text: $text)
+                        .font(TypeStyle.headlineSmall.font(size: 24))
+                        .monospacedDigit()
+                        .tint(AppColor.primary)
+                        .keyboardType(.decimalPad)
+                        .focused($isFocused)
+                        .accessibilityLabel(label ?? currencyCode)
+                }
+                .padding(.vertical, Spacing.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .modifier(FieldChrome(isFocused: isFocused, hasError: error != nil, minHeight: ComponentSize.field))
                 Button { onCurrencyTap?() } label: {
                     HStack(spacing: Spacing.xs) {
-                        Text(currencyCode).typeStyle(.bodyStrong)
-                        if onCurrencyTap != nil { Image(systemName: Icon.chevronDown).imageScale(.small) }
+                        Text(currencyCode).typeStyle(.bodyLarge)  // `.field` 16px
+                        if onCurrencyTap != nil { Image(systemName: Icon.chevronDown).font(.system(size: ComponentSize.iconChip)) }
                     }
                     .foregroundStyle(AppColor.onSurface)
-                    .modifier(FieldChrome(isFocused: false, hasError: false))
+                    .modifier(FieldChrome(isFocused: false, hasError: false, minHeight: ComponentSize.fieldNoLabel))
                 }
                 .buttonStyle(.plain)
                 .disabled(onCurrencyTap == nil)
@@ -213,41 +265,78 @@ public struct AmountField: View {
     }
 }
 
-/// Read-only field that opens a picker (currency, date, timezone): value + chevron.
+/// Read-only field that opens a picker (currency, date, timezone): label inside, value, trailing chevron or lock.
 public struct SelectField: View {
     private let label: String?
     private let value: String
     private let leadingIcon: String?
     private let isLocked: Bool
+    private let isCompact: Bool
     private let action: () -> Void
 
-    public init(_ label: String?, value: String, leadingIcon: String? = nil, isLocked: Bool = false, action: @escaping () -> Void) {
+    /// `isCompact`: half-width field beside another (dates of SCR-004): 12pt sides, label over "icon value" in
+    /// Body Medium, no chevron.
+    public init(
+        _ label: String?, value: String, leadingIcon: String? = nil, isLocked: Bool = false, isCompact: Bool = false,
+        action: @escaping () -> Void
+    ) {
         self.label = label
         self.value = value
         self.leadingIcon = leadingIcon
         self.isLocked = isLocked
+        self.isCompact = isCompact
         self.action = action
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            if let label { FieldLabel(label) }
-            Button(action: action) {
+        if isCompact { compact } else { regular }
+    }
+
+    private var compact: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 2) {
+                if let label { InnerLabel(text: label, isFocused: false, hasError: false) }
                 HStack(spacing: Spacing.sm) {
-                    if let leadingIcon { Image(systemName: leadingIcon).foregroundStyle(AppColor.onSurfaceMuted) }
-                    Text(value).typeStyle(.body).foregroundStyle(AppColor.onSurface).frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: isLocked ? Icon.lock : Icon.chevronDown).imageScale(.small).foregroundStyle(AppColor.onSurfaceMuted)
+                    if let leadingIcon {
+                        Image(systemName: leadingIcon).font(.system(size: ComponentSize.iconSmall)).foregroundStyle(AppColor.onSurfaceVariant)
+                    }
+                    Text(value).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface).lineLimit(1)
                 }
-                .modifier(FieldChrome(isFocused: false, hasError: false))
             }
-            .buttonStyle(.plain)
-            .disabled(isLocked)
-            .accessibilityLabel(label.map { "\($0), \(value)" } ?? value)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, Spacing.sm)
+            .modifier(FieldChrome(isFocused: false, hasError: false, minHeight: ComponentSize.field, horizontalPadding: Spacing.md))
         }
+        .buttonStyle(.plain)
+        .disabled(isLocked)
+        .accessibilityLabel(label.map { "\($0), \(value)" } ?? value)
+    }
+
+    private var regular: some View {
+        Button(action: action) {
+            HStack(spacing: Spacing.md) {
+                if let leadingIcon {
+                    Image(systemName: leadingIcon).font(.system(size: ComponentSize.icon)).foregroundStyle(AppColor.onSurfaceVariant)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    if let label { InnerLabel(text: label, isFocused: false, hasError: false) }
+                    Text(value).typeStyle(.bodyLarge).foregroundStyle(AppColor.onSurface).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, Spacing.sm)
+                Image(systemName: isLocked ? Icon.lock : Icon.chevronDown)
+                    .font(.system(size: ComponentSize.iconSmall))
+                    .foregroundStyle(AppColor.onSurfaceVariant)
+            }
+            .modifier(FieldChrome(isFocused: false, hasError: false, minHeight: label == nil ? ComponentSize.fieldNoLabel : ComponentSize.field))
+        }
+        .buttonStyle(.plain)
+        .disabled(isLocked)
+        .accessibilityLabel(label.map { "\($0), \(value)" } ?? value)
     }
 }
 
-/// Search box of picker sheets.
+/// Search box of picker sheets: white field box, leading search icon, no label.
 public struct SearchField: View {
     private let placeholder: String
     @Binding private var text: String
@@ -259,11 +348,11 @@ public struct SearchField: View {
     }
 
     public var body: some View {
-        HStack(spacing: Spacing.sm) {
-            Image(systemName: Icon.search).foregroundStyle(AppColor.onSurfaceMuted)
-            TextField(placeholder, text: $text).typeStyle(.body).focused($isFocused).autocorrectionDisabled()
+        HStack(spacing: Spacing.md) {
+            Image(systemName: Icon.search).font(.system(size: ComponentSize.icon)).foregroundStyle(AppColor.onSurfaceVariant)
+            TextField(placeholder, text: $text).typeStyle(.bodyLarge).tint(AppColor.primary).focused($isFocused).autocorrectionDisabled()
         }
-        .modifier(FieldChrome(isFocused: isFocused, hasError: false))
+        .modifier(FieldChrome(isFocused: isFocused, hasError: false, minHeight: ComponentSize.fieldNoLabel))
     }
 }
 
@@ -280,5 +369,5 @@ public struct SearchField: View {
         }
         .padding()
     }
-    .background(AppColor.background)
+    .background(AppColor.contentTray)
 }

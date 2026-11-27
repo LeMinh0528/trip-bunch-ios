@@ -32,6 +32,21 @@ struct SpendingOverviewUiState: Equatable {
         }
     }
 
+    /// The period inside a sentence ("tuần này", "tháng 10/2026") for empty / error copy.
+    var periodPhrase: String {
+        let isCurrent = range.contains(today)
+        switch period {
+        case .week:
+            return isCurrent ? tr("spo_period_this_week")
+                : tr("spo_period_in_week", ["start": DateText.dayMonth(range.lowerBound), "end": DateText.full(range.upperBound)])
+        case .month:
+            return isCurrent ? tr("spo_period_this_month")
+                : tr("spo_period_in_month", ["month": String(anchor.month), "year": String(anchor.year)])
+        case .year:
+            return isCurrent ? tr("spo_period_this_year") : tr("spo_period_in_year", ["year": String(anchor.year)])
+        }
+    }
+
     var currencies: [CurrencyCode] { overview?.totals.map(\.currency) ?? [] }
 
     /// Selected, else the currency with the largest amount (SCR-026 §1.1).
@@ -39,7 +54,12 @@ struct SpendingOverviewUiState: Equatable {
         selectedCurrency ?? overview?.totals.max { $0.myPaid < $1.myPaid }?.currency
     }
 
-    var totals: SpendingOverview.CurrencyTotals? { overview?.totals.first { $0.currency == currency } }
+    /// Totals of the shown currency; a zero card when the period has no data (cards stay, SCR-026 empty).
+    /// ponytail: the zero card is in VND; use the profile default currency once the use case exposes it.
+    var totals: SpendingOverview.CurrencyTotals {
+        overview?.totals.first { $0.currency == currency }
+            ?? .init(currency: currency ?? .vnd, tripCount: 0, myPaid: 0, myShare: 0, tripTotal: 0)
+    }
 }
 
 enum SpendingOverviewIntent: Sendable {

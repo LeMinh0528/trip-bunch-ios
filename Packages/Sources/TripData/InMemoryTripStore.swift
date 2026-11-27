@@ -5,13 +5,35 @@ import TripDomain
 
 /// In-memory trips, members, join requests and fx rates. ponytail: placeholder until API + GRDB.
 actor InMemoryTripStore: TripRepository, MembersRepository, JoinRepository {
-    private let trips = Broadcast(TripSeed.trips())
+    private let trips: Broadcast<[Trip]>
     private let members = Broadcast(TripSeed.members())
     private let requests = Broadcast(TripSeed.joinRequests())
     private let rates = Broadcast(TripSeed.fxRates())
     private let outbox: PlaceholderOutbox
+    private let webBaseURL: URL
 
-    init(outbox: PlaceholderOutbox) { self.outbox = outbox }
+    init(outbox: PlaceholderOutbox, webBaseURL: URL) {
+        self.outbox = outbox
+        self.webBaseURL = webBaseURL
+        trips = Broadcast(TripSeed.trips(webBaseURL: webBaseURL))
+        syncMemberPreviews()
+    }
+
+    /// Server fills `member_count` / `member_preview` on every `Trip`; here they are derived from the member list.
+    // TODO(api): read Trip.member_count / Trip.member_preview from GET /v1/trips
+    private nonisolated func syncMemberPreviews() {
+        let all = members.current
+        trips.update { list in
+            for index in list.indices {
+                let active = (all[list[index].id] ?? []).filter(\.isActive)
+                    .sorted { ($0.role == .owner ? 0 : 1) < ($1.role == .owner ? 0 : 1) }
+                list[index].memberCount = max(active.count, 1)
+                list[index].memberPreview = active.prefix(3).map {
+                    MemberPreview(id: $0.id, displayName: $0.displayName, isPlaceholder: $0.isPlaceholder)
+                }
+            }
+        }
+    }
 
     // MARK: TripRepository
 
@@ -36,11 +58,11 @@ actor InMemoryTripStore: TripRepository, MembersRepository, JoinRepository {
             startDate: draft.startDate, endDate: draft.endDate,
             destinationName: draft.destinationName.isEmpty ? nil : draft.destinationName, timezone: draft.timezone,
             baseCurrency: draft.baseCurrency, status: .planning, archivedAt: nil, myMemberId: me, myRole: .owner,
-            isFavorite: false, favoritedAt: nil, joinURL: URL(string: "https://tripbunchapp.com/i/\(tripId.rawValue.prefix(22))"),
+            isFavorite: false, favoritedAt: nil, joinURL: webBaseURL.appending(path: "i/\(tripId.rawValue.prefix(22))"),
             hasExpenses: false, version: 1
         )
         trips.update { $0.insert(trip, at: 0) }
-        members.update { all in
+        updateMembers { all in
             all[tripId] = [TripMember(id: me, tripId: tripId, userId: PlaceholderSeed.me, displayName: PlaceholderSeed.meName,
                                       role: .owner, isMe: true)]
                 + draft.placeholderNames.map {
@@ -112,7 +134,7 @@ actor InMemoryTripStore: TripRepository, MembersRepository, JoinRepository {
         // TODO(api): transferOwner
         await simulatedLatency()
         try mutate(id) { $0.myRole = .participant }
-        members.update { all in
+        updateMembers { all in
             all[id] = all[id]?.map { item in
                 var copy = item
                 copy.role = item.id == member ? .owner : .participant
@@ -142,8 +164,7 @@ actor InMemoryTripStore: TripRepository, MembersRepository, JoinRepository {
     func fetchJoinLink(_ id: TripID) async throws -> URL {
         // TODO(api): getJoinLink
         await simulatedLatency()
-        let url = URL(string: "https://tripbunchapp.com/i/\(id.rawValue.replacingOccurrences(of: "-", with: ""))")
-        guard let url else { throw AppError(.server) }
+        let url = webBaseURL.appending(path: "i/\(id.rawValue.replacingOccurrences(of: "-", with: ""))")
         try mutate(id) { $0.joinURL = url }
         return url
     }
@@ -174,7 +195,7 @@ actor InMemoryTripStore: TripRepository, MembersRepository, JoinRepository {
     func addPlaceholder(_ tripId: TripID, name: String) async throws {
         // TODO(api): addPlaceholder
         await simulatedLatency()
-        members.update { $0[tripId, default: []].append(
+        updateMembers { $0[tripId, default: []].append(
             TripMember(id: .make(), tripId: tripId, userId: nil, displayName: name, role: .participant)
         ) }
     }
@@ -217,7 +238,7 @@ actor InMemoryTripStore: TripRepository, MembersRepository, JoinRepository {
                 member.claimedAt = Date()
             }
         } else {
-            members.update { $0[item.tripId, default: []].append(TripMember(
+            updateMembers { $0[item.tripId, default: []].append(TripMember(
                 id: .make(), tripId: item.tripId, userId: .make(), displayName: item.newDisplayName ?? item.requesterName,
                 role: .participant, claimedAt: Date()
             )) }
@@ -230,8 +251,13 @@ actor InMemoryTripStore: TripRepository, MembersRepository, JoinRepository {
         requests.update { list in list.removeAll { $0.id == request } }
     }
 
+    private func updateMembers(_ body: (inout [TripID: [TripMember]]) -> Void) {
+        members.update(body)
+        syncMemberPreviews()
+    }
+
     private func updateMember(_ tripId: TripID, _ id: MemberID, _ change: (inout TripMember) -> Void) {
-        members.update { all in
+        updateMembers { all in
             guard var list = all[tripId], let index = list.firstIndex(where: { $0.id == id }) else { return }
             change(&list[index])
             all[tripId] = list
@@ -277,9 +303,9 @@ actor InMemoryTripStore: TripRepository, MembersRepository, JoinRepository {
 }
 
 /// Builder: one in-memory store behind the three trip-domain repositories.
-public func makeTripData(outbox: PlaceholderOutbox) -> (
+public func makeTripData(outbox: PlaceholderOutbox, webBaseURL: URL) -> (
     trips: any TripRepository, members: any MembersRepository, join: any JoinRepository
 ) {
-    let store = InMemoryTripStore(outbox: outbox)
+    let store = InMemoryTripStore(outbox: outbox, webBaseURL: webBaseURL)
     return (store, store, store)
 }

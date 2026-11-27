@@ -2,9 +2,10 @@ import CoreModel
 import Foundation
 import ItineraryDomain
 import Sync
+import TripDomain
 
 /// In-memory days and places; place writes go through the placeholder outbox. ponytail: placeholder until GRDB.
-actor InMemoryItineraryStore: ItineraryRepository {
+actor InMemoryItineraryStore: ItineraryRepository, TripDaysRepository {
     private let days = Broadcast(ItinerarySeed.days())
     private let places = Broadcast(ItinerarySeed.places())
     private let outbox: PlaceholderOutbox
@@ -83,9 +84,9 @@ actor InMemoryItineraryStore: ItineraryRepository {
         // TODO(api): updatePlace for each id, one local transaction + one outbox row each
         let moved = places.update { list -> [Place] in
             var result: [Place] = []
+            // A place with a start time lands on the timeline at that time; without one, in "Chưa xếp giờ".
             for index in list.indices where ids.contains(list[index].id) {
                 list[index].dayId = dayId
-                list[index].startMinute = nil
                 result.append(list[index])
             }
             return result
@@ -118,8 +119,56 @@ actor InMemoryItineraryStore: ItineraryRepository {
             all[tripId] = list
         }
     }
+
+    // MARK: TripDaysRepository
+
+    func placeCountsByDay(_ tripId: TripID) async -> [Int] {
+        let all = places.current
+        return (days.current[tripId] ?? []).sorted { $0.index < $1.index }.map { day in
+            all.filter { $0.dayId == day.id && $0.kind == .place }.count
+        }
+    }
+
+    func applyDates(_ tripId: TripID, start: LocalDate?, end: LocalDate?) async throws -> [String] {
+        // TODO(api): done by updateTrip / createTrip on the server (days follow their order, FR-MAP-01).
+        let current = (days.current[tripId] ?? []).sorted { $0.index < $1.index }
+        let count = TripRules.dayCount(start: start, end: end, current: current.count)
+        let kept: [TripDay] = (0..<count).map { offset in
+            let old = offset < current.count ? current[offset] : nil
+            return TripDay(id: old?.id ?? .make(), tripId: tripId, date: (start ?? PlaceholderSeed.today).adding(days: offset),
+                           index: offset + 1, title: old?.title, note: old?.note)
+        }
+        days.update { $0[tripId] = kept }
+        let dropped = Set(current.dropFirst(count).map(\.id))
+        let lastDay = kept.last?.id
+        let moved = places.update { list -> [Place] in
+            var result: [Place] = []
+            var position = (list.filter { $0.tripId == tripId && $0.isWishlist }.map(\.position).max() ?? -1) + 1
+            for index in list.indices where list[index].tripId == tripId {
+                let day = list[index].dayId
+                if list[index].kind == .budgetItem {
+                    // Budget items follow the last day; no days (dates removed) ⇒ no day, still in the trip total;
+                    // back on the last day once the trip has dates again.
+                    guard day.map(dropped.contains) ?? (lastDay != nil) else { continue }
+                    list[index].dayId = lastDay
+                    result.append(list[index])
+                } else if let day, dropped.contains(day) {
+                    // Start time, duration and costs stay; the place waits in the Wishlist.
+                    list[index].dayId = nil
+                    list[index].position = position
+                    position += 1
+                    result.append(list[index])
+                }
+            }
+            return result
+        }
+        for place in moved {
+            outbox.enqueue(tripId: place.tripId, entity: .place, entityId: place.id.rawValue, label: place.name, operation: .update)
+        }
+        return moved.filter { $0.kind == .place }.map(\.name)
+    }
 }
 
-public func makeItineraryRepository(outbox: PlaceholderOutbox) -> any ItineraryRepository {
+public func makeItineraryRepository(outbox: PlaceholderOutbox) -> any ItineraryRepository & TripDaysRepository {
     InMemoryItineraryStore(outbox: outbox)
 }

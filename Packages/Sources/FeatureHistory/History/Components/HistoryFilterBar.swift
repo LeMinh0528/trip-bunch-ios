@@ -33,8 +33,8 @@ struct ActorPickerSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.sm) {
-                Text(tr("his_filter_actor")).typeStyle(.title)
-                GroupedSection {
+                SheetTitle(tr("his_filter_actor"))
+                GroupedSection(isFlat: true) {
                     option(name: tr("his_filter_all"), id: nil)
                     ForEach(members) { member in
                         RowDivider()
@@ -50,7 +50,7 @@ struct ActorPickerSheet: View {
     private func option(name: String, id: MemberID?) -> some View {
         Button { onSelect(id) } label: {
             HStack {
-                Text(name).typeStyle(.body).foregroundStyle(AppColor.onSurface)
+                Text(name).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
                 Spacer()
                 RadioIndicator(isOn: id == selected)
             }

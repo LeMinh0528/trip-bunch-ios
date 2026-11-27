@@ -13,7 +13,7 @@ public enum TripsRoute: Hashable, Sendable {
     /// SCR-004 (present modally).
     case form(TripFormMode)
     /// SCR-028 shell; `showCreatedDialog` right after creating the trip.
-    case detail(TripID, tab: TripTab = .expenses, showCreatedDialog: Bool = false)
+    case detail(TripID, tab: TripTab = .itinerary, showCreatedDialog: Bool = false)
     /// SCR-022.
     case settings(TripID)
 }
@@ -46,6 +46,7 @@ public struct TripTabsContent {
 
 public struct TripsDependencies {
     let trips: any TripRepository
+    let tripDays: any TripDaysRepository
     let members: any MembersRepository
     let auth: any AuthRepository
     let observeSync: ObserveSyncStateUseCase
@@ -53,10 +54,11 @@ public struct TripsDependencies {
     let tabs: TripTabsContent
 
     public init(
-        trips: any TripRepository, members: any MembersRepository, auth: any AuthRepository,
+        trips: any TripRepository, tripDays: any TripDaysRepository, members: any MembersRepository, auth: any AuthRepository,
         observeSync: ObserveSyncStateUseCase, connectivity: any Connectivity, tabs: TripTabsContent
     ) {
         self.trips = trips
+        self.tripDays = tripDays
         self.members = members
         self.auth = auth
         self.observeSync = observeSync

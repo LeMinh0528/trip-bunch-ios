@@ -80,6 +80,13 @@
 		A20000000000000000000050 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
 		A20000000000000000000051 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		A20000000000000000000052 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		A20000000000000000000053 /* Prod.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Prod.xcconfig; sourceTree = "<group>"; };
+		A20000000000000000000054 /* Alpha.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Alpha.xcconfig; sourceTree = "<group>"; };
+		A20000000000000000000055 /* Debug-Prod.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Debug-Prod.xcconfig"; sourceTree = "<group>"; };
+		A20000000000000000000056 /* Release-Prod.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Release-Prod.xcconfig"; sourceTree = "<group>"; };
+		A20000000000000000000057 /* Debug-Alpha.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Debug-Alpha.xcconfig"; sourceTree = "<group>"; };
+		A20000000000000000000058 /* Release-Alpha.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Release-Alpha.xcconfig"; sourceTree = "<group>"; };
+		A20000000000000000000059 /* Local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Local.xcconfig.example; sourceTree = "<group>"; };
 		A20000000000000000000060 /* TripBunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripBunchTests.swift; sourceTree = "<group>"; };
 		A20000000000000000000061 /* TripBunchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripBunchUITests.swift; sourceTree = "<group>"; };
 		A20000000000000000000070 /* TripBunch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TripBunch.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -196,6 +203,13 @@
 				A20000000000000000000050 /* Shared.xcconfig */,
 				A20000000000000000000051 /* Debug.xcconfig */,
 				A20000000000000000000052 /* Release.xcconfig */,
+				A20000000000000000000053 /* Prod.xcconfig */,
+				A20000000000000000000054 /* Alpha.xcconfig */,
+				A20000000000000000000055 /* Debug-Prod.xcconfig */,
+				A20000000000000000000056 /* Release-Prod.xcconfig */,
+				A20000000000000000000057 /* Debug-Alpha.xcconfig */,
+				A20000000000000000000058 /* Release-Alpha.xcconfig */,
+				A20000000000000000000059 /* Local.xcconfig.example */,
 			);
 			path = Configuration;
 			sourceTree = "<group>";
@@ -460,33 +474,23 @@
 		};
 		F30000000000000000000003 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A20000000000000000000051 /* Debug.xcconfig */;
+			baseConfigurationReference = A20000000000000000000055 /* Debug-Prod.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TripBunch/TripBunch.entitlements;
 				DEVELOPMENT_TEAM = 62963QNWU6;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = TripBunch/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = TripBunch;
-				INFOPLIST_KEY_NSCameraUsageDescription = "TripBunch dùng camera để quét mã QR mời tham gia trip.";
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch;
 			};
 			name = Debug;
 		};
 		F30000000000000000000004 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = A20000000000000000000052 /* Release.xcconfig */;
+			baseConfigurationReference = A20000000000000000000056 /* Release-Prod.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TripBunch/TripBunch.entitlements;
 				DEVELOPMENT_TEAM = 62963QNWU6;
 				ENABLE_PREVIEWS = YES;
 				INFOPLIST_FILE = TripBunch/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = TripBunch;
-				INFOPLIST_KEY_NSCameraUsageDescription = "TripBunch dùng camera để quét mã QR mời tham gia trip.";
-				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
-				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch;
 			};
 			name = Release;
 		};
@@ -536,6 +540,96 @@
 			};
 			name = Release;
 		};
+		F30000000000000000000009 /* Debug-Alpha */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				SDKROOT = iphoneos;
+			};
+			name = "Debug-Alpha";
+		};
+		F3000000000000000000000A /* Release-Alpha */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				SDKROOT = iphoneos;
+			};
+			name = "Release-Alpha";
+		};
+		F3000000000000000000000B /* Debug-Alpha */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000057 /* Debug-Alpha.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TripBunch/TripBunch.entitlements;
+				DEVELOPMENT_TEAM = 62963QNWU6;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = TripBunch/Resources/Info.plist;
+			};
+			name = "Debug-Alpha";
+		};
+		F3000000000000000000000C /* Release-Alpha */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000058 /* Release-Alpha.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = TripBunch/TripBunch.entitlements;
+				DEVELOPMENT_TEAM = 62963QNWU6;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = TripBunch/Resources/Info.plist;
+			};
+			name = "Release-Alpha";
+		};
+		F3000000000000000000000D /* Debug-Alpha */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000051 /* Debug.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TripBunch.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TripBunch";
+			};
+			name = "Debug-Alpha";
+		};
+		F3000000000000000000000E /* Release-Alpha */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000052 /* Release.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TripBunch.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TripBunch";
+			};
+			name = "Release-Alpha";
+		};
+		F3000000000000000000000F /* Debug-Alpha */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000051 /* Debug.xcconfig */;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = TripBunch;
+			};
+			name = "Debug-Alpha";
+		};
+		F30000000000000000000010 /* Release-Alpha */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A20000000000000000000052 /* Release.xcconfig */;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = TripBunch;
+			};
+			name = "Release-Alpha";
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -543,7 +637,9 @@
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				F30000000000000000000001 /* Debug */,
+				F30000000000000000000009 /* Debug-Alpha */,
 				F30000000000000000000002 /* Release */,
+				F3000000000000000000000A /* Release-Alpha */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -552,7 +648,9 @@
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				F30000000000000000000003 /* Debug */,
+				F3000000000000000000000B /* Debug-Alpha */,
 				F30000000000000000000004 /* Release */,
+				F3000000000000000000000C /* Release-Alpha */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -561,7 +659,9 @@
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				F30000000000000000000005 /* Debug */,
+				F3000000000000000000000D /* Debug-Alpha */,
 				F30000000000000000000006 /* Release */,
+				F3000000000000000000000E /* Release-Alpha */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -570,7 +670,9 @@
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				F30000000000000000000007 /* Debug */,
+				F3000000000000000000000F /* Debug-Alpha */,
 				F30000000000000000000008 /* Release */,
+				F30000000000000000000010 /* Release-Alpha */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

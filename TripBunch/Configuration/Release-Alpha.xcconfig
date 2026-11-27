@@ -1,0 +1,3 @@
+// Build configuration "Release-Alpha" (scheme TripBunch Alpha › Archive) — TestFlight alpha build.
+#include "Release.xcconfig"
+#include "Alpha.xcconfig"

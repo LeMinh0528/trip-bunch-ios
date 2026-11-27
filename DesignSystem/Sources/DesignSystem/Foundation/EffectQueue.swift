@@ -34,3 +34,10 @@ public final class EffectQueue<Effect: Sendable> {
         }
     }
 }
+
+/// Copy of `value` with `change` applied: lets a `#Preview` show a variant of a sample state in one expression.
+public func previewVariant<Value>(_ value: Value, _ change: (inout Value) -> Void) -> Value {
+    var copy = value
+    change(&copy)
+    return copy
+}

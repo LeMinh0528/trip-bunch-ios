@@ -49,3 +49,6 @@ fastlane/test_output/
 
 # Firebase config (kept out of git like google-services.json on Android)
 GoogleService-Info.plist
+
+# Per-developer build overrides (e.g. local backend URL) — see TripBunch/Configuration/Local.xcconfig.example
+TripBunch/Configuration/Local.xcconfig

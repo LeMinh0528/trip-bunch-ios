@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Per-entity sync tag (FR-SYNC-05): nothing when synced, amber "chờ đồng bộ", red "Bị từ chối" (+ reason).
+/// Per-entity sync tag (FR-SYNC-05): nothing when synced, tonal "chờ đồng bộ" (wireframe `.tag`), red "Bị từ chối".
 public struct SyncBadge: View {
     public enum State: Sendable { case synced, pending, rejected }
 
@@ -15,7 +15,7 @@ public struct SyncBadge: View {
 
     public var body: some View {
         switch state {
-        case .pending: Tag(tr("sync_badge_pending_short"), icon: Icon.sync, style: .warning)
+        case .pending: Tag(tr("sync_badge_pending_short"), icon: Icon.sync)
         case .rejected: Tag(tr("err_rejected_badge"), icon: Icon.alert, style: .danger)
         case .synced:
             if showsSynced { Tag(tr("sync_badge_synced_short"), icon: Icon.checkCircle) }
@@ -23,7 +23,7 @@ public struct SyncBadge: View {
     }
 }
 
-/// Trip-level sync tag in the band (SCR-028): "n mục chờ đồng bộ" or "Đồng bộ đang dừng"; hidden at 0.
+/// Trip-level sync tag in the header band (SCR-028, wireframe `.tag` tonal): "n mục chờ đồng bộ" or "Đồng bộ đang dừng"; hidden at 0.
 public struct SyncCountTag: View {
     private let count: Int
     private let isPaused: Bool
@@ -40,8 +40,7 @@ public struct SyncCountTag: View {
             Button(action: action) {
                 Tag(
                     isPaused ? tr("syn_badge_paused") : tr("syn_badge_total", ["n": String(count)]),
-                    icon: isPaused ? Icon.offline : Icon.sync,
-                    style: .onBand
+                    icon: isPaused ? Icon.offline : Icon.sync
                 )
             }
             .buttonStyle(.plain)
@@ -56,7 +55,7 @@ public struct SyncCountTag: View {
         SyncBadge(state: .rejected)
         SyncBadge(state: .synced, showsSynced: true)
         HStack { SyncCountTag(count: 2, isPaused: false) {}; SyncCountTag(count: 3, isPaused: true) {} }
-            .padding().background(AppColor.primary)
+            .padding().background(AppColor.headerBand)
     }
     .padding()
 }

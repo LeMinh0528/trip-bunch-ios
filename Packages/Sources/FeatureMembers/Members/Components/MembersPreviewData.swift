@@ -33,7 +33,18 @@ enum MembersPreviewData {
                     claimName: nil, newDisplayName: "Khoa", createdAt: Date().addingTimeInterval(-3_600), status: .pending),
     ]
 
+    /// Seven pending requests, newest first (wireframe 06 "Tất cả yêu cầu chờ duyệt").
+    static let manyRequests: [JoinRequest] = [
+        ("Thảo Nguyễn", nil), ("Khoa Trần", "Khoa"), ("Duy Phạm", "Duy"), ("Ngọc Anh", nil), ("Bảo Lê", "Bảo"),
+        ("Vy Hoàng", "Vy"), ("Tuấn", "Tuấn"),
+    ].enumerated().map { index, entry in
+        JoinRequest(id: JoinRequestID("p\(index)"), tripId: tripId, requesterName: entry.0,
+                    claimMemberId: entry.1 == nil ? MemberID("m3") : nil, claimName: entry.1 == nil ? "Phúc" : nil,
+                    newDisplayName: entry.1, createdAt: Date().addingTimeInterval(-600 * Double(index + 1)), status: .pending)
+    }
+
     static let ownerState = MembersUiState(isLoading: false, trip: trip, members: members, requests: requests)
+    static let manyPendingState = MembersUiState(isLoading: false, trip: trip, members: members, requests: manyRequests)
     static let aloneState = MembersUiState(isLoading: false, trip: trip, members: [members[0]])
     static let offlineState = MembersUiState(isLoading: false, trip: tripWithoutLink, members: members, isOnline: false)
 

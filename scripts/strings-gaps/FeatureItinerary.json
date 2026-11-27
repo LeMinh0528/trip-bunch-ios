@@ -63,25 +63,9 @@
     "vi": "Sửa mục lịch trình",
     "en": "Edit item"
   },
-  "wsh_added_by": {
-    "vi": "{name}, {time}",
-    "en": "{name}, {time}"
-  },
-  "wsh_scheduled_at": {
-    "vi": "Ngày {n} · {time}",
-    "en": "Day {n} · {time}"
-  },
   "wsh_scheduled_untimed": {
     "vi": "Ngày {n} · chưa có giờ",
     "en": "Day {n} · no time yet"
-  },
-  "wsh_pick_day_row_sub_untitled": {
-    "vi": "{k} điểm",
-    "en": "{k} stops"
-  },
-  "wsh_section_scheduled_count": {
-    "vi": "Đã vào lịch trình ({n})",
-    "en": "In the itinerary ({n})"
   },
   "wsh_count": {
     "vi": "{n} mục",

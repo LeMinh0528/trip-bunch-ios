@@ -1,202 +1,4 @@
 {
-  "onb_display_name_label": {
-    "vi": "Tên hiển thị",
-    "en": "Display name"
-  },
-  "auth_title_upgrade": {
-    "vi": "Tạo tài khoản",
-    "en": "Create account"
-  },
-  "trf_title_create": {
-    "vi": "Tạo trip",
-    "en": "New trip"
-  },
-  "trf_title_edit": {
-    "vi": "Sửa trip",
-    "en": "Edit trip"
-  },
-  "trf_field_start_date": {
-    "vi": "Ngày bắt đầu",
-    "en": "Start date"
-  },
-  "trf_field_end_date": {
-    "vi": "Ngày kết thúc",
-    "en": "End date"
-  },
-  "trf_moved_to_wishlist": {
-    "vi": "{n} địa điểm nằm ngoài ngày đi mới đã chuyển về Wishlist"
-  },
-  "trf_save": {
-    "vi": "Lưu",
-    "en": "Save"
-  },
-  "iti_budget_missing_fx": {
-    "vi": "Chưa tính khoản {currencies} vì thiếu tỉ giá"
-  },
-  "plc_save": {
-    "vi": "Lưu",
-    "en": "Save"
-  },
-  "psr_save": {
-    "vi": "Lưu",
-    "en": "Save"
-  },
-  "psr_delete_budget_confirm": {
-    "vi": "Xoá mục ngân sách này?"
-  },
-  "mem_placeholder_label": {
-    "vi": "placeholder",
-    "en": "placeholder"
-  },
-  "mem_remove": {
-    "vi": "Xoá khỏi trip"
-  },
-  "mem_unassign": {
-    "vi": "Gỡ gán"
-  },
-  "mem_merge": {
-    "vi": "Gộp vào thành viên…"
-  },
-  "mem_nickname": {
-    "vi": "Biệt danh trong trip"
-  },
-  "his_empty": {
-    "vi": "Chưa có hoạt động nào"
-  },
-  "prf_display_name": {
-    "vi": "Tên hiển thị",
-    "en": "Display name"
-  },
-  "prf_logout_this_device": {
-    "vi": "Đăng xuất trên máy này"
-  },
-  "prf_logout_all_devices": {
-    "vi": "Đăng xuất mọi thiết bị"
-  },
-  "prf_export_data": {
-    "vi": "Xuất dữ liệu",
-    "en": "Export data"
-  },
-  "prf_delete_account": {
-    "vi": "Xoá tài khoản",
-    "en": "Delete account"
-  },
-  "syn_edit": {
-    "vi": "Sửa",
-    "en": "Edit"
-  },
-  "syn_discard": {
-    "vi": "Huỷ",
-    "en": "Discard"
-  },
-  "syn_empty": {
-    "vi": "Mọi thay đổi đã được đồng bộ"
-  },
-  "cal_empty": {
-    "vi": "Chưa có chuyến đi sắp tới"
-  },
-  "ext_unmark": {
-    "vi": "Huỷ đánh dấu"
-  },
-  "ext_plan_provisional": {
-    "vi": "tạm tính"
-  },
-  "exf_fx_rate": {
-    "vi": "Tỉ giá"
-  },
-  "exf_payers": {
-    "vi": "Người trả"
-  },
-  "exf_participants": {
-    "vi": "Cách chia"
-  },
-  "exf_note": {
-    "vi": "Ghi chú"
-  },
-  "exf_save": {
-    "vi": "Lưu",
-    "en": "Save"
-  },
-  "exd_payers": {
-    "vi": "Người trả"
-  },
-  "exd_splits": {
-    "vi": "Chia cho {n} người"
-  },
-  "exd_revisions": {
-    "vi": "Lịch sử sửa"
-  },
-  "exd_edit": {
-    "vi": "Sửa",
-    "en": "Edit"
-  },
-  "exd_delete": {
-    "vi": "Xoá khoản chi"
-  },
-  "exd_delete_confirm": {
-    "vi": "Xoá vĩnh viễn khoản chi này?"
-  },
-  "sta_title": {
-    "vi": "Thống kê & xuất báo cáo"
-  },
-  "sta_export_pdf": {
-    "vi": "Xuất PDF",
-    "en": "Export PDF"
-  },
-  "sta_export_csv": {
-    "vi": "Xuất CSV",
-    "en": "Export CSV"
-  },
-  "sta_pdf_generating": {
-    "vi": "Đang tạo PDF…"
-  },
-  "sta_pdf_ready": {
-    "vi": "PDF đã sẵn sàng"
-  },
-  "bal_member_owed": {
-    "vi": "{name} đang được nợ"
-  },
-  "bal_member_owes": {
-    "vi": "{name} đang nợ"
-  },
-  "bal_item_row": {
-    "vi": "{title} · {date}"
-  },
-  "bal_settlement_row": {
-    "vi": "Tất toán {from} → {to}"
-  },
-  "bal_empty": {
-    "vi": "Chưa có khoản nào liên quan"
-  },
-  "tse_end_pending_warning": {
-    "vi": "Bạn còn {n} khoản chi chưa đồng bộ. Kết thúc bây giờ thì các khoản đó sẽ bị từ chối."
-  },
-  "tse_archive": {
-    "vi": "Lưu trữ trip"
-  },
-  "tse_delete": {
-    "vi": "Xoá trip"
-  },
-  "tse_delete_type_title": {
-    "vi": "Gõ lại tên trip để xoá vĩnh viễn"
-  },
-  "tse_fx_rates": {
-    "vi": "Tỉ giá"
-  },
-  "tse_leave": {
-    "vi": "Rời trip"
-  },
-  "tse_transfer_owner": {
-    "vi": "Chuyển quyền Owner"
-  },
-  "tse_edit_trip": {
-    "vi": "Sửa",
-    "en": "Edit"
-  },
-  "action_save": {
-    "vi": "Lưu",
-    "en": "Save"
-  },
   "action_continue": {
     "vi": "Tiếp tục",
     "en": "Continue"
@@ -212,10 +14,6 @@
   "action_later": {
     "vi": "Để sau",
     "en": "Later"
-  },
-  "action_more": {
-    "vi": "Thêm",
-    "en": "More"
   },
   "action_clear": {
     "vi": "Xoá nội dung",
@@ -254,17 +52,20 @@
     "en": "Choose category"
   },
   "common_counter": {
-    "vi": "{count} / {max}"
+    "vi": "{count} / {max}",
+    "en": "{count} / {max}"
   },
   "common_optional": {
     "vi": "Tuỳ chọn",
     "en": "Optional"
   },
   "common_date_range": {
-    "vi": "{start} – {end}"
+    "vi": "{start} – {end}",
+    "en": "{start} – {end}"
   },
   "common_dot_join": {
-    "vi": "{a} · {b}"
+    "vi": "{a} · {b}",
+    "en": "{a} · {b}"
   },
   "common_loading": {
     "vi": "Đang tải…",
@@ -279,7 +80,8 @@
     "en": "synced"
   },
   "inv_link_hint": {
-    "vi": "Quét mã hoặc gửi link cho bạn bè"
+    "vi": "Quét mã hoặc gửi link cho bạn bè",
+    "en": "Scan the code or send the link to friends"
   },
   "upd_store_name_ios": {
     "vi": "App Store",

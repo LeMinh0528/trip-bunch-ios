@@ -9,7 +9,10 @@ Rules:
 - en == "TBD" -> vi text is used.
 - vi == "TBD" or key missing -> value from scripts/strings-gaps/*.json (one file per module; design-system
   gaps to push upstream to localization.json).
-- ICU placeholders `{name}` are kept verbatim; `tr(key, ["name": value])` substitutes them at runtime.
+- ICU messages are kept verbatim (`{name}`, `{n, plural, …}`, `{x, select, …}`); `tr(key, ["n": "2"])` formats
+  them at runtime (DesignSystem/Foundation/L10n.swift).
+- `deprecated` keys (localization 0.1.13) are left out of the catalog; a gap entry for one is reported.
+- `release` (e.g. "Sau 1.0.0") is written as the catalog comment so translators and reviewers see it.
 """
 import json
 import os
@@ -20,6 +23,13 @@ ROOT = os.path.dirname(HERE)
 SOURCE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "..", "..", "docs", "design-system", "localization.json")
 GAPS_DIR = os.path.join(HERE, "strings-gaps")
 OUT = os.path.join(ROOT, "DesignSystem", "Sources", "DesignSystem", "Resources", "Localizable.xcstrings")
+
+
+def entry_of(vi, en, comment):
+    out = {"extractionState": "manual", "localizations": {"en": unit(en), "vi": unit(vi)}}
+    if comment:
+        out["comment"] = comment
+    return out
 
 
 def unit(value):
@@ -36,7 +46,15 @@ def main():
                     print(f"warning: {key} defined twice (latest: {name})", file=sys.stderr)
                 gaps[key] = value
     catalog = {}
+    comments = {}
     for key, entry in source.items():
+        if entry.get("deprecated"):
+            if key in gaps:
+                print(f"warning: gap for deprecated {key} ignored", file=sys.stderr)
+                gaps.pop(key)
+            continue
+        if entry.get("release"):
+            comments[key] = f"release: {entry['release']}"
         vi, en = entry.get("vi", "TBD"), entry.get("en", "TBD")
         gap = gaps.get(key)
         if vi == "TBD" and gap:
@@ -48,9 +66,10 @@ def main():
     for key, gap in gaps.items():
         if key not in source:
             catalog[key] = (gap["vi"], gap.get("en") or gap["vi"])
+    deprecated = {key for key, entry in source.items() if entry.get("deprecated")}
     strings = {
-        key: {"extractionState": "manual", "localizations": {"en": unit(en), "vi": unit(vi)}}
-        for key, (vi, en) in sorted(catalog.items())
+        key: entry_of(vi, en, comments.get(key))
+        for key, (vi, en) in sorted(catalog.items()) if key not in deprecated
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:

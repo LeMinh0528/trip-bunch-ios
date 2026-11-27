@@ -13,7 +13,7 @@ public struct QrCodeImage: View {
             if let image = Self.render(url) {
                 Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
             } else {
-                RoundedRectangle(cornerRadius: Radius.sm).fill(AppColor.outline)
+                RoundedRectangle(cornerRadius: Radius.sm).fill(AppColor.surfaceContainerHighest)
             }
         }
         .accessibilityHidden(true)
@@ -47,8 +47,7 @@ public struct InviteSheet: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text(tr("inv_title", ["trip": tripTitle])).typeStyle(.title)
-            Text(tr("inv_subtitle")).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+            SheetTitle(tr("inv_title", ["trip": tripTitle]), message: tr("inv_subtitle"))
             if isArchived {
                 OfflineNote(tr("inv_archived"))
             } else if let joinURL {
@@ -56,7 +55,7 @@ public struct InviteSheet: View {
                     ShareLink(item: joinURL, message: Text(tr("inv_message", ["trip": tripTitle, "link": joinURL.absoluteString]))) {
                         ButtonLabel(title: tr("inv_send_link"), icon: Icon.send, isLoading: false)
                     }
-                    .buttonStyle(FilledButtonStyle(background: AppColor.primary, foreground: AppColor.onPrimary))
+                    .buttonStyle(PillButtonStyle(background: AppColor.primary, foreground: AppColor.onPrimary))
                     SecondaryButton(tr("inv_show_qr"), icon: Icon.qr, action: onShowQr)
                 }
                 JoinLinkField(url: joinURL, onCopied: onCopied)
@@ -66,7 +65,7 @@ public struct InviteSheet: View {
         }
         .padding(Spacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppColor.surface)
+        .background(AppColor.surfaceContainerLow)
     }
 }
 
@@ -82,8 +81,8 @@ public struct JoinLinkField: View {
 
     public var body: some View {
         HStack(spacing: Spacing.sm) {
-            Image(systemName: Icon.link).foregroundStyle(AppColor.onSurfaceMuted)
-            Text(url.absoluteString).typeStyle(.caption).lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: Icon.link).foregroundStyle(AppColor.onSurfaceVariant)
+            Text(url.absoluteString).typeStyle(.bodySmall).lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
             SmallButton(tr("inv_copy"), icon: Icon.copy, kind: .secondary) {
                 UIPasteboard.general.url = url
                 onCopied()
@@ -98,12 +97,12 @@ public struct QrCodeScreen: View {
     private let url: URL
     private let tripTitle: String
     private let symbol: String
-    private let tint: Color
+    private let tint: TripTint
     private let dates: String?
     private let onClose: () -> Void
     @State private var savedBrightness: CGFloat?
 
-    public init(url: URL, tripTitle: String, symbol: String, tint: Color, dates: String?, onClose: @escaping () -> Void) {
+    public init(url: URL, tripTitle: String, symbol: String, tint: TripTint, dates: String?, onClose: @escaping () -> Void) {
         self.url = url
         self.tripTitle = tripTitle
         self.symbol = symbol
@@ -119,22 +118,22 @@ public struct QrCodeScreen: View {
                 .background(Color.white, in: RoundedRectangle(cornerRadius: Radius.lg))
             HStack(spacing: Spacing.sm) {
                 TripIconBadge(symbol: symbol, tint: tint, size: .small)
-                Text(tripTitle).typeStyle(.title)
+                Text(tripTitle).typeStyle(.titleSheet)
             }
-            if let dates { Text(dates).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted) }
+            if let dates { Text(dates).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant) }
             Spacer()
             VStack(spacing: Spacing.sm) {
                 if let image = QrCodeImage.render(url) {
                     ShareLink(item: Image(uiImage: image), preview: SharePreview(tripTitle, image: Image(uiImage: image))) {
                         ButtonLabel(title: tr("inv_share_qr_image"), icon: Icon.share, isLoading: false)
                     }
-                    .buttonStyle(FilledButtonStyle(background: AppColor.primary, foreground: AppColor.onPrimary))
+                    .buttonStyle(PillButtonStyle(background: AppColor.primary, foreground: AppColor.onPrimary))
                 }
                 GhostButton(tr("inv_qr_close"), action: onClose)
             }
         }
         .padding(Spacing.lg)
-        .background(AppColor.background)
+        .background(AppColor.surface)
         .onAppear {
             let screen = Self.screen
             savedBrightness = screen?.brightness
@@ -156,4 +155,11 @@ public struct QrCodeScreen: View {
                     isArchived: false, onShowQr: {}, onCopied: {})
         InviteSheet(tripTitle: "Đà Lạt cuối tuần", joinURL: nil, isArchived: false, onShowQr: {}, onCopied: {})
     }
+}
+
+#Preview("QR full screen") {
+    QrCodeScreen(
+        url: URL(string: "https://tripbunchapp.com/i/k3P9xQ2mZ7vT1bW4nR8yLq") ?? URL(fileURLWithPath: "/"),
+        tripTitle: "Đà Lạt cuối tuần", symbol: "airplane", tint: .blue, dates: "12/12 – 14/12", onClose: {}
+    )
 }

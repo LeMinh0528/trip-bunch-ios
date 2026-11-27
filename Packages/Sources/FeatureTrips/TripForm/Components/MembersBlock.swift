@@ -11,7 +11,7 @@ struct MembersBlock: View {
         GroupedSection {
             HStack(spacing: Spacing.md) {
                 MemberAvatar(name: state.ownerName, seed: state.ownerName, size: .small)
-                Text(tr("trf_owner_you", ["name": state.ownerName])).typeStyle(.body)
+                Text(tr("trf_owner_you", ["name": state.ownerName])).typeStyle(.bodyMedium)
                 Spacer()
                 Tag(tr("mem_role_owner"))
             }
@@ -22,10 +22,13 @@ struct MembersBlock: View {
             }
             RowDivider()
             Button { onIntent(.addMember) } label: {
-                Label(tr("trf_add_member"), systemImage: Icon.add)
-                    .typeStyle(.bodyStrong)
-                    .foregroundStyle(AppColor.primary)
-                    .frame(maxWidth: .infinity, minHeight: TouchTarget.row, alignment: .leading)
+                HStack(spacing: Spacing.lg) {
+                    Image(systemName: Icon.add).font(.system(size: ComponentSize.iconSmall)).frame(width: ComponentSize.icon)
+                    Text(tr("trf_add_member")).typeStyle(.titleSmall)
+                }
+                .foregroundStyle(AppColor.primary)
+                .frame(maxWidth: .infinity, minHeight: TouchTarget.row, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
@@ -40,8 +43,8 @@ struct MembersBlock: View {
                     tr("trf_member_name_placeholder"),
                     text: Binding(get: { name }, set: { onIntent(.memberNameChanged(index: index, name: $0)) })
                 )
-                .typeStyle(.body)
-                TopBarIconButton(Icon.close, accessibilityLabel: tr("trf_member_remove", ["name": name])) {
+                .typeStyle(.bodyMedium)
+                IconButton(Icon.close, accessibilityLabel: tr("trf_member_remove", ["name": name])) {
                     onIntent(.removeMember(index: index))
                 }
             }

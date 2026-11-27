@@ -3,6 +3,13 @@ import Foundation
 
 /// Field rules of SCR-004 / FR-TRIP-01 and FR-MEM-04.
 public enum TripRules {
+    /// Itinerary days for these dates: start…end inclusive; start only keeps the current count (at least 1); no start ⇒ 0.
+    public static func dayCount(start: LocalDate?, end: LocalDate?, current: Int) -> Int {
+        guard let start else { return 0 }
+        guard let end else { return max(current, 1) }
+        return max(start.days(until: end) + 1, 1)
+    }
+
     public enum DraftError: Error, Equatable, Sendable {
         case titleLength
         case descriptionLength
@@ -45,11 +52,19 @@ public enum TripRules {
     static func normalized(_ text: String) -> String { trimmed(text).lowercased() }
 }
 
-/// Recognises TripBunch invite links (SCR-031 §1.3): `tripbunchapp.com/i/{token}` with or without scheme,
-/// also inside a pasted message (first match wins).
-public enum InviteLinkParser {
-    public static func token(in text: String) -> String? {
-        let pattern = #"(?:https?://)?(?:www\.)?tripbunchapp\.com/i/([A-Za-z0-9_-]{8,64})"#
+/// Recognises TripBunch invite links (SCR-031 §1.3): `<web host>/i/{token}` with or without scheme,
+/// also inside a pasted message (first match wins). The host is the build environment's web host
+/// (`tripbunchapp.com` prod, `alpha.tripbunchapp.com` alpha), so each build only accepts its own environment's links.
+public struct InviteLinkParser: Sendable {
+    private let pattern: String
+
+    public init(webBaseURL: URL) {
+        let host = NSRegularExpression.escapedPattern(for: webBaseURL.host() ?? "")
+        // The lookbehind stops prod's `tripbunchapp.com` from matching inside `alpha.tripbunchapp.com`.
+        pattern = #"(?:https?://)?(?<![A-Za-z0-9.-])(?:www\.)?"# + host + #"/i/([A-Za-z0-9_-]{8,64})"#
+    }
+
+    public func token(in text: String) -> String? {
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
         let range = NSRange(text.startIndex..., in: text)
         guard let match = regex.firstMatch(in: text, range: range),

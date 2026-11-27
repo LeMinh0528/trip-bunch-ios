@@ -1,0 +1,11 @@
+// Prod ("customer", real users) environment values. Included by Debug-Prod / Release-Prod.xcconfig.
+// `/$()/` keeps `//` from starting an xcconfig comment.
+TB_ENVIRONMENT = prod
+PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch
+INFOPLIST_KEY_CFBundleDisplayName = TripBunch
+API_BASE_URL = https:/$()/api.tripbunchapp.com/v1
+// Invite links (/i/{token}) and Universal Links (applinks:$(WEB_HOST) in TripBunch.entitlements).
+WEB_HOST = tripbunchapp.com
+WEB_BASE_URL = https:/$()/$(WEB_HOST)
+// TODO(setup): Firebase — one GoogleService-Info.plist per environment (prod/alpha Firebase apps), copied by build
+// configuration into the bundle; both stay git-ignored.

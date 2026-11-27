@@ -11,6 +11,8 @@ struct PlaceDetailUiState: Equatable {
     var placeId: PlaceID
     var isConfirmingDelete = false
     var dayPicker: DayPurpose?
+    /// "Đặt ngày đi" tapped: SCR-004 edit opens once the day sheet is gone, and the sheet comes back after it.
+    var opensTripEditOnDismiss = false
     var isWriting = false
 
     var place: Place? { snapshot?.places.first { $0.id == placeId } }
@@ -44,6 +46,12 @@ enum PlaceDetailIntent {
     case requestSchedule
     case pickDay(DayID)
     case dismissDayPicker
+    /// No-dates state of the day sheet: "Đặt ngày đi".
+    case setDates
+    /// The day sheet finished closing.
+    case dayPickerDismissed
+    /// SCR-004 edit closed (saved or not): reopen the day sheet with the new days.
+    case tripEditClosed
     case toggleVote
     case openMap
     case openLink
@@ -57,6 +65,7 @@ enum PlaceDetailUiEffect: Sendable {
     /// `isMap` selects the E3 copy when nothing can open the URL.
     case openURL(URL, isMap: Bool)
     case openSyncStatus(TripID)
+    case openTripEdit(TripID)
     case close
     case snackbar(String)
 }

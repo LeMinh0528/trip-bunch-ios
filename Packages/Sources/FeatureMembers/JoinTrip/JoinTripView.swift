@@ -46,32 +46,37 @@ struct JoinTripScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScreenBody {
-                if let preview = state.preview, state.phase != .invalidLink { tripCard(preview) }
-                phaseContent
+            if state.phase == .invalidLink {
+                // wireframe: the "link no longer valid" message sits centred in the tray (`.empty`).
+                phaseContent.frame(maxWidth: .infinity, maxHeight: .infinity).contentTray()
+            } else {
+                ScreenBody {
+                    if let preview = state.preview { tripCard(preview) }
+                    phaseContent
+                }
+                .refreshable { onIntent(.refresh) }
             }
-            .refreshable { onIntent(.refresh) }
             footer
         }
         .topBar(tr("join_title"))
         .closeButton { onIntent(.close) }
-        .alert(
-            tr("join_error_placeholder_taken", ["name": state.takenName ?? ""]),
-            isPresented: Binding(get: { state.takenName != nil }, set: { if !$0 { onIntent(.dismissTakenDialog) } })
-        ) {
-            Button(tr("action_ok"), role: .cancel) { onIntent(.dismissTakenDialog) }
-        } message: {
-            Text(tr("join_err_placeholder_taken_body"))
+        // State-driven: the button (and the scrim) sends the intent; the ViewModel closes the dialog.
+        .tripDialog(isPresented: Binding(get: { state.takenName != nil }, set: { _ in })) {
+            TripDialog(
+                kind: .warning, icon: Icon.warning, title: tr("join_error_placeholder_taken", ["name": state.takenName ?? ""]),
+                message: tr("join_err_placeholder_taken_body"), primary: nil,
+                cancel: .init(tr("action_ok")) { onIntent(.dismissTakenDialog) }
+            )
         }
     }
 
     private func tripCard(_ preview: JoinPreview) -> some View {
-        let dates = DateText.range(preview.startDate, preview.endDate)
-        let owner = tr("join_owner_line", ["name": preview.ownerName])
-        return TripCard(
-            icon: preview.icon, color: preview.color, title: preview.tripTitle,
-            lines: [dates.map { tr("common_dot_join", ["a": $0, "b": owner]) } ?? owner]
-        )
+        // Meta: calendar + dates, shield + the Owner's name (DESIGN "Dòng phụ có biểu tượng").
+        var meta: [IconMetaLine.Item] = []
+        if let dates = DateText.range(preview.startDate, preview.endDate) { meta.append(.init(icon: Icon.calendar, text: dates)) }
+        meta.append(.init(icon: Icon.shield, text: preview.ownerName))
+        return TripCard(icon: preview.icon, color: preview.color, title: preview.tripTitle, meta: [meta])
+            .accessibilityHint(tr("join_owner_line", ["name": preview.ownerName]))
     }
 
     @ViewBuilder private var phaseContent: some View {
@@ -85,25 +90,25 @@ struct JoinTripScreen: View {
                 onSelect: { onIntent(.select($0)) }, onNewName: { onIntent(.newNameChanged($0)) }
             )
         case .pending(let request):
-            PendingRequestSection(
-                request: request, ownerName: state.ownerName, isBusy: state.isSubmitting, onCancel: { onIntent(.cancelRequest) }
-            )
+            PendingRequestSection(request: request, ownerName: state.ownerName)
         case .rejected(let request):
+            let name = request.claimName ?? request.newDisplayName ?? request.requesterName
             EmptyState(
-                illustration: Illustration(Icon.userRemove), title: tr("join_rejected"),
-                message: tr("join_rejected_body", [
-                    "owner": state.ownerName, "name": request.claimName ?? request.newDisplayName ?? request.requesterName,
-                ])
+                illustration: Illustration(.requestDeclined), title: tr("join_rejected"),
+                message: request.isRejectedAsTaken
+                    ? tr("join_rejected_taken_body", ["name": name])
+                    : tr("join_rejected_body", ["owner": state.ownerName, "name": name]),
+                titleStyle: .titleLarge  // wireframe `.title`
             )
         case .invalidLink:
             EmptyState(
-                illustration: Illustration(Icon.linkOff), title: tr("join_error_link_invalid"),
+                illustration: Illustration(.linkExpired), title: tr("join_error_link_invalid"),
                 message: tr("join_error_link_invalid_body")
             )
         case .loadError(let offline):
             ErrorState(
                 title: tr("join_err_load_title"), message: offline ? tr("join_error_offline") : tr("err_load_server_body"),
-                retryTitle: tr("join_retry")
+                retryTitle: tr("join_retry"), illustration: offline ? .offline : .loadError
             ) { onIntent(.retry) }
         }
     }
@@ -126,7 +131,12 @@ struct JoinTripScreen: View {
                 PrimaryButton(tr("join_go_home")) { onIntent(.goHome) }
                 GhostButton(tr("join_scan_another"), icon: Icon.scanQr) { onIntent(.scanAnother) }
             }
-        case .loading, .pending, .loadError:
+        case .pending:
+            // "Huỷ yêu cầu" sits in the footer like the main button of other screens (DESIGN).
+            StickyFooter {
+                GhostButton(tr("join_cancel_request")) { onIntent(.cancelRequest) }.disabled(state.isSubmitting)
+            }
+        case .loading, .loadError:
             EmptyView()
         }
     }

@@ -38,17 +38,21 @@ struct PlaceFormScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             switch state.phase {
-            case .loading: LoadingState()
+            case .loading: LoadingState().frame(maxHeight: .infinity, alignment: .top).contentTray()
             case .missing:
                 ErrorState(title: tr("plc_err_deleted_title"), message: tr("plc_err_deleted_body"),
                            retryTitle: tr("action_back")) { onIntent(.close) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).contentTray()
             case .content:
                 ScreenBody { form }
                 footer
             }
         }
-        .background(AppColor.background)
-        .topBar(tr(state.titleKey), subtitle: targetLabel)
+        .background(AppColor.headerBand.ignoresSafeArea())
+        // wireframe SCR-007: the destination is the bar subtitle "Ngày 2 ⌄" (Owner taps it to change).
+        .topBar(tr(state.titleKey)) {
+            if state.isOwner { TargetMenu(state: state, label: targetLabel, onIntent: onIntent) } else { Text(targetLabel) }
+        }
         .closeButton { onIntent(.close) }
         .sheet(isPresented: Binding(get: { state.isCategorySheetOpen }, set: { if !$0 { onIntent(.closeCategorySheet) } })) {
             CategoryPickerSheet(selected: state.category, onSelect: { if let category = $0 { onIntent(.setCategory(category)) } },
@@ -63,11 +67,18 @@ struct PlaceFormScreen: View {
             )
             .fullHeightSheet()
         }
-        .confirmationDialog(tr("psr_delete_budget_confirm"), isPresented: Binding(
-            get: { state.isConfirmingDelete }, set: { if !$0 { onIntent(.cancelDelete) } }
-        ), titleVisibility: .visible) {
-            Button(tr("psr_delete_budget_item"), role: .destructive) { onIntent(.confirmDelete) }
-            Button(tr("action_cancel"), role: .cancel) { onIntent(.cancelDelete) }
+        .tripDialog(isPresented: Binding(get: { state.isDiscardConfirmVisible }, set: { _ in })) {
+            .discardChanges(
+                title: tr(state.isEdit ? "form_discard_title_edit" : "psr_discard_title"),
+                onKeep: { onIntent(.cancelDiscard) }, onDiscard: { onIntent(.confirmDiscard) }
+            )
+        }
+        .tripDialog(isPresented: Binding(get: { state.isConfirmingDelete }, set: { if !$0 { onIntent(.cancelDelete) } })) {
+            TripDialog(
+                kind: .danger, icon: Icon.delete, title: tr("psr_delete_budget_confirm"),
+                primary: .init(tr("psr_delete_budget_item"), isDestructive: true) { onIntent(.confirmDelete) },
+                cancel: .init(tr("action_cancel")) { onIntent(.cancelDelete) }
+            )
         }
     }
 
@@ -83,8 +94,8 @@ struct PlaceFormScreen: View {
                 selection: Binding(get: { state.isBudgetItem ? 1 : 0 }, set: { onIntent(.setKind($0 == 1 ? .budgetItem : .place)) })
             )
         }
-        if state.isOwner { TargetMenu(state: state, label: targetLabel, onIntent: onIntent) }
         if state.isBudgetItem {
+            HelpText(tr("psr_budget_item_info"))  // wireframe SCR-007 "Mục ngân sách"
             FormField(tr("psr_field_name"), placeholder: tr("psr_budget_item_hint"),
                       text: bind(state.name) { .setName($0) }, maxLength: 200)
         } else {
@@ -92,7 +103,7 @@ struct PlaceFormScreen: View {
         }
         CostLinesSection(state: state, onIntent: onIntent)
         if state.isEdit && state.isBudgetItem {
-            GhostButton(tr("psr_delete_budget_item"), icon: Icon.delete) { onIntent(.requestDelete) }
+            TextButton(tr("psr_delete_budget_item"), icon: Icon.delete) { onIntent(.requestDelete) }
         }
     }
 
@@ -124,13 +135,25 @@ private struct TargetMenu: View {
                 Button(ItineraryText.dayRow(day)) { onIntent(.setTarget(day.id)) }
             }
         } label: {
-            GroupedSection { ListRow(title: tr("psr_target_label"), value: label, leadingIcon: Icon.calendar, showsChevron: true) }
+            HStack(spacing: 2) {
+                Text(label)
+                Image(systemName: Icon.chevronDown).font(.system(size: 10, weight: .semibold))
+            }
+            .frame(minHeight: 20)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(tr("psr_target_label"))
+        .accessibilityValue(label)
     }
 }
 
 #Preview("Owner · day") { NavigationStack { PlaceFormScreen(state: PreviewData.placeFormOwnerDay, onIntent: { _ in }) } }
 #Preview("Participant · Wishlist") { NavigationStack { PlaceFormScreen(state: PreviewData.placeFormParticipant, onIntent: { _ in }) } }
 #Preview("Budget item") { NavigationStack { PlaceFormScreen(state: PreviewData.placeFormBudgetItem, onIntent: { _ in }) } }
+#Preview("Wishlist · start sheet") {
+    NavigationStack { PlaceFormScreen(state: PreviewData.placeFormWishlistSheet(.start), onIntent: { _ in }) }
+}
+#Preview("Wishlist · duration sheet") {
+    NavigationStack { PlaceFormScreen(state: PreviewData.placeFormWishlistSheet(.duration), onIntent: { _ in }) }
+}
 #Preview("Locked") { NavigationStack { PlaceFormScreen(state: PreviewData.placeFormLocked, onIntent: { _ in }) } }

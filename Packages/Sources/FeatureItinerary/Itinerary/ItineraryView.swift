@@ -24,7 +24,7 @@ struct ItineraryView: View {
                     switch effect {
                     case .navigate(let route): navigation.open(route)
                     case .openDayBudget(let trip, let day): navigation.openDayBudget(trip, day)
-                    case .openTripEdit(let trip): navigation.openTripEdit(trip)
+                    case .openTripEdit(let trip): navigation.openTripEdit(trip, nil)
                     case .snackbar(let text): snackbar = SnackbarMessage(text, style: .error)
                     }
                 }
@@ -47,10 +47,10 @@ struct ItineraryScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(AppColor.background)
+        .background(AppColor.contentTray)
         .overlay(alignment: .bottomTrailing) {
             if state.phase == .content && state.canAdd {
-                ExtendedFab(tr("action_more")) { onIntent(.addItem) }.padding(Spacing.lg)
+                ExtendedFab(tr("iti_fab_add")) { onIntent(.addItem) }.padding(Spacing.lg)
             }
         }
         .confirmationDialog(
@@ -63,10 +63,26 @@ struct ItineraryScreen: View {
             Button(tr("action_cancel"), role: .cancel) { onIntent(.dismissSlot) }
         }
         .sheet(item: Binding(get: { state.overflow }, set: { if $0 == nil { onIntent(.dismissOverflow) } })) { selection in
-            OverflowSheet(
-                selection: selection, currency: state.overview?.trip.baseCurrency ?? .vnd,
+            let overflow = selection.overflow
+            PlaceListSheet(
+                title: tr("iti_overlap_title", ["start": DateText.clock(minutes: overflow.start), "end": DateText.clock(minutes: overflow.end)]),
+                subtitle: tr("iti_overlap_subtitle", ["n": String(overflow.places.count), "k": String(selection.dayIndex)]),
+                timed: overflow.places, currency: state.overview?.trip.baseCurrency ?? .vnd,
                 canEdit: state.permissions?.canEditItinerary == true,
-                placeTotal: { state.snapshot?.totalBase(of: $0) }, onIntent: onIntent
+                placeTotal: { state.snapshot?.totalBase(of: $0) }, onClose: { onIntent(.dismissOverflow) }, onIntent: onIntent
+            )
+        }
+        .sheet(item: Binding(get: { state.daySheetPlan }, set: { if $0 == nil { onIntent(.dismissDaySheet) } })) { plan in
+            let currency = state.overview?.trip.baseCurrency ?? .vnd
+            PlaceListSheet(
+                title: TripOverviewList.title(plan.day),
+                subtitle: tr("iti_trip_row_summary", [
+                    "n": String(plan.timeline.placeCount), "budget": ItineraryText.money(plan.budgetBase, currency),
+                ]),
+                timed: PlaceListSheet.timed(plan.timeline), untimed: plan.timeline.untimed, currency: currency,
+                canEdit: state.permissions?.canEditItinerary == true,
+                placeTotal: { state.snapshot?.totalBase(of: $0) }, onClose: { onIntent(.dismissDaySheet) },
+                onOpenTimeline: { onIntent(.selectDay(plan.id)) }, onIntent: onIntent
             )
         }
         .sheet(item: Binding(get: { state.picker }, set: { if $0 == nil { onIntent(.dismissPicker) } })) { picker in
@@ -82,8 +98,17 @@ struct ItineraryScreen: View {
                     selection: Binding(get: { state.viewMode.rawValue },
                                        set: { onIntent(.selectMode(ItineraryViewMode(rawValue: $0) ?? .day)) })
                 )
-                BudgetLine(budget: overview.budget)
-                WishlistEntryCard(count: state.wishlistCount) { onIntent(.openWishlist) }
+                if state.viewMode == .trip || !state.hasDates {
+                    BudgetLine(budget: overview.budget)
+                    WishlistEntryCard(count: state.wishlistCount, tripTotal: nil) { onIntent(.openWishlist) }
+                } else {
+                    // Day view: the trip total rides on the Muốn đi card (wireframe 04 "Theo ngày").
+                    WishlistEntryCard(
+                        count: state.wishlistCount,
+                        tripTotal: MoneyFormat.string(Money(overview.budget.totalBase, overview.budget.baseCurrency))
+                    ) { onIntent(.openWishlist) }
+                    MissingFxNote(budget: overview.budget)
+                }
                 if !state.hasDates {
                     NoDatesCard(isOwner: overview.permissions.canEditItinerary) { onIntent(.setDate) }
                 } else if state.viewMode == .trip {
@@ -97,8 +122,8 @@ struct ItineraryScreen: View {
                 if state.canAddDay && !state.isOnline { OfflineNote(tr("iti_error_offline")) }
             }
             .padding(.horizontal, Spacing.lg)
-            .padding(.top, Spacing.md)
-            .padding(.bottom, 96)
+            .padding(.top, Spacing.lg)
+            .padding(.bottom, Spacing.lg + ComponentSize.fab + Spacing.xl)  // clear of the FAB
         }
     }
 
@@ -130,15 +155,19 @@ struct ItineraryScreen: View {
     private func pickerSheet(_ picker: PlacePicker) -> some View {
         switch picker.kind {
         case .time:
-            TimePickerSheet(
-                initialMinute: picker.currentMinute ?? 9 * 60,
-                onConfirm: { onIntent(.pickTime($0)) }, onClose: { onIntent(.dismissPicker) }
+            // Same 5-minute wheel as SCR-007; opens after the day's last timed place when the item has no start.
+            let places = state.snapshot?.places ?? []
+            let place = places.first { $0.id == picker.placeId }
+            StartTimeSheet(
+                initialMinute: picker.currentMinute ?? TimelineLayout.suggestedStartMinute(places, dayId: place?.dayId),
+                duration: place?.durationMinutes ?? TimelineLayout.missingDurationMinutes, canClear: picker.currentMinute != nil,
+                onDone: { onIntent(.pickTime($0)) }, onClear: { onIntent(.pickTime(nil)) }, onClose: { onIntent(.dismissPicker) }
             )
         case .day:
             DayPickerSheet(
                 title: tr("iti_move_to_day"),
                 options: (state.overview?.days ?? []).map { DayPickerSheet.Option(day: $0.day, placeCount: $0.timeline.placeCount) },
-                initial: state.selectedDay?.id,
+                initial: state.snapshot?.places.first { $0.id == picker.placeId }?.dayId ?? state.selectedDay?.id,
                 confirmTitle: { tr("wsh_pick_day_confirm", ["k": String($0.index)]) },
                 onConfirm: { onIntent(.pickDay($0)) }, onClose: { onIntent(.dismissPicker) }
             )
@@ -152,28 +181,50 @@ private struct BudgetLine: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: Spacing.xs) {
-                Text(tr("iti_budget_label")).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
-                MoneyText(Money(budget.totalBase, budget.baseCurrency), style: .label)
+                Text(tr("iti_budget_label")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
+                MoneyText(Money(budget.totalBase, budget.baseCurrency), style: .bodySmall)  // whole line `.m`
             }
-            if !budget.missingFxCurrencies.isEmpty {
-                Text(tr("iti_budget_missing_fx", ["currencies": budget.missingFxCurrencies.map(\.rawValue).joined(separator: ", ")]))
-                    .typeStyle(.caption).foregroundStyle(AppColor.onWarningContainer)
-            }
+            MissingFxNote(budget: budget)
         }
         .accessibilityElement(children: .combine)
     }
 }
 
+private struct MissingFxNote: View {
+    let budget: PlannedBudget
+    var body: some View {
+        if !budget.missingFxCurrencies.isEmpty {
+            Text(tr("iti_budget_missing_fx", ["currencies": budget.missingFxCurrencies.map(\.rawValue).joined(separator: ", ")]))
+                .typeStyle(.bodySmall).foregroundStyle(AppColor.onWarningContainer)
+        }
+    }
+}
+
+/// Dashed suggestion card "Muốn đi · n mục" (+ "Cả chuyến …" in day view) → SCR-029.
 private struct WishlistEntryCard: View {
     let count: Int
+    let tripTotal: String?
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Card(style: .soft, padding: Spacing.md) {
-                ListRow(title: tr("iti_wishlist_card", ["n": String(count)]), leadingIcon: Icon.heart, showsChevron: true)
+            Card(style: .soft) {
+                HStack(spacing: Spacing.sm) {
+                    // wireframe: "Muốn đi · n mục" without an icon, 16pt padding.
+                    Text(tr("iti_wishlist_card", ["n": String(count)])).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
+                        .lineLimit(1)
+                    Spacer(minLength: Spacing.sm)
+                    if let tripTotal {
+                        Text(tr("iti_trip_total", ["amount": tripTotal])).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
+                            .lineLimit(1)
+                    } else {
+                        Image(systemName: Icon.chevronRight).font(.system(size: ComponentSize.iconChip)).foregroundStyle(AppColor.onSurfaceVariant)
+                    }
+                }
+                .frame(minHeight: 24)
             }
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -192,7 +243,7 @@ private struct EmptyDay: View {
     let onAdd: () -> Void
     var body: some View {
         EmptyState(
-            illustration: Illustration(Icon.route, satellites: [Icon.pin, Icon.clock]),
+            illustration: Illustration(.emptyItinerary),
             title: tr("iti_empty_title"),
             message: isOwner ? tr("iti_empty_body") : tr("iti_empty_participant")
         ) {
@@ -210,3 +261,15 @@ private struct EmptyDay: View {
 #Preview("No dates · owner") { ItineraryScreen(state: PreviewData.itineraryNoDatesOwner, onIntent: { _ in }) }
 #Preview("No dates · participant") { ItineraryScreen(state: PreviewData.itineraryNoDatesParticipant, onIntent: { _ in }) }
 #Preview("Locked") { ItineraryScreen(state: PreviewData.itineraryLocked, onIntent: { _ in }) }
+
+#Preview("Overflow sheet") {
+    ItineraryScreen(state: previewVariant(PreviewData.itineraryOverlap) { state in
+        state.overflow = state.selectedDay?.timeline.overflows.first.map { OverflowSelection(overflow: $0, dayIndex: 1) }
+    }, onIntent: { _ in })
+}
+
+#Preview("Day sheet") {
+    ItineraryScreen(state: previewVariant(PreviewData.itineraryWholeTrip) { state in
+        state.daySheet = state.overview?.days.first?.id
+    }, onIntent: { _ in })
+}

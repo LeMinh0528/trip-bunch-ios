@@ -25,7 +25,7 @@ struct HistoryRowView: View {
                 ForEach(row.entries) { entry in
                     Button { onOpen(entry) } label: {
                         line(text: HistorySentence.text(for: entry), entry: entry, showsChevron: false)
-                            .padding(.leading, 46)
+                            .padding(.leading, 52)
                     }
                     .buttonStyle(.plain)
                     .disabled(!entry.isOpenable)
@@ -39,15 +39,17 @@ struct HistoryRowView: View {
             if let name = entry.actorName, let id = entry.actorMemberId {
                 MemberAvatar(name: name, seed: id.rawValue)
             } else {
-                IconTile(Icon.settings).frame(width: 34, height: 34)
+                IconTile(Icon.settings)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(text).typeStyle(.body).foregroundStyle(AppColor.onSurface).multilineTextAlignment(.leading)
-                Text(DateText.time(entry.occurredAt, timeZone: timeZone)).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                Text(text).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface).multilineTextAlignment(.leading)
+                Text(DateText.time(entry.occurredAt, timeZone: timeZone)).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
             }
             Spacer(minLength: 0)
             if showsChevron {
-                Image(systemName: isExpanded ? Icon.chevronUp : Icon.chevronDown).foregroundStyle(AppColor.onSurfaceMuted)
+                Image(systemName: isExpanded ? Icon.chevronUp : Icon.chevronDown)
+                    .font(.system(size: ComponentSize.iconSmall))
+                    .foregroundStyle(AppColor.onSurfaceVariant)
             }
         }
         .padding(.vertical, Spacing.sm)
@@ -64,5 +66,5 @@ struct HistoryRowView: View {
         }
     }
     .padding()
-    .background(AppColor.background)
+    .background(AppColor.contentTray)
 }

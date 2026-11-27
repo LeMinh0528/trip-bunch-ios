@@ -13,6 +13,7 @@ extension PreviewData {
         if case .create(let day, let minute) = mode {
             state.target = role == .owner ? day : nil
             state.startMinute = minute
+            state.durationMinutes = 120
         }
         state.name = kind == .budgetItem ? "Thuê xe máy" : "Đỉnh Langbiang"
         state.url = "langbiang.vn"
@@ -23,5 +24,15 @@ extension PreviewData {
     static var placeFormOwnerDay: PlaceFormUiState { placeForm(.create(dayId: day2, startMinute: 720)) }
     static var placeFormParticipant: PlaceFormUiState { placeForm(.create(dayId: nil, startMinute: nil), role: .participant) }
     static var placeFormBudgetItem: PlaceFormUiState { placeForm(.create(dayId: day2, startMinute: nil), kind: .budgetItem) }
+    /// Editing a Wishlist item without a start time (45 phút) with one of the wheel sheets open.
+    static func placeFormWishlistSheet(_ sheet: PlaceFormUiState.TimeSheet) -> PlaceFormUiState {
+        var state = placeForm(.create(dayId: nil, startMinute: nil))
+        state.target = nil
+        state.startMinute = nil
+        state.durationMinutes = 45
+        state.timeSheet = sheet
+        return state
+    }
+
     static var placeFormLocked: PlaceFormUiState { placeForm(.create(dayId: day2, startMinute: nil), status: .settled) }
 }

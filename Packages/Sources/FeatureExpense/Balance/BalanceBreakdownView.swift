@@ -40,7 +40,7 @@ struct BalanceBreakdownScreen: View {
                 header(member: member, content: content)
                 BreakdownTotals(content: content)
                 if content.items.isEmpty && content.settlements.isEmpty {
-                    EmptyState(illustration: Illustration(Icon.receipt), title: tr("bal_empty"))
+                    EmptyState(illustration: Illustration(.emptyExpenses), title: tr("bal_empty"))
                 } else {
                     BreakdownList(content: content, memberId: member.id, members: state.members, timeZone: trip.timeZone) {
                         onIntent(.openExpense($0))

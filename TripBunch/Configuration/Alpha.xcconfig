@@ -1,0 +1,8 @@
+// Alpha (internal testing) environment values. Included by Debug-Alpha / Release-Alpha.xcconfig.
+// Single-level subdomains only (Cloudflare free SSL covers one level). `/$()/` keeps `//` from starting a comment.
+TB_ENVIRONMENT = alpha
+PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch.alpha
+INFOPLIST_KEY_CFBundleDisplayName = TripBunch α
+API_BASE_URL = https:/$()/alpha-api.tripbunchapp.com/v1
+WEB_HOST = alpha.tripbunchapp.com
+WEB_BASE_URL = https:/$()/$(WEB_HOST)

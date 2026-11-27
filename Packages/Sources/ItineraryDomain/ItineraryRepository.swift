@@ -10,7 +10,7 @@ public protocol ItineraryRepository: Sendable {
     func deletePlace(_ id: PlaceID) async throws
     /// Move to a day (nil = back to Wishlist) and/or set the start time (nil = "Chưa xếp giờ").
     func movePlace(_ id: PlaceID, to dayId: DayID?, startMinute: Int?) async throws
-    /// Bulk Wishlist → day ("Chưa xếp giờ" of that day), one transaction.
+    /// Bulk Wishlist → day, one transaction: timed items keep their start time, the rest go to "Chưa xếp giờ".
     func schedule(_ ids: [PlaceID], to dayId: DayID) async throws
     func setVote(_ id: PlaceID, member: MemberID, isOn: Bool) async throws
     func addDay(_ tripId: TripID) async throws

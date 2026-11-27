@@ -8,17 +8,24 @@ struct TripInfoSection: View {
     let trip: Trip
 
     var body: some View {
-        TripCard(
-            icon: trip.icon, color: trip.color, title: trip.title,
-            lines: [
-                TripText.datesAndDestination(trip),
-                tr("tse_info_currency_timezone", ["currency": trip.baseCurrency.rawValue, "timezone": trip.timezone]),
-            ]
-        ) {
-            Tag(TripText.status(trip))
-        }
-        if !trip.description.isEmpty {
-            Card { Text(trip.description).typeStyle(.body).foregroundStyle(AppColor.onSurfaceMuted) }
+        // One card: thumb + name + dates · destination + status, currency · timezone, then the message.
+        Card {
+            HStack(alignment: .top, spacing: Spacing.md) {
+                TripIconBadge(icon: trip.icon, color: trip.color)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(trip.title).typeStyle(.titleSmall).foregroundStyle(AppColor.onSurface).lineLimit(2)
+                    IconMetaLine(TripText.datesMeta(trip))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Tag(TripText.status(trip))
+            }
+            .accessibilityElement(children: .combine)
+            Text(tr("tse_info_currency_timezone", ["currency": trip.baseCurrency.rawValue, "timezone": trip.timezone]))
+                .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
+            if !trip.description.isEmpty {
+                RowDivider()
+                Text(trip.description).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)  // `.m`
+            }
         }
     }
 }
@@ -35,7 +42,7 @@ struct TripLifecycleSection: View {
                 ForEach(state.transitions, id: \.self) { transition in
                     if transition != state.transitions.first { RowDivider() }
                     Button { onIntent(.transitionTapped(transition)) } label: {
-                        ListRow(title: title(transition), leadingIcon: icon(transition), showsChevron: true)
+                        ListRow(title: title(transition), leadingIcon: icon(transition), leadingTile: true, showsChevron: true)
                     }
                     .buttonStyle(.plain)
                     .disabled(!state.canAct)
@@ -74,7 +81,7 @@ struct FxRatesSection: View {
             }
         }
         if state.rates.isEmpty {
-            Text(tr("tse_fx_empty")).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+            Text(tr("tse_fx_empty")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant).padding(.horizontal, Spacing.xs)
         } else {
             GroupedSection {
                 ForEach(state.rates) { rate in
@@ -89,13 +96,13 @@ struct FxRatesSection: View {
 
     private func row(_ rate: FxRate) -> some View {
         HStack {
-            Text(tr("tse_fx_unit", ["currency": rate.currency.rawValue])).typeStyle(.body)
+            Text(tr("tse_fx_unit", ["currency": rate.currency.rawValue])).typeStyle(.bodyMedium)
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(rateText(rate.rateToBase)).typeStyle(.bodyStrong)
+                Text(rateText(rate.rateToBase)).typeStyle(.titleSmall)
                 if let reference = rate.reference {
-                    Text(tr("tse_fx_reference", ["rate": rateText(reference)])).typeStyle(.caption)
-                        .foregroundStyle(AppColor.onSurfaceMuted)
+                    Text(tr("tse_fx_reference", ["rate": rateText(reference)])).typeStyle(.bodySmall)
+                        .foregroundStyle(AppColor.onSurfaceVariant)
                 }
             }
         }
@@ -113,12 +120,12 @@ struct FxRatesSection: View {
 
 /// Archive, transfer, leave, delete — destructive last (SCR-022 §5).
 struct TripAdminSection: View {
+    // Wireframe 08: the admin group sits under the rates with no subheader (8pt gap).
     let trip: Trip
     let state: TripSettingsUiState
     let onIntent: (TripSettingsIntent) -> Void
 
     var body: some View {
-        SectionHeader(tr("tse_section_other"))
         GroupedSection {
             if state.isOwner {
                 if trip.isArchived {
@@ -133,15 +140,15 @@ struct TripAdminSection: View {
             action(tr("tse_leave"), Icon.logout) { onIntent(.leaveTapped) }
             if state.isOwner {
                 RowDivider()
-                action(tr("tse_delete"), Icon.delete, tone: .danger) { onIntent(.deleteTapped) }
+                action(tr("tse_delete"), Icon.delete) { onIntent(.deleteTapped) }
             }
         }
     }
 
     private func action(_ title: String, _ icon: String, tone: ListRow.Tone = .normal, _ perform: @escaping () -> Void) -> some View {
-        Button(action: perform) { ListRow(title: title, leadingIcon: icon, showsChevron: true, tone: tone) }
+        Button(action: perform) { ListRow(title: title, leadingIcon: icon, leadingTile: true, showsChevron: true, tone: tone) }
             .buttonStyle(.plain)
             .disabled(!state.canAct)
-            .opacity(state.canAct ? 1 : 0.4)
+            .opacity(state.canAct ? 1 : 0.38)
     }
 }

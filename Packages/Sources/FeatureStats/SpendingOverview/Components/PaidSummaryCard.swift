@@ -4,77 +4,78 @@ import DesignSystem
 import ExpenseDomain
 import SwiftUI
 
-/// "Đã thanh toán" card: big amount, currency switch (only with ≥ 2 currencies), bar chart, share / group total.
+/// "Đã thanh toán" card (DESIGN): 32pt primary wallet tile + Title Card, Display Small amount (outline at 0đ),
+/// currency switch (only with ≥ 2 currencies), bar chart, two 700 figures with their legend icons.
 struct PaidSummaryCard: View {
     let totals: SpendingOverview.CurrencyTotals
     let currencies: [CurrencyCode]
     let bars: [BarChart.Bar]
     let onCurrency: (CurrencyCode) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Card {
-            HStack {
-                Text(tr("spo_my_paid")).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+            HStack(spacing: Spacing.md) {
+                Image(systemName: Icon.wallet)
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(AppColor.onPrimary)
+                    .frame(width: Tokens.Component.PaidCard.iconTile, height: Tokens.Component.PaidCard.iconTile)
+                    .background(AppColor.primary, in: RoundedRectangle(cornerRadius: Tokens.Component.PaidCard.iconTileRadius))
+                    .accessibilityHidden(true)
+                Text(tr("spo_my_paid")).typeStyle(.titleCard).foregroundStyle(AppColor.onSurface)
                 Spacer()
                 if currencies.count > 1 {
                     Menu {
                         ForEach(currencies, id: \.self) { code in Button(code.rawValue) { onCurrency(code) } }
                     } label: {
-                        Label(totals.currency.rawValue, systemImage: Icon.chevronDown).typeStyle(.label)
+                        Label(totals.currency.rawValue, systemImage: Icon.chevronDown).typeStyle(.labelLarge)
                     }
                 }
             }
-            MoneyText(Money(totals.myPaid, totals.currency), style: .amountMedium)
-            BarChart(bars: bars)
-            HStack(alignment: .top) {
-                figure(tr("spo_my_share"), totals.myShare)
-                Spacer()
-                figure(tr("spo_trip_total"), totals.tripTotal)
+            MoneyText(MoneyFormat.string(Money(totals.myPaid, totals.currency)), tone: totals.myPaid == 0 ? .muted : .neutral,
+                      style: .displaySmall)
+            BarChart(bars: bars, showsBaseline: false)
+            // Large text: the two figures stack (DESIGN "Cỡ chữ lớn 200%").
+            let row = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.sm)) : AnyLayout(HStackLayout(alignment: .top))
+            row {
+                figure(Icon.scale, tr("spo_my_share"), totals.myShare)
+                if !typeSize.isAccessibilitySize { Spacer() }
+                figure(Icon.group, tr("spo_trip_total"), totals.tripTotal)
             }
+            .padding(.top, Spacing.xs)
         }
     }
 
-    private func figure(_ title: String, _ amount: Int64) -> some View {
+    private func figure(_ icon: String, _ title: String, _ amount: Int64) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
-            MoneyText(Money(amount, totals.currency), style: .bodyStrong)
+            IconMetaLine([.init(icon: icon, text: title)])
+            MoneyText(Money(amount, totals.currency), style: .figureMedium)
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-/// "Chuyến đã đi": 3 number tiles + favourite count. Stacks vertically at accessibility sizes.
-struct TravelTiles: View {
+/// "Chuyến đã đi" ticket: trip count, favourites, days / destinations on the stub (keeps its wash at 0).
+struct TravelTicket: View {
     let travel: SpendingOverview.Travel
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Card {
-            HStack {
-                Text(tr("spo_travel_title")).typeStyle(.bodyStrong)
-                Spacer()
-                if travel.favoriteCount > 0 {
-                    Label(tr("spo_favorites", ["n": String(travel.favoriteCount)]), systemImage: Icon.starFilled)
-                        .typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+        TripTicket(
+            count: String(travel.tripCount), label: tr("spo_trips"),
+            stubs: (TicketStub(value: String(travel.dayCount), label: tr("spo_days")),
+                    TicketStub(value: String(travel.destinationCount), label: tr("spo_destinations")))
+        ) {
+            if travel.favoriteCount > 0 {
+                // wireframe `.fav`: amber filled star, 12px text.
+                Label {
+                    Text(tr("spo_favorites", ["n": String(travel.favoriteCount)]))
+                } icon: {
+                    Image(systemName: Icon.starFilled).font(.system(size: ComponentSize.iconMeta)).foregroundStyle(AppColor.favorite)
                 }
-            }
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Spacing.sm)) : AnyLayout(HStackLayout(spacing: Spacing.sm))
-            layout {
-                tile(travel.tripCount, tr("spo_trips"))
-                tile(travel.dayCount, tr("spo_days"))
-                tile(travel.destinationCount, tr("spo_destinations"))
+                .typeStyle(.bodySmall)
             }
         }
-    }
-
-    private func tile(_ value: Int, _ label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(String(value)).typeStyle(.amountMedium)
-            Text(label).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
-        }
-        .frame(maxWidth: .infinity, minHeight: 64)
-        .background(AppColor.background, in: RoundedRectangle(cornerRadius: Radius.md))
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -84,8 +85,13 @@ struct TravelTiles: View {
                         bars: SpendingChartBars.make(StatsPreviewData.month, period: .month,
                                                      range: StatsPreviewData.monthRange, currency: .vnd),
                         onCurrency: { _ in })
-        TravelTiles(travel: StatsPreviewData.month.travel)
+        PaidSummaryCard(totals: .init(currency: .vnd, tripCount: 0, myPaid: 0, myShare: 0, tripTotal: 0), currencies: [],
+                        bars: SpendingChartBars.make(StatsPreviewData.month, period: .week,
+                                                     range: StatsPreviewData.monthRange.lowerBound...StatsPreviewData.monthRange.lowerBound.adding(days: 6),
+                                                     currency: .vnd),
+                        onCurrency: { _ in })
+        TravelTicket(travel: StatsPreviewData.month.travel)
     }
     .padding()
-    .background(AppColor.background)
+    .background(AppColor.contentTray)
 }

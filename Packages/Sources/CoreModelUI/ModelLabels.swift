@@ -2,51 +2,8 @@ import CoreModel
 import DesignSystem
 
 extension TripIconKey {
-    /// SF Symbol for the trip icon (design-system README §4; keys beyond the first 16 are proposals).
-    public var symbol: String {
-        switch self {
-        case .plane: "airplane"
-        case .car: "car"
-        case .motorbike: "scooter"
-        case .bus: "bus"
-        case .train: "tram"
-        case .ship: "ferry"
-        case .bicycle: "bicycle"
-        case .cableCar: "cablecar"
-        case .beach: "beach.umbrella"
-        case .island: "sailboat"
-        case .mountain: "mountain.2"
-        case .snow: "snowflake"
-        case .forest: "tree"
-        case .lake: "water.waves"
-        case .desert: "sun.max"
-        case .countryside: "leaf"
-        case .city: "building.2"
-        case .temple: "building.columns"
-        case .castle: "crown"
-        case .amusementPark: "ticket"
-        case .camping: "tent"
-        case .hiking: "figure.hiking"
-        case .backpack: "backpack"
-        case .food: "fork.knife"
-        case .coffee: "cup.and.saucer"
-        case .shopping: "bag"
-        case .diving: "figure.pool.swim"
-        case .fishing: "fish"
-        case .ski: "figure.skiing.downhill"
-        case .golf: "figure.golf"
-        case .spa: "sparkles"
-        case .camera: "camera"
-        case .party: "party.popper"
-        case .birthday: "birthday.cake"
-        case .honeymoon: "heart"
-        case .family: "figure.2.and.child.holdinghands"
-        case .business: "briefcase"
-        case .graduation: "graduationcap"
-        case .lunarNewYear: "gift"
-        case .christmas: "star"
-        }
-    }
+    /// SF Symbol of the trip icon (`trip-icons.json` `sf_symbol`, generated into `Tokens.tripIconSymbols`).
+    public var symbol: String { Tokens.tripIconSymbols[rawValue] ?? "airplane" }
 
     /// Localized label (`trf_icon_*`).
     public var label: String { tr("trf_icon_\(rawValue)") }

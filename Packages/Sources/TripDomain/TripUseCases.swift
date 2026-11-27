@@ -56,24 +56,59 @@ extension Trip {
 
 public struct CreateTripUseCase: Sendable {
     private let trips: any TripRepository
-    public init(trips: any TripRepository) { self.trips = trips }
+    private let days: any TripDaysRepository
+    public init(trips: any TripRepository, days: any TripDaysRepository) {
+        self.trips = trips
+        self.days = days
+    }
 
     public func callAsFunction(_ draft: TripDraft, ownerName: String) async throws -> Trip {
         guard TripRules.validate(draft, ownerName: ownerName).isEmpty else { throw AppError(.validation) }
-        return try await trips.createTrip(draft)
+        let trip = try await trips.createTrip(draft)
+        // TODO(api): createTrip creates the days server-side.
+        _ = try await days.applyDates(trip.id, start: draft.startDate, end: draft.endDate)
+        return trip
     }
 }
 
 public struct UpdateTripUseCase: Sendable {
     private let trips: any TripRepository
-    public init(trips: any TripRepository) { self.trips = trips }
+    private let days: any TripDaysRepository
+    public init(trips: any TripRepository, days: any TripDaysRepository) {
+        self.trips = trips
+        self.days = days
+    }
 
     /// Returns the names of places moved to the Wishlist.
     public func callAsFunction(_ id: TripID, _ draft: TripDraft) async throws -> [String] {
         var editable = draft
         editable.placeholderNames = []
         guard TripRules.validate(editable, ownerName: nil).isEmpty else { throw AppError(.validation) }
-        return try await trips.updateTrip(id, editable)
+        let moved = try await trips.updateTrip(id, editable)
+        // TODO(api): updateTrip re-dates the days server-side and lists the moved places; drop this call then.
+        return try await moved + days.applyDates(id, start: editable.startDate, end: editable.endDate)
+    }
+
+    /// What saving new dates would drop (SCR-004 "Chuyến đi còn n ngày" / "Bỏ ngày của chuyến đi?").
+    public struct Shrink: Sendable, Equatable {
+        /// Day count after the change; 0 when the dates are removed.
+        public let dayCount: Int
+        public let droppedDays: Int
+        public let movingPlaces: Int
+
+        public init(dayCount: Int, droppedDays: Int, movingPlaces: Int) {
+            self.dayCount = dayCount
+            self.droppedDays = droppedDays
+            self.movingPlaces = movingPlaces
+        }
+    }
+
+    /// nil when no place would move to the Wishlist (longer, same length, or only empty days dropped).
+    public func shrink(_ id: TripID, start: LocalDate?, end: LocalDate?) async -> Shrink? {
+        let counts = await days.placeCountsByDay(id)
+        let count = TripRules.dayCount(start: start, end: end, current: counts.count)
+        let moving = counts.dropFirst(count).reduce(0, +)
+        return moving > 0 ? Shrink(dayCount: count, droppedDays: counts.count - count, movingPlaces: moving) : nil
     }
 }
 

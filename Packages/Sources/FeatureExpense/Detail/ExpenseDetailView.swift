@@ -38,12 +38,14 @@ struct ExpenseDetailScreen: View {
     var body: some View {
         Group {
             switch state.phase {
-            case .loading: LoadingState().frame(maxHeight: .infinity, alignment: .top)
+            case .loading: LoadingState().frame(maxHeight: .infinity, alignment: .top).contentTray()
             case .deleted:
-                EmptyState(illustration: Illustration(Icon.receipt), title: tr("exd_err_deleted"),
+                EmptyState(illustration: Illustration(.loadError), title: tr("exd_err_deleted"),
                            message: tr("exd_err_deleted_body")) {
                     PrimaryButton(tr("action_back")) { onIntent(.back) }
                 }
+                .frame(maxHeight: .infinity, alignment: .top)
+                .contentTray()
             case .content:
                 if let expense = state.expense, let trip = state.trip {
                     ScreenBody {
@@ -55,28 +57,23 @@ struct ExpenseDetailScreen: View {
                 }
             }
         }
-        .background(AppColor.background)
         .topBar(state.expense?.title ?? "")
         .toolbar {
             if state.canEdit && state.phase == .content {
                 ToolbarItemGroup(placement: .primaryAction) {
                     TopBarIconButton(Icon.edit, accessibilityLabel: tr("exd_edit")) { onIntent(.edit) }
-                    Menu {
-                        Button(tr("exd_delete"), role: .destructive) { onIntent(.deleteTapped) }
-                    } label: {
-                        Image(systemName: Icon.more).frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
-                    }
-                    .accessibilityLabel(tr("action_more"))
+                    OverflowMenuButton(items: [
+                        OverflowMenuItem(icon: Icon.delete, title: tr("exd_delete"), isDestructive: true) { onIntent(.deleteTapped) },
+                    ])
                 }
             }
         }
-        .confirmationDialog(
-            tr("exd_delete_confirm"),
-            isPresented: Binding(get: { state.showDeleteConfirm }, set: { if !$0 { onIntent(.deleteDismissed) } }),
-            titleVisibility: .visible
-        ) {
-            Button(tr("action_delete"), role: .destructive) { onIntent(.deleteConfirmed) }
-            Button(tr("action_cancel"), role: .cancel) { onIntent(.deleteDismissed) }
+        .tripDialog(isPresented: Binding(get: { state.showDeleteConfirm }, set: { _ in })) {
+            TripDialog(
+                kind: .danger, icon: Icon.delete, title: tr("exd_delete_confirm"),
+                primary: .init(tr("action_delete"), isDestructive: true) { onIntent(.deleteConfirmed) },
+                cancel: .init(tr("action_cancel")) { onIntent(.deleteDismissed) }
+            )
         }
     }
 }

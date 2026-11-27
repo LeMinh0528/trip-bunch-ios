@@ -32,6 +32,9 @@ final class ItineraryViewModel: ObservableObject {
                 state.selectedDayId = initialDay.flatMap { id in overview.days.first { $0.id == id }?.id }
                     ?? overview.days.first(where: \.isToday)?.id ?? overview.days.first?.id
             }
+            #if DEBUG
+            debugAction()
+            #endif
         }
     }
 
@@ -39,11 +42,13 @@ final class ItineraryViewModel: ObservableObject {
         switch intent {
         case .selectMode(let mode): state.viewMode = mode
         case .selectDay(let day):
+            state.daySheet = nil  // "Xem trên trục giờ" from the day sheet
             state.selectedDayId = day
             state.viewMode = .day
         case .openWishlist: effects.send(.navigate(.wishlist(tripId)))
         case .openPlace(let place):
             state.overflow = nil
+            state.daySheet = nil
             effects.send(.navigate(.place(tripId, place)))
         case .openDayBudget:
             if let day = state.selectedDay?.id { effects.send(.openDayBudget(tripId, day)) }
@@ -53,7 +58,7 @@ final class ItineraryViewModel: ObservableObject {
         case .setDate: effects.send(.openTripEdit(tripId))
         case .addDay: addDay()
         case .tapSlot(let minute):
-            if state.permissions?.canEditItinerary == true { state.slotPromptMinute = minute / 15 * 15 }
+            if state.permissions?.canEditItinerary == true { state.slotPromptMinute = minute / 5 * 5 }
         case .slotAddNew:
             if let minute = state.slotPromptMinute, let day = state.selectedDay?.id {
                 effects.send(.navigate(.addItem(tripId, dayId: day, startMinute: minute)))
@@ -68,25 +73,54 @@ final class ItineraryViewModel: ObservableObject {
         case .openOverflow(let overflow):
             state.overflow = OverflowSelection(overflow: overflow, dayIndex: state.selectedDay?.day.index ?? 1)
         case .dismissOverflow: state.overflow = nil
+        case .openDaySheet(let day): state.daySheet = day
+        case .dismissDaySheet: state.daySheet = nil
         case .requestSetTime(let place):
             state.overflow = nil
+            state.daySheet = nil
             state.picker = PlacePicker(placeId: place, kind: .time, currentMinute: findPlace(place)?.startMinute)
         case .requestMoveDay(let place):
             state.overflow = nil
+            state.daySheet = nil
             state.picker = PlacePicker(placeId: place, kind: .day, currentMinute: findPlace(place)?.startMinute)
-        case .pickTime(let minute):
+        case .pickTime(let minute?):
             guard let picker = state.picker else { return }
             state.picker = nil
             move(picker.placeId, to: findPlace(picker.placeId)?.dayId ?? state.selectedDay?.id, startMinute: minute)
+        case .pickTime(nil):
+            guard let picker = state.picker else { return }
+            state.picker = nil
+            move(picker.placeId, to: findPlace(picker.placeId)?.dayId, startMinute: nil)
         case .pickDay(let day):
             guard let picker = state.picker else { return }
             state.picker = nil
             move(picker.placeId, to: day, startMinute: picker.currentMinute)
         case .clearTime(let place): move(place, to: findPlace(place)?.dayId, startMinute: nil)
-        case .moveToWishlist(let place): move(place, to: nil, startMinute: nil)
+        case .moveToWishlist(let place): move(place, to: nil, startMinute: findPlace(place)?.startMinute)
         case .dismissPicker: state.picker = nil
         }
     }
+
+    #if DEBUG
+    private var debugActionDone = false
+    /// Design QA only: `-debugItinerary daySheet` opens "Toàn chuyến" + day 1's sheet; `dayTimeline` then taps
+    /// "Xem trên trục giờ" after 2 s (no tap tool on the headless simulator).
+    private func debugAction() {
+        guard !debugActionDone, let action = UserDefaults.standard.string(forKey: "debugItinerary"),
+              let days = state.overview?.days, !days.isEmpty else { return }
+        // `-debugItineraryDay N` (1-based) picks another day.
+        let day = days[min(max(UserDefaults.standard.integer(forKey: "debugItineraryDay"), 1), days.count) - 1].id
+        debugActionDone = true
+        send(.selectMode(.trip))
+        send(.openDaySheet(day))
+        if action == "dayTimeline" {
+            Task {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                send(.selectDay(day))
+            }
+        }
+    }
+    #endif
 
     private func findPlace(_ id: PlaceID) -> Place? { state.snapshot?.places.first { $0.id == id } }
 

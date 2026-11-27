@@ -41,4 +41,34 @@ enum ExpenseStatsPreviewData {
         state.pdf = .generating
         return state
     }
+
+    #if DEBUG
+    /// Design QA: a trip of `count` days from 01/12 with some 0đ days (SCR-013 Round 27 dense / scrolling chart).
+    static func days(_ count: Int) -> ExpenseStatsUiState {
+        var state = content
+        let start = LocalDate(year: 2026, month: 12, day: 1)
+        let pattern: [Int64] = [73, 39, 49, 24, 0, 100, 45, 29, 61, 16, 37, 53, 27, 65, 0, 19, 46, 31, 0, 12, 81]
+        let byDay = (0..<count).compactMap { index -> ExpenseStats.DayTotal? in
+            let value = pattern[index % pattern.count] * 24_500
+            return value == 0 ? nil : .init(date: start.adding(days: index), amountBase: value)
+        }
+        let total = byDay.reduce(0) { $0 + $1.amountBase }
+        guard case .loaded(let stats) = state.chart else { return state }
+        state.chart = .loaded(ExpenseStats(
+            baseCurrency: stats.baseCurrency, totalSpent: total, expenseCount: byDay.count, memberCount: 3,
+            estimatedBudget: nil,
+            byCategory: [
+                .init(category: .food, amountBase: total / 2), .init(category: .stay, amountBase: total - total / 2),
+            ],
+            byDay: byDay,
+            byMember: [
+                .init(memberId: F.minh, displayName: "Minh", amountBase: total * 3 / 5),
+                .init(memberId: F.lan, displayName: "Lan", amountBase: total - total * 3 / 5),
+            ]
+        ))
+        state.trip?.startDate = start
+        state.trip?.endDate = start.adding(days: count - 1)
+        return state
+    }
+    #endif
 }

@@ -30,44 +30,105 @@ struct SignInScreen: View {
     let onIntent: (SignInIntent) -> Void
     var onClose: () -> Void = {}
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-            VStack(spacing: Spacing.md) {
-                AppLogo()
-                Text(tr(state.mode == .upgrade ? "auth_title_upgrade" : "auth_title_sign_in"))
-                    .typeStyle(.titleLarge)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Spacer()
-            StickyFooter {
-                if let failure = state.failure {
-                    InlineErrorBox(title: Self.title(failure.action), message: Self.reason(failure.code))
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        hero(width: proxy.size.width, safeTop: proxy.safeAreaInsets.top)
+                        VStack(alignment: .leading, spacing: Spacing.sm) {
+                            Text(tr(state.mode == .upgrade ? "auth_title_upgrade" : "auth_title_sign_in")).onboardingTitle()
+                            Text(tr(state.mode == .upgrade ? "auth_subtitle_upgrade" : "auth_subtitle_sign_in")).onboardingBody()
+                            VStack(alignment: .leading, spacing: Spacing.md) {
+                                Perk(icon: Icon.smartphone, text: tr("auth_perk_devices"))
+                                Perk(icon: Icon.shieldCheck, text: tr("auth_perk_keep_data"))
+                            }
+                            .padding(.top, 6)
+                        }
+                        .padding(.horizontal, OnboardingMetrics.contentX)
+                        .padding(.top, Spacing.lg)
+                    }
                 }
-                GoogleButton(
-                    tr(state.failure == nil ? "auth_google" : "auth_retry_google"), isLoading: state.isAuthenticating
-                ) { onIntent(.googleTapped) }
-                .disabled(!state.canStart)
-                if !state.isOnline { OfflineNote(tr("auth_error_offline")) }
-                Text(tr("auth_privacy_note"))
-                    .typeStyle(.caption)
-                    .foregroundStyle(AppColor.onSurfaceMuted)
-                    .multilineTextAlignment(.center)
+                .ignoresSafeArea(edges: .top)
+                OnboardingFooter(spacing: Spacing.md) {
+                    if let failure = state.failure {
+                        InlineErrorBox(title: Self.title(failure.action), message: Self.reason(failure.code))
+                    }
+                    if !state.isOnline { OfflineNote(tr("auth_error_offline")) }
+                    GoogleButton(
+                        tr(state.failure == nil ? "auth_google" : "auth_retry_google"), isLoading: state.isAuthenticating
+                    ) { onIntent(.googleTapped) }
+                    .disabled(!state.canStart)
+                    Text(tr("auth_privacy_note"))
+                        .typeStyle(.bodySmall)
+                        .foregroundStyle(AppColor.onSurfaceVariant)
+                        .multilineTextAlignment(.center)
+                }
             }
         }
-        .background(AppColor.background)
-        .modifier(UpgradeCloseButton(isUpgrade: state.mode == .upgrade, onClose: onClose))
-        .alert(
-            tr("auth_transfer_guest_title"),
-            isPresented: Binding(get: { state.transferTarget != nil }, set: { if !$0 { onIntent(.cancelTransfer) } }),
-            presenting: state.transferTarget
-        ) { _ in
-            Button(tr("auth_transfer_guest_confirm")) { onIntent(.confirmTransfer) }
-            Button(tr("action_cancel"), role: .cancel) { onIntent(.cancelTransfer) }
-        } message: { target in
-            let account = target.email.map { tr("common_dot_join", ["a": target.displayName, "b": $0]) } ?? target.displayName
-            Text(tr("auth_transfer_guest_body", ["account": account]))
+        .background(AppColor.onboardingBackground.ignoresSafeArea())
+        .hidesNavigationBar()
+        // wireframe SCR-002 "tài khoản đã có": title, the account row (avatar · name · "Google · email"), then the text.
+        .tripDialog(
+            isPresented: Binding(get: { state.transferTarget != nil }, set: { if !$0 { onIntent(.cancelTransfer) } })
+        ) {
+            TripDialog(
+                kind: .brand, title: tr("auth_transfer_guest_title"), message: nil,
+                primary: .init(tr("auth_transfer_guest_confirm")) { onIntent(.confirmTransfer) },
+                cancel: .init(tr("action_cancel")) { onIntent(.cancelTransfer) }
+            )
+        } accessory: {
+            if let target = state.transferTarget {
+                VStack(alignment: .leading, spacing: Spacing.sm) {
+                    HStack(spacing: Spacing.md) {
+                        MemberAvatar(name: target.displayName, seed: target.displayName)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(target.displayName).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
+                            if let email = target.email {
+                                Text(tr("common_dot_join", ["a": "Google", "b": email])).typeStyle(.bodySmall)
+                                    .foregroundStyle(AppColor.onSurfaceVariant).lineLimit(1)
+                            }
+                        }
+                    }
+                    .padding(.vertical, Spacing.xs)
+                    Text(tr("auth_transfer_guest_body", ["account": target.displayName]))
+                        .typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurfaceVariant)
+                }
+            }
         }
+    }
+
+    /// Hero photo under the status bar and the clear top bar; wave bottom edge cut by code (tokens `assets.onboarding`).
+    /// Leading button: back when pushed from onboarding, X when the upgrade is presented modally (keeps the guest).
+    private func hero(width: CGFloat, safeTop: CGFloat) -> some View {
+        let isUpgrade = state.mode == .upgrade
+        return Image("OnboardingSignInHero", bundle: .module)
+            .resizable()
+            .scaledToFill()
+            .frame(width: width, height: width / OnboardingMetrics.heroRatio, alignment: .top)
+            .clipShape(WaveBottomShape())
+            .accessibilityHidden(true)
+            .overlay(alignment: .top) {
+                ZStack {
+                    OnboardingLogo(onPhoto: true)
+                    HStack {
+                        Button(action: isUpgrade ? onClose : { dismiss() }) {
+                            Image(systemName: isUpgrade ? Icon.close : Icon.back)
+                                .font(.system(size: ComponentSize.iconSmall, weight: .semibold))
+                                .frame(width: ComponentSize.iconButton, height: ComponentSize.iconButton)
+                                .contentShape(Circle())
+                        }
+                        .foregroundStyle(.white)
+                        .accessibilityLabel(tr(isUpgrade ? "action_close" : "action_back"))
+                        Spacer()
+                    }
+                }
+                .padding(.horizontal, Spacing.xs)
+                .frame(minHeight: 56)
+                .padding(.top, safeTop)
+            }
     }
 
     static func title(_ action: SignInUiState.FailedAction) -> String {
@@ -88,13 +149,25 @@ struct SignInScreen: View {
     }
 }
 
-/// Upgrade is presented modally (from the guest banner / Settings): X closes it and keeps the guest session.
-private struct UpgradeCloseButton: ViewModifier {
-    let isUpgrade: Bool
-    let onClose: () -> Void
+/// Read-only benefit line: tonal tile 36, radius 10 (secondaryContainer 70% over the background).
+private struct Perk: View {
+    let icon: String
+    let text: String
 
-    func body(content: Content) -> some View {
-        if isUpgrade { content.closeButton(action: onClose) } else { content }
+    var body: some View {
+        HStack(spacing: Spacing.md) {
+            Image(systemName: icon)
+                .font(.system(size: 18))
+                .foregroundStyle(AppColor.onSecondaryContainer)
+                .frame(width: 36, height: 36)
+                .background {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(AppColor.onboardingBackground)
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(AppColor.secondaryContainer.opacity(0.7)))
+                }
+            Text(text)
+                .modifier(OnboardingText(face: .bodyLarge, size: 15, lineHeight: 20, relativeTo: .body))
+                .foregroundStyle(AppColor.onOnboarding)
+        }
     }
 }
 

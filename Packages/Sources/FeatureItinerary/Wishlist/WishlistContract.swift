@@ -1,4 +1,5 @@
 import CoreModel
+import DesignSystem
 import Foundation
 import ItineraryDomain
 import TripDomain
@@ -24,6 +25,8 @@ struct WishlistUiState: Equatable {
     var isSortSheetOpen = false
     var isCategorySheetOpen = false
     var isDayPickerOpen = false
+    /// "Đặt ngày đi" tapped: SCR-004 edit opens once the day sheet is gone, and the sheet comes back after it.
+    var opensTripEditOnDismiss = false
     var isWriting = false
 
     var permissions: ItineraryPermissions? { snapshot?.overview.permissions }
@@ -51,6 +54,12 @@ struct WishlistUiState: Equatable {
 
     var targetDay: TripDay? { snapshot?.day(target?.dayId) }
 
+    /// Day sheet hint: timed items keep their time ("…_mixed"), otherwise all go to "Chưa xếp giờ".
+    var dayPickerHint: String {
+        let timed = allPending.contains { selected.contains($0.id) && $0.startMinute != nil }
+        return timed ? tr("wsh_pick_day_hint_mixed") : tr("wsh_pick_day_hint", ["n": String(selected.count)])
+    }
+
     private func sortOrder(_ lhs: Place, _ rhs: Place) -> Bool {
         if sort == .popular && lhs.voterIds.count != rhs.voterIds.count { return lhs.voterIds.count > rhs.voterIds.count }
         return lhs.createdAt > rhs.createdAt
@@ -75,10 +84,14 @@ enum WishlistIntent {
     case confirmSelection
     case pickDay(DayID)
     case closeDayPicker
+    case setDates
+    case dayPickerDismissed
+    case tripEditClosed
 }
 
 enum WishlistUiEffect: Sendable {
     case navigate(ItineraryRoute)
+    case openTripEdit(TripID)
     case close
     /// "Đã đưa n mục vào Ngày k" with "Xem" → that day.
     case moved(String, TripID, DayID)

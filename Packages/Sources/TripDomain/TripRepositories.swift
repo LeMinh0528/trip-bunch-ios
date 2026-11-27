@@ -20,6 +20,16 @@ public protocol TripRepository: Sendable {
     func fetchJoinLink(_ id: TripID) async throws -> URL
 }
 
+/// Itinerary days of a trip as seen by a date change (FR-MAP-01): days follow their order, not the calendar date.
+public protocol TripDaysRepository: Sendable {
+    /// Places (kind = place, not budget items) on each day, in day order; empty when the trip has no days.
+    func placeCountsByDay(_ tripId: TripID) async -> [Int]
+    /// Day k keeps its places and gets date start + k - 1; extra days are appended empty; dropped trailing days send
+    /// their places to the Wishlist (time, duration, costs kept) and their budget items to the last remaining day.
+    /// No start ⇒ no days. Returns the names of the places moved to the Wishlist.
+    func applyDates(_ tripId: TripID, start: LocalDate?, end: LocalDate?) async throws -> [String]
+}
+
 public protocol MembersRepository: Sendable {
     func observeMembers(_ tripId: TripID) -> AsyncStream<[TripMember]>
     /// Pending requests (Owner, online only); empty for participants.

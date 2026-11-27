@@ -31,7 +31,7 @@ struct SpendingOverviewView: View {
     }
 }
 
-/// Stateless SCR-026: header in the band (Clear Band Rule), content below.
+/// Stateless SCR-026: large top app bar with the period controls in the header band, content in the tray.
 struct SpendingOverviewScreen: View {
     let state: SpendingOverviewUiState
     let onIntent: (SpendingOverviewIntent) -> Void
@@ -49,29 +49,29 @@ struct SpendingOverviewScreen: View {
             }
             content
         }
-        .background(AppColor.background)
+        .rootHeaderBackground()
         .hidesNavigationBar()
     }
 
     @ViewBuilder private var content: some View {
         if state.isLoading {
-            LoadingState()
-            Spacer()
+            LoadingState().frame(maxHeight: .infinity, alignment: .top).contentTray()
         } else if let error = state.loadError {
             ScrollView {
                 if error == .offline {
                     EmptyState(
-                        illustration: Illustration(Icon.offline),
-                        title: tr("spo_err_no_cache_title", ["period": state.rangeLabel.lowercased()]),
+                        illustration: Illustration(.offline),
+                        title: tr("spo_err_no_cache_title", ["period": state.periodPhrase]),
                         message: tr("spo_need_network")
                     ) { GhostButton(tr("action_retry"), icon: Icon.retry) { onIntent(.retry) } }
                 } else {
                     ErrorState(
-                        title: tr("spo_err_load_title", ["period": state.rangeLabel.lowercased()]),
+                        title: tr("spo_err_load_title", ["period": state.periodPhrase]),
                         message: ErrorText.loadBody(AppError(error))
                     ) { onIntent(.retry) }
                 }
             }
+            .contentTray()
         } else if let overview = state.overview {
             ScreenBody { sections(overview) }
         }
@@ -81,41 +81,37 @@ struct SpendingOverviewScreen: View {
         if state.isStale {
             OfflineNote(tr("spo_updated_at", ["time": DateText.time(overview.fetchedAt, timeZone: .current)]))
         }
-        if overview.isEmpty {
-            EmptyState(
-                illustration: Illustration(Icon.stats, satellites: [Icon.plane, Icon.coins]),
-                title: tr("spo_empty", ["period": state.rangeLabel.lowercased()])
-            )
+        // The period keeps every card when it has no data: zeros and empty cards (no layout jump between periods).
+        let currency = state.totals.currency
+        PaidSummaryCard(
+            totals: state.totals, currencies: state.currencies,
+            bars: SpendingChartBars.make(overview, period: state.period, range: state.range, currency: currency),
+            onCurrency: { onIntent(.selectCurrency($0)) }
+        )
+        TravelTicket(travel: overview.travel)
+        categories(overview, currency: currency)
+        SectionHeader(tr("spo_by_trip")) { Text(tr("spo_trip_count", ["n": String(overview.trips.count)])) }
+        if overview.trips.isEmpty {
+            EmptyCard(tr("spo_empty", ["period": state.periodPhrase]), hue: .blue, mini: .statsEmptyTripsMini)
         } else {
-            if let totals = state.totals, let currency = state.currency {
-                PaidSummaryCard(
-                    totals: totals, currencies: state.currencies,
-                    bars: SpendingChartBars.make(overview, period: state.period, range: state.range, currency: currency),
-                    onCurrency: { onIntent(.selectCurrency($0)) }
-                )
-            }
-            TravelTiles(travel: overview.travel)
-            categories(overview)
-            SectionHeader(tr("spo_by_trip")) {
-                Text(tr("spo_trip_count", ["n": String(overview.trips.count)])).typeStyle(.label).foregroundStyle(AppColor.onSurfaceMuted)
-            }
-            ForEach(overview.trips) { trip in
-                TripSpendingRow(trip: trip) { onIntent(.openTrip(trip.tripId)) }
+            VStack(spacing: 10) {   // wireframe `.tscs`: one card per trip, 10pt apart
+                ForEach(overview.trips) { trip in
+                    TripSpendingCard(trip: trip, showsDaysInPeriod: state.period == .week) { onIntent(.openTrip(trip.tripId)) }
+                }
             }
         }
     }
 
-    @ViewBuilder private func categories(_ overview: SpendingOverview) -> some View {
-        let shares = overview.byCategory.filter { $0.currency == state.currency }
-        if !shares.isEmpty {
+    @ViewBuilder private func categories(_ overview: SpendingOverview, currency: CurrencyCode) -> some View {
+        let shares = overview.byCategory.filter { $0.currency == currency }
+        SectionHeader(tr("spo_by_category")) { Text(tr("spo_my_share")) }
+        if shares.isEmpty {
+            EmptyCard(tr("spo_empty_categories", ["period": state.periodPhrase]), hue: .coral, mini: .statsEmptyExpensesMini)
+        } else {
             let total = shares.reduce(Int64(0)) { $0 + $1.myShare }
-            SectionHeader(tr("spo_by_category")) {
-                Text(tr("spo_my_share")).typeStyle(.label).foregroundStyle(AppColor.onSurfaceMuted)
-            }
-            GroupedSection {
-                ForEach(shares) { share in
-                    CategoryShareRow(share: share, total: total)
-                    if share.id != shares.last?.id { RowDivider() }
+            Card {
+                VStack(spacing: Spacing.md) {
+                    ForEach(shares) { share in CategoryShareRow(share: share, total: total) }
                 }
             }
         }
@@ -127,3 +123,6 @@ struct SpendingOverviewScreen: View {
 #Preview("Empty") { SpendingOverviewScreen(state: StatsPreviewData.empty, onIntent: { _ in }) }
 #Preview("Offline, no cache") { SpendingOverviewScreen(state: StatsPreviewData.offlineNoCache, onIntent: { _ in }) }
 #Preview("Loading") { SpendingOverviewScreen(state: SpendingOverviewUiState(), onIntent: { _ in }) }
+
+#Preview("Week") { SpendingOverviewScreen(state: previewVariant(StatsPreviewData.content) { $0.period = .week }, onIntent: { _ in }) }
+#Preview("Year") { SpendingOverviewScreen(state: previewVariant(StatsPreviewData.content) { $0.period = .year }, onIntent: { _ in }) }

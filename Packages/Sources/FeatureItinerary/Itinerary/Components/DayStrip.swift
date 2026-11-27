@@ -4,7 +4,8 @@ import DesignSystem
 import ItineraryDomain
 import SwiftUI
 
-/// Calendar-like day strip ("T6 / 12 / Ngày 1"), horizontally scrolling; "+ Thêm ngày" at the end (Owner).
+/// Day chips ("Ngày 1 T7 12/12"), horizontally scrolling and fading at the right edge (DESIGN "Chip ngày");
+/// "+ Thêm ngày" at the end (Owner).
 struct DayStrip: View {
     let days: [ItineraryOverview.DayPlan]
     let selected: DayID?
@@ -15,42 +16,31 @@ struct DayStrip: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Spacing.sm) {
-                    ForEach(days) { plan in cell(plan).id(plan.id) }
-                    if canAddDay {
-                        Button { onIntent(.addDay) } label: {
-                            Text(tr("iti_add_day")).typeStyle(.label)
-                                .padding(.horizontal, Spacing.md)
-                                .frame(minHeight: 64)
-                                .foregroundStyle(AppColor.primary)
-                                .overlay(RoundedRectangle(cornerRadius: Radius.md).stroke(AppColor.outline, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!isOnline || isAddingDay)
-                    }
+            DayChipRow {
+                ForEach(days) { plan in
+                    DayChip(
+                        day: tr("iti_day_label", ["n": String(plan.day.index)]),
+                        detail: tr("iti_day_cell", ["weekday": DateText.weekdayShort(plan.day.date), "date": DateText.dayMonth(plan.day.date)]),
+                        isSelected: plan.id == selected
+                    ) { onIntent(.selectDay(plan.id)) }
+                    .accessibilityLabel(tr("iti_day_strip_a11y", ["n": String(plan.day.index), "date": DateText.full(plan.day.date)]))
+                    .id(plan.id)
                 }
-                .padding(.vertical, 2)
+                if canAddDay {
+                    Button { onIntent(.addDay) } label: {
+                        Text(tr("iti_add_day"))
+                            .typeStyle(.labelLarge)
+                            .padding(.horizontal, 14)
+                            .frame(height: 36)
+                            .foregroundStyle(AppColor.primary)
+                            .overlay(Capsule().strokeBorder(AppColor.outlineVariant, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                            .frame(minHeight: TouchTarget.minimum)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!isOnline || isAddingDay)
+                }
             }
             .onAppear { if let selected { proxy.scrollTo(selected, anchor: .center) } }
         }
-    }
-
-    private func cell(_ plan: ItineraryOverview.DayPlan) -> some View {
-        let isOn = plan.id == selected
-        return Button { onIntent(.selectDay(plan.id)) } label: {
-            VStack(spacing: 2) {
-                Text(DateText.weekdayShort(plan.day.date)).typeStyle(.micro)
-                Text(String(plan.day.date.day)).typeStyle(.title)
-                Text(tr("iti_day_label", ["n": String(plan.day.index)])).typeStyle(.micro)
-            }
-            .frame(minWidth: 60, minHeight: 64)
-            .foregroundStyle(isOn ? AppColor.onPrimary : AppColor.onSurface)
-            .background(isOn ? AppColor.primary : AppColor.surface, in: RoundedRectangle(cornerRadius: Radius.md))
-            .overlay { if !isOn { RoundedRectangle(cornerRadius: Radius.md).stroke(AppColor.outline, lineWidth: 1) } }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(tr("iti_day_strip_a11y", ["n": String(plan.day.index), "date": DateText.full(plan.day.date)]))
-        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

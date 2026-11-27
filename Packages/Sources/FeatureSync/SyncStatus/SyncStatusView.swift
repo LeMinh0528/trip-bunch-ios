@@ -35,24 +35,23 @@ struct SyncStatusScreen: View {
 
     var body: some View {
         content
-            .background(AppColor.background)
             .topBar(tr("syn_title"), subtitle: state.isOnline ? nil : tr("common_offline"))
-            .alert(
-                tr("syn_discard_confirm_title"),
-                isPresented: Binding(get: { state.pendingDiscard != nil }, set: { if !$0 { onIntent(.discardCancelled) } })
-            ) {
-                Button(tr("syn_discard"), role: .destructive) { onIntent(.discardConfirmed) }
-                Button(tr("action_cancel"), role: .cancel) { onIntent(.discardCancelled) }
-            } message: {
-                Text(tr("syn_discard_confirm_body"))
+            .tripDialog(isPresented: Binding(get: { state.pendingDiscard != nil }, set: { _ in })) {
+                TripDialog(
+                    kind: .danger, icon: Icon.delete, title: tr("syn_discard_confirm_title"), message: tr("syn_discard_confirm_body"),
+                    primary: .init(tr("syn_discard"), isDestructive: true) { onIntent(.discardConfirmed) },
+                    cancel: .init(tr("action_cancel")) { onIntent(.discardCancelled) }
+                )
             }
     }
 
     @ViewBuilder private var content: some View {
         if state.isLoading {
-            LoadingState()
+            LoadingState().frame(maxHeight: .infinity, alignment: .top).contentTray()
         } else if state.blocks.isEmpty {
-            EmptyState(illustration: Illustration(Icon.checkCircle, satellites: [Icon.sync]), title: tr("syn_empty"))
+            EmptyState(illustration: Illustration(.emptyArchive), title: tr("syn_empty"))
+                .frame(maxHeight: .infinity, alignment: .top)
+                .contentTray()
         } else {
             ScrollViewReader { proxy in
                 ScreenBody {

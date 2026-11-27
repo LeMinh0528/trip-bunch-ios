@@ -15,62 +15,69 @@ struct TripListContent: View {
         case .all:
             if !list.hasAnyTrip {
                 EmptyState(
-                    illustration: Illustration(Icon.planeDeparture, satellites: [Icon.pin, Icon.users]),
+                    illustration: Illustration(.emptyTrips),
                     title: tr("trl_empty"), message: tr("trl_empty_body")
                 ) {
                     PrimaryButton(tr("trl_create_trip"), icon: Icon.add) { onIntent(.createTapped) }
                     GhostButton(tr("trl_join_scan"), icon: Icon.scanQr) { onIntent(.scanTapped) }
                 }
             } else {
-                section(tr("trl_section_ongoing"), list.ongoing)
+                section(tr("trl_section_ongoing"), list.ongoing, isOngoing: true)
                 section(tr("trl_section_upcoming"), list.upcoming)
                 section(tr("trl_section_past"), list.past)
             }
         case .favorites:
             if list.favorites.isEmpty {
                 EmptyState(
-                    illustration: Illustration(Icon.star, satellites: [Icon.heart, Icon.plane]),
+                    illustration: Illustration(.emptyFavorites),
                     title: tr("trl_favorites_empty_title"), message: tr("trl_favorites_empty")
                 )
             } else {
-                ForEach(list.favorites) { trip in card(trip, line: favoriteLine(trip), archivedTag: trip.isArchived) }
+                // Favourites mix phases: the name carries a small status tag (archived wins).
+                ForEach(list.favorites) { trip in
+                    card(trip, statusTag: trip.isArchived ? tr("trl_tab_archived") : TripText.phase(trip),
+                         meta: [TripText.datesMeta(trip), [TripText.roleMeta(trip.myRole)]])
+                }
             }
         case .archived:
             if list.archived.isEmpty {
                 EmptyState(
-                    illustration: Illustration(Icon.archive, satellites: [Icon.check, Icon.calendar]),
+                    illustration: Illustration(.emptyArchive),
                     title: tr("trl_archived_empty_title"), message: tr("trl_archived_empty_body")
                 )
             } else {
+                // Archive date: box icon + date only (no "Lưu trữ" word), read as trl_archived_on_a11y.
                 ForEach(list.archived) { trip in
-                    card(trip, line: tr("trl_archived_on", ["date": trip.archivedAt.map(archivedDate) ?? ""]), archivedTag: false)
+                    let date = trip.archivedAt.map(archivedDate) ?? ""
+                    card(trip, meta: [TripText.datesMeta(trip), [IconMetaLine.Item(icon: Icon.archive, text: date)]])
+                        .accessibilityHint(tr("trl_archived_on_a11y", ["date": date]))
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func section(_ title: String, _ trips: [Trip]) -> some View {
+    private func section(_ title: String, _ trips: [Trip], isOngoing: Bool = false) -> some View {
         if !trips.isEmpty {
             SectionHeader(title)
-            ForEach(trips) { trip in card(trip, line: trip.myRole.label, archivedTag: false) }
+            ForEach(trips) { trip in
+                card(trip, meta: [TripText.datesMeta(trip), [TripText.roleMeta(trip.myRole)]], isOngoing: isOngoing)
+            }
         }
     }
 
-    private func card(_ trip: Trip, line: String, archivedTag: Bool) -> some View {
+    private func card(_ trip: Trip, statusTag: String? = nil, meta: [[IconMetaLine.Item]], isOngoing: Bool = false) -> some View {
         Button { onIntent(.openTrip(trip.id)) } label: {
-            TripCard(icon: trip.icon, color: trip.color, title: trip.title, lines: [TripText.datesAndDestination(trip), line]) {
-                VStack(alignment: .trailing, spacing: Spacing.xs) {
-                    FavoriteButton(isFavorite: trip.isFavorite) { onIntent(.toggleFavorite(trip)) }
-                    if archivedTag { Tag(tr("trl_tab_archived"), icon: Icon.archive) }
-                }
+            TripCard(
+                icon: trip.icon, color: trip.color, title: trip.title, statusTag: statusTag, meta: meta,
+                people: trip.memberPreview.map { ($0.displayName, $0.id.rawValue) }, memberCount: trip.memberCount,
+                placeholders: Set(trip.memberPreview.filter(\.isPlaceholder).map(\.id.rawValue)),
+                isOngoing: isOngoing, dayChip: isOngoing ? TripText.dayProgress(trip) : nil
+            ) {
+                FavoriteButton(isFavorite: trip.isFavorite) { onIntent(.toggleFavorite(trip)) }
             }
         }
         .buttonStyle(.plain)
-    }
-
-    private func favoriteLine(_ trip: Trip) -> String {
-        tr("trl_role_phase", ["role": trip.myRole.label, "phase": TripText.phase(trip)])
     }
 
     private func archivedDate(_ date: Date) -> String { DateText.full(LocalDate(date, in: .current)) }

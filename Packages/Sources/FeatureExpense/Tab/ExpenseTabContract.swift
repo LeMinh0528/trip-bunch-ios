@@ -37,6 +37,9 @@ struct ExpenseTabUiState: Equatable {
     /// No expense yet (the plan is then empty too).
     var isEmpty: Bool { expenses.isEmpty }
 
+    /// Expenses still waiting to sync: left out of the settlement if the trip ends now (`ext_end_confirm_unsynced`).
+    var unsyncedCount: Int { expenses.filter { $0.syncStatus == .pending }.count }
+
     var filteredExpenses: [Expense] {
         guard let me else { return [] }
         return filter.apply(expenses, me: me)

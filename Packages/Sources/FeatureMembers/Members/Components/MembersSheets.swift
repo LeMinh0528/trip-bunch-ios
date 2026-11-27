@@ -14,7 +14,7 @@ struct MemberNameSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text(title).typeStyle(.title)
+            SheetTitle(title)
             FormField(
                 nil, placeholder: tr("mem_placeholder_name_hint"),
                 text: Binding(get: { name }, set: { onNameChange($0) }), error: error, maxLength: 50
@@ -36,12 +36,12 @@ struct MergeTargetSheet: View {
 
     var body: some View {
         SheetScaffold(tr("mem_merge_pick_title", ["name": placeholder.displayName]), onClose: onClose) {
-            GroupedSection {
+            GroupedSection(isFlat: true) {
                 ForEach(candidates) { member in
                     Button { onPick(member) } label: {
                         HStack(spacing: Spacing.md) {
                             MemberAvatar(name: member.displayName, seed: member.id.rawValue)
-                            Text(member.displayName).typeStyle(.body).foregroundStyle(AppColor.onSurface)
+                            Text(member.displayName).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
                             Spacer()
                         }
                         .frame(minHeight: TouchTarget.row)
@@ -57,7 +57,7 @@ struct MergeTargetSheet: View {
 }
 
 #Preview("Name sheet") {
-    MemberNameSheet(title: "Thêm placeholder", actionTitle: "Lưu", name: "Lan", error: "Tên này đã có trong nhóm",
+    MemberNameSheet(title: "Thêm tên giữ chỗ", actionTitle: "Lưu", name: "Lan", error: "Tên này đã có trong nhóm",
                     isBusy: false, onNameChange: { _ in }, onSubmit: {})
 }
 

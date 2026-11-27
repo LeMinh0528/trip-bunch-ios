@@ -61,6 +61,14 @@ final class WishlistViewModel: ObservableObject {
             state.isDayPickerOpen = false
             schedule(to: day)
         case .closeDayPicker: state.isDayPickerOpen = false
+        case .setDates:
+            state.opensTripEditOnDismiss = true
+            state.isDayPickerOpen = false
+        case .dayPickerDismissed:
+            guard state.opensTripEditOnDismiss else { return }
+            state.opensTripEditOnDismiss = false
+            effects.send(.openTripEdit(tripId))
+        case .tripEditClosed: if !state.selected.isEmpty { state.isDayPickerOpen = true }
         }
     }
 

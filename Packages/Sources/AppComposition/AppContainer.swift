@@ -19,6 +19,8 @@ import UserDomain
 /// ponytail: hand-written graph; move to a container when it gets hard to read.
 @MainActor
 public final class AppContainer {
+    public let environment: AppEnvironment
+    public let inviteLinks: InviteLinkParser
     public let connectivity: any Connectivity
     public let identity: any IdentityProvider
     public let outbox: PlaceholderOutbox
@@ -29,22 +31,28 @@ public final class AppContainer {
     public let members: any MembersRepository
     public let join: any JoinRepository
     public let itinerary: any ItineraryRepository
+    /// Same in-memory store as `itinerary`, seen by trip date changes (FR-MAP-01).
+    public let tripDays: any TripDaysRepository
     public let expenses: any ExpenseRepository
     public let settlements: any SettlementRepository
     public let history: any HistoryRepository
 
-    public init() {
+    public init(environment: AppEnvironment) {
+        self.environment = environment
+        inviteLinks = InviteLinkParser(webBaseURL: environment.webBaseURL)
         connectivity = NetworkConnectivity()
         identity = PlaceholderIdentityProvider()
         outbox = PlaceholderOutbox()
         let userData = makeUserData()
         auth = userData.auth
         user = userData.user
-        let tripData = makeTripData(outbox: outbox)
+        let tripData = makeTripData(outbox: outbox, webBaseURL: environment.webBaseURL)
         trips = tripData.trips
         members = tripData.members
         join = tripData.join
-        itinerary = makeItineraryRepository(outbox: outbox)
+        let itineraryStore = makeItineraryRepository(outbox: outbox)
+        itinerary = itineraryStore
+        tripDays = itineraryStore
         expenses = makeExpenseRepository(outbox: outbox)
         settlements = makeSettlementRepository()
         history = makeHistoryRepository()

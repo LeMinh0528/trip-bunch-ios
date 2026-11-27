@@ -4,46 +4,79 @@ import DesignSystem
 import ItineraryDomain
 import SwiftUI
 
-/// One place on the hour axis. Full layout alone in its row; "{n} · {name}" in 2 columns; start time only in 3.
+/// One place on the hour axis (wireframe 04 "tl v2"): white 12pt card with a 3pt primary bar on the left, a 28pt
+/// category tile carrying the order number, name 12/500, time, cost. Past: tray colour with an outline-variant ring;
+/// live: 2pt primary ring. Full layout alone in its row; "{n} · {name}" in 2 columns; start time only in 3.
 struct TimelineBlockView: View {
     let block: DayTimeline.Block
     let total: Int64?
     let currency: CurrencyCode
 
+    private var isPast: Bool { block.timeState == .past }
+    /// 44pt/hour: under 90 min only name + time fit (tighter padding, no cost); under 50 min one line.
+    private var isShort: Bool { block.end - block.start < 90 }
+    private var isTiny: Bool { block.end - block.start < 50 }
+
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.md)
         VStack(alignment: .leading, spacing: 2) {
-            if block.columnCount >= 3 {
-                Text(DateText.clock(minutes: block.start)).typeStyle(.micro)
-                Text(String(block.number)).typeStyle(.label)
+            if isTiny && block.columnCount < 3 {
+                Text("\(numbered) · \(DateText.clock(minutes: block.start))")
+                    .typeStyle(.labelMedium).foregroundStyle(titleColor).lineLimit(1)
+            } else if isShort && block.columnCount < 3 {
+                HStack(alignment: .top, spacing: Spacing.sm) {
+                    if block.columnCount == 1 { numberedTile }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(block.columnCount == 2 ? numbered : block.place.name)
+                            .typeStyle(.labelMedium).foregroundStyle(titleColor).lineLimit(1)
+                        Text(timeRange).typeStyle(.labelSmall)
+                    }
+                }
+            } else if block.columnCount >= 3 {
+                Text(DateText.clock(minutes: block.start)).typeStyle(.labelSmall)
+                Text(String(block.number)).typeStyle(.labelLarge).foregroundStyle(titleColor)
             } else if block.columnCount == 2 {
-                Text(numbered).typeStyle(.label).lineLimit(2)
-                Text(timeRange).typeStyle(.micro)
+                Text(numbered).typeStyle(.labelMedium).foregroundStyle(titleColor).lineLimit(2)
+                Text(timeRange).typeStyle(.labelSmall)
             } else {
                 HStack(alignment: .top, spacing: Spacing.sm) {
-                    numberedThumb
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(block.place.name).typeStyle(.label).lineLimit(2)
-                        Text(timeRange).typeStyle(.micro)
-                        if let total, total > 0 { Text(ItineraryText.money(total, currency)).typeStyle(.micro) }
+                    numberedTile
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(block.place.name).typeStyle(.labelMedium).foregroundStyle(titleColor).lineLimit(1)
+                        Text(timeRange).typeStyle(.labelSmall)
+                        if let total, total > 0 {
+                            Text(ItineraryText.money(total, currency)).typeStyle(.labelSmall).foregroundStyle(titleColor)
+                        }
                         flags
                     }
                 }
             }
         }
-        .foregroundStyle(block.timeState == .past ? AppColor.onSurfaceMuted : AppColor.onSurface)
-        .padding(Spacing.xs + 2)
+        .foregroundStyle(AppColor.onSurfaceVariant)
+        .padding(.vertical, isShort ? 3 : 7)
+        .padding(.leading, 10)
+        .padding(.trailing, Spacing.sm)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(block.timeState == .past ? AppColor.outline : AppColor.surface, in: RoundedRectangle(cornerRadius: Radius.sm))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.sm)
-                .stroke(block.timeState == .live ? AppColor.primary : AppColor.primaryContainer, lineWidth: block.timeState == .live ? 2 : 1)
+        .background(isPast ? AppColor.contentTray : AppColor.card)
+        .overlay(alignment: .leading) {
+            Rectangle().fill(isPast ? AppColor.outline : AppColor.primary).frame(width: 3)
         }
-        .clipped()
+        .clipShape(shape)
+        .overlay {
+            if block.timeState == .live {
+                shape.strokeBorder(AppColor.primary, lineWidth: 2)
+            } else if isPast {
+                shape.strokeBorder(AppColor.outlineVariant, lineWidth: 1)
+            }
+        }
+        .modifier(BlockShadow(enabled: !isPast))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityValue(stateLabel)
         .accessibilityAddTraits(.isButton)
     }
+
+    private var titleColor: Color { isPast ? AppColor.onSurfaceVariant : AppColor.onSurface }
 
     private var numbered: String { tr("iti_place_numbered", ["number": String(block.number), "name": block.place.name]) }
 
@@ -51,21 +84,29 @@ struct TimelineBlockView: View {
         tr("common_date_range", ["start": DateText.clock(minutes: block.start), "end": DateText.clock(minutes: min(block.end, 24 * 60))])
     }
 
-    private var numberedThumb: some View {
-        CategoryThumb(block.place.category)
-            .overlay(alignment: .topTrailing) {
+    /// 28pt tile (8pt corners) in the category hue, the order number in a primary badge bottom-right.
+    private var numberedTile: some View {
+        let hue = block.place.category.hue
+        return Image(systemName: block.place.category.symbol)
+            .font(.system(size: ComponentSize.iconChip))
+            .foregroundStyle(isPast ? AppColor.onSurfaceVariant : hue.on)
+            .frame(width: 28, height: 28)
+            .background(isPast ? AppColor.outlineVariant : hue.container, in: RoundedRectangle(cornerRadius: Radius.sm))
+            .overlay(alignment: .bottomTrailing) {
                 Text(String(block.number))
-                    .font(.system(size: 10, weight: .bold))
+                    .typeStyle(.labelSmall)
                     .foregroundStyle(AppColor.onPrimary)
-                    .frame(minWidth: 16, minHeight: 16)
-                    .background(AppColor.primary, in: Circle())
-                    .offset(x: 4, y: -4)
+                    .padding(.horizontal, 3)
+                    .frame(minWidth: 15, minHeight: 15)
+                    .background(isPast ? AppColor.outline : AppColor.primary, in: Capsule())
+                    .offset(x: 4, y: 4)
             }
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder private var flags: some View {
-        if block.durationMissing { Text(tr("iti_no_duration")).typeStyle(.micro).foregroundStyle(AppColor.onSurfaceMuted) }
-        if block.crossesMidnight { Text(tr("iti_past_midnight")).typeStyle(.micro).foregroundStyle(AppColor.onSurfaceMuted) }
+        if block.durationMissing { Text(tr("iti_no_duration")).typeStyle(.labelSmall).foregroundStyle(AppColor.onSurfaceVariant) }
+        if block.crossesMidnight { Text(tr("iti_past_midnight")).typeStyle(.labelSmall).foregroundStyle(AppColor.onSurfaceVariant) }
         if block.place.syncStatus != .synced { SyncBadge(block.place.syncStatus) }
     }
 
@@ -78,6 +119,11 @@ struct TimelineBlockView: View {
     }
 }
 
+private struct BlockShadow: ViewModifier {
+    let enabled: Bool
+    func body(content: Content) -> some View { if enabled { content.panelShadow() } else { content } }
+}
+
 #Preview("Blocks") {
     let overview = PreviewData.overview(status: .ongoing)
     VStack {
@@ -86,5 +132,5 @@ struct TimelineBlockView: View {
         }
     }
     .padding()
-    .background(AppColor.background)
+    .background(AppColor.contentTray)
 }

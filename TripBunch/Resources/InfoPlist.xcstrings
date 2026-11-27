@@ -1,40 +1,47 @@
 {
-  "sourceLanguage": "vi",
-  "strings": {
-    "NSCameraUsageDescription": {
-      "extractionState": "manual",
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "TripBunch dùng camera để quét mã QR mời tham gia trip."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "TripBunch dùng camera để quét mã QR mời tham gia trip."
+  "sourceLanguage" : "vi",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "TripBunch"
           }
         }
       }
     },
-    "CFBundleDisplayName": {
-      "extractionState": "manual",
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "TripBunch"
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "vi" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "TripBunch"
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TripBunch dùng camera để quét mã QR mời tham gia trip."
           }
         },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "TripBunch"
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TripBunch dùng camera để quét mã QR mời tham gia trip."
           }
         }
       }
     }
   },
-  "version": "1.0"
+  "version" : "1.0"
 }

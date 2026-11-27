@@ -62,7 +62,7 @@ let package = Package(
         .target(name: "HistoryData", dependencies: ["HistoryDomain", "CoreModel"]),
 
         // MARK: Features (SwiftUI; domains + DesignSystem + CoreModelUI only, never another feature or a Data module)
-        .target(name: "FeatureAuth", dependencies: feature + ["UserDomain"]),
+        .target(name: "FeatureAuth", dependencies: feature + ["UserDomain"], resources: [.process("Resources")]),
         .target(name: "FeatureTrips", dependencies: feature + ["TripDomain", "UserDomain", "Sync"]),
         .target(name: "FeatureItinerary", dependencies: feature + ["Money", "TripDomain", "ItineraryDomain"]),
         .target(name: "FeatureExpense", dependencies: feature + [

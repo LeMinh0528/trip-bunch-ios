@@ -105,7 +105,7 @@ public struct ObservePlannedBudgetUseCase: Sendable {
 public enum PlaceRules {
     public enum DraftError: Error, Equatable, Sendable {
         case nameLength, noteLength, urlInvalid, addressLength, durationInvalid, costLineInvalid(index: Int)
-        case tooManyCosts, budgetItemNeedsDay, budgetItemNeedsOneAmount
+        case tooManyCosts, budgetItemNeedsOneAmount
     }
 
     /// SCR-007 §2 validation.
@@ -114,7 +114,6 @@ public enum PlaceRules {
         let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !(1...200).contains(name.count) { errors.append(.nameLength) }
         if draft.kind == .budgetItem {
-            if draft.dayId == nil { errors.append(.budgetItemNeedsDay) }
             if draft.estimatedCosts.count != 1 || (draft.estimatedCosts.first?.amount.amount ?? 0) <= 0 {
                 errors.append(.budgetItemNeedsOneAmount)
             }
@@ -157,7 +156,6 @@ public struct SavePlaceUseCase: Sendable {
         var clean = draft
         clean.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if clean.kind == .budgetItem { clean.category = .other }
-        if clean.dayId == nil { clean.startMinute = nil }
         return try await itinerary.savePlace(trip.id, id: place?.id, draft: clean, createdBy: place?.createdBy ?? trip.myMemberId)
     }
 }
@@ -180,7 +178,8 @@ public struct MovePlaceUseCase: Sendable {
         guard ItineraryPermissions(isOwner: trip.isOwner, status: trip.status, isArchived: trip.isArchived).canEditItinerary
         else { throw AppError(.forbidden) }
         if let startMinute, !(0..<1440).contains(startMinute) { throw AppError(.validation) }
-        try await itinerary.movePlace(place, to: dayId, startMinute: dayId == nil ? nil : startMinute)
+        // Wishlist items may keep a planned start time (kept when they move into a day).
+        try await itinerary.movePlace(place, to: dayId, startMinute: startMinute)
     }
 }
 

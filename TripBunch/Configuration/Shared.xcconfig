@@ -1,5 +1,4 @@
 PRODUCT_NAME = TripBunch
-PRODUCT_BUNDLE_IDENTIFIER = com.capybanana.tripbunch
 MARKETING_VERSION = 1.0.0
 CURRENT_PROJECT_VERSION = 1
 IPHONEOS_DEPLOYMENT_TARGET = 16.0
@@ -12,8 +11,10 @@ LOCALIZATION_PREFERS_STRING_CATALOGS = YES
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks
 GENERATE_INFOPLIST_FILE = YES
-// Localized in Resources/InfoPlist.xcstrings. CFBundleLocalizations lives in Resources/Info.plist (no INFOPLIST_KEY).
-INFOPLIST_KEY_CFBundleDisplayName = TripBunch
+// Bundle id, display name and URLs: Prod.xcconfig / Alpha.xcconfig. CFBundleLocalizations and the TB* environment keys
+// live in Resources/Info.plist (no INFOPLIST_KEY for them); NSCameraUsageDescription is localized in Resources/InfoPlist.xcstrings.
+// Info.plist must stay plain XML (no #ifdef): Xcode rewrites an unparsable plist as an empty dict. NSAllowsLocalNetworking
+// lets debug builds reach http://localhost; release builds only use the https API_BASE_URL.
 INFOPLIST_KEY_NSCameraUsageDescription = TripBunch dùng camera để quét mã QR mời tham gia trip.
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait

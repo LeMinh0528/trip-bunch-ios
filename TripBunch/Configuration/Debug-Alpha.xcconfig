@@ -1,0 +1,5 @@
+// Build configuration "Debug-Alpha" (scheme TripBunch Alpha › Run).
+#include "Debug.xcconfig"
+#include "Alpha.xcconfig"
+// Optional, git-ignored developer overrides (e.g. a local backend) — see Local.xcconfig.example.
+#include? "Local.xcconfig"

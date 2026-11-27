@@ -12,22 +12,23 @@ struct MemberRow: View {
     let canUnassign: Bool
     let isEnabled: Bool
     let onNickname: () -> Void
+    let onRename: () -> Void
     let onRemove: () -> Void
     let onUnassign: () -> Void
     let onMerge: () -> Void
 
     var body: some View {
-        HStack(spacing: Spacing.md) {
+        HStack(spacing: Spacing.sm) {
             MemberAvatar(name: member.displayName, seed: member.id.rawValue, isPlaceholder: member.isPlaceholder)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Spacing.xs) {
-                    Text(member.displayName).typeStyle(.body)
+                    Text(member.displayName).typeStyle(.bodyMedium)
                     if member.isMe {
-                        Text(tr("common_yours_suffix")).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                        Text(tr("common_yours_suffix")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
                     }
                 }
                 if member.isPlaceholder {
-                    Text(tr("mem_placeholder_unclaimed")).typeStyle(.caption).foregroundStyle(AppColor.onSurfaceMuted)
+                    Text(tr("mem_placeholder_label")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -40,11 +41,12 @@ struct MemberRow: View {
 
     @ViewBuilder private var trailing: some View {
         if member.isMe {
-            TopBarIconButton(Icon.edit, accessibilityLabel: tr("mem_nickname"), action: onNickname)
+            IconButton(Icon.edit, accessibilityLabel: tr("mem_nickname_edit_a11y"), action: onNickname)
                 .disabled(!isEnabled)
         } else if canManage {
             Menu {
                 if member.isPlaceholder {
+                    Button(tr("mem_rename_placeholder"), action: onRename)
                     Button(tr("mem_merge"), action: onMerge)
                 }
                 if canUnassign {
@@ -53,8 +55,9 @@ struct MemberRow: View {
                 Button(tr("mem_remove"), role: .destructive, action: onRemove)
             } label: {
                 Image(systemName: Icon.more)
-                    .foregroundStyle(AppColor.onSurface)
-                    .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
+                    .font(.system(size: ComponentSize.iconSmall))
+                    .foregroundStyle(AppColor.onSurfaceVariant)
+                    .frame(width: ComponentSize.iconButton, height: ComponentSize.iconButton)
             }
             .disabled(!isEnabled)
             .accessibilityLabel(tr("mem_more_actions", ["name": member.displayName]))
@@ -67,11 +70,11 @@ struct MemberRow: View {
         ForEach(MembersPreviewData.members) { member in
             MemberRow(
                 member: member, canManage: true, canUnassign: member.isClaimed, isEnabled: true,
-                onNickname: {}, onRemove: {}, onUnassign: {}, onMerge: {}
+                onNickname: {}, onRename: {}, onRemove: {}, onUnassign: {}, onMerge: {}
             )
             if member.id != MembersPreviewData.members.last?.id { RowDivider() }
         }
     }
     .padding()
-    .background(AppColor.background)
+    .background(AppColor.contentTray)
 }

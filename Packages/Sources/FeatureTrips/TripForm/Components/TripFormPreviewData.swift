@@ -25,6 +25,19 @@ enum TripFormPreviewData {
         isDetailsExpanded: true, currencyLocked: true
     )
 
+    /// "Chuyến đi còn 2 ngày": day 3 with 2 places dropped.
+    static let shrink: TripFormUiState = {
+        var state = edit
+        state.shrink = .init(dayCount: 2, droppedDays: 1, movingPlaces: 2)
+        return state
+    }()
+
+    static let clearDates: TripFormUiState = {
+        var state = edit
+        state.shrink = .init(dayCount: 0, droppedDays: 3, movingPlaces: 11)
+        return state
+    }()
+
     static let offline: TripFormUiState = {
         var state = create
         state.isOnline = false

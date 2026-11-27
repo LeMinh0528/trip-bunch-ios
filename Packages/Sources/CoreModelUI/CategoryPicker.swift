@@ -20,9 +20,9 @@ public struct CategoryQuickRow: View {
                 Button(action: onShowAll) {
                     HStack(spacing: 2) {
                         Text(tr("exf_category_all"))
-                        Image(systemName: Icon.chevronRight).imageScale(.small)
+                        Image(systemName: Icon.chevronRight).font(.system(size: ComponentSize.iconChip))
                     }
-                    .typeStyle(.label)
+                    .typeStyle(.labelLarge)
                     .foregroundStyle(AppColor.primary)
                 }
                 .buttonStyle(.plain)
@@ -36,8 +36,8 @@ public struct CategoryQuickRow: View {
     }
 
     private var items: [ExpenseCategory] {
-        let frequent = ExpenseCategory.frequent
-        return frequent.contains(selected) ? frequent : [selected] + frequent.prefix(3)
+        // The selected category always leads the row (wireframe 05 SCR-011).
+        [selected] + ExpenseCategory.frequent.filter { $0 != selected }.prefix(3)
     }
 }
 
@@ -65,7 +65,7 @@ public struct CategoryPickerSheet: View {
             }
             ForEach(ExpenseCategory.Group.allCases, id: \.self) { group in
                 SectionHeader(group.label)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: Spacing.sm)], spacing: Spacing.sm) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) {
                     ForEach(ExpenseCategory.allCases.filter { $0.group == group }, id: \.self) { category in
                         CategoryCell(category: category, isSelected: category == selected) { onSelect(category) }
                     }
@@ -75,22 +75,33 @@ public struct CategoryPickerSheet: View {
     }
 }
 
+/// Category tile (DESIGN "Ô danh mục"): filter-chip logic as a 12pt tile — 24pt icon over a Label Medium name,
+/// outline-variant border; selected: secondary-container, no border, filled icon.
 private struct CategoryCell: View {
     let category: ExpenseCategory
     let isSelected: Bool
     let action: () -> Void
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.md)
         Button(action: action) {
             VStack(spacing: Spacing.xs) {
-                Image(systemName: category.symbol).font(.system(size: 18, weight: .medium))
-                Text(category.label).typeStyle(.micro).lineLimit(2).multilineTextAlignment(.center)
+                Image(systemName: category.symbol)
+                    .font(.system(size: ComponentSize.icon))
+                    .symbolVariant(isSelected ? .fill : .none)
+                    .frame(height: ComponentSize.icon)  // SF Symbols differ in height: keep every tile the same
+                // `.cats > span`: 11–12px labels wrapping up to 3 lines (sheet), tiles top-aligned.
+                Text(category.label).typeStyle(.labelSmall).lineLimit(3).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, minHeight: 64)
+            // wireframe `.cats.one > span` / `.sheet .cats.all > span`: 9/4 padding, ≥ 60 tall (62 with one line).
+            .padding(.vertical, 9)
             .padding(.horizontal, Spacing.xs)
-            .foregroundStyle(isSelected ? AppColor.onPrimary : AppColor.onPrimaryContainer)
-            .background(isSelected ? AppColor.primary : AppColor.surface, in: RoundedRectangle(cornerRadius: Radius.md))
-            .overlay { if !isSelected { RoundedRectangle(cornerRadius: Radius.md).stroke(AppColor.outline, lineWidth: 1) } }
+            .frame(maxWidth: .infinity, minHeight: 60, alignment: .top)
+            .foregroundStyle(isSelected ? AppColor.onSecondaryContainer : AppColor.onSurfaceVariant)
+            .background(isSelected ? AppColor.secondaryContainer : Color.clear, in: shape)
+            .overlay { if !isSelected { shape.strokeBorder(AppColor.outlineVariant, lineWidth: 1) } }
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(category.label)

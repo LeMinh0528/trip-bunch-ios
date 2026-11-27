@@ -40,20 +40,24 @@ struct ExpenseStatsScreen: View {
     let onIntent: (ExpenseStatsIntent) -> Void
 
     var body: some View {
-        ScreenBody {
-            switch state.chart {
-            case .loading: LoadingState()
-            case .offline: OfflineNote(tr("sta_need_network"))
-            case .failed:
-                BlockError(title: tr("sta_err_chart"), message: tr("err_block_server_body")) { onIntent(.retryChart) }
-            case .loaded(let stats) where stats.expenseCount == 0:
-                EmptyState(illustration: Illustration(Icon.chart), title: tr("sta_empty"))
-            case .loaded(let stats):
-                StatsCharts(stats: stats, timeZone: state.trip?.timeZone ?? .current)
-            }
-            ExportSection(state: state, onIntent: onIntent)
+        VStack(spacing: 0) {
+            ScreenBody { content }
+            ExportFooter(state: state, onIntent: onIntent)
         }
         .topBar(tr("sta_title"))
+    }
+
+    @ViewBuilder private var content: some View {
+        switch state.chart {
+        case .loading: LoadingState()
+        case .offline: OfflineNote(tr("sta_need_network"))
+        case .failed:
+            BlockError(title: tr("sta_err_chart"), message: tr("err_block_server_body")) { onIntent(.retryChart) }
+        case .loaded(let stats) where stats.expenseCount == 0:
+            EmptyState(illustration: Illustration(.emptyExpenses), title: tr("sta_empty"))
+        case .loaded(let stats):
+            StatsCharts(stats: stats, tripStart: state.trip?.startDate, tripEnd: state.trip?.endDate)
+        }
     }
 }
 
@@ -68,3 +72,13 @@ struct ExpenseStatsScreen: View {
 #Preview("Chart error · PDF generating") {
     NavigationStack { ExpenseStatsScreen(state: ExpenseStatsPreviewData.failedGenerating, onIntent: { _ in }) }
 }
+
+#if DEBUG
+#Preview("Long trip · 14 days") {
+    NavigationStack { ExpenseStatsScreen(state: ExpenseStatsPreviewData.days(14), onIntent: { _ in }) }
+}
+
+#Preview("Very long trip · 40 days") {
+    NavigationStack { ExpenseStatsScreen(state: ExpenseStatsPreviewData.days(40), onIntent: { _ in }) }
+}
+#endif

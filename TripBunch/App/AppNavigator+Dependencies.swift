@@ -31,7 +31,7 @@ extension AppNavigator {
 
     func tripsDependencies(_ router: Router) -> TripsDependencies {
         TripsDependencies(
-            trips: container.trips, members: container.members, auth: container.auth,
+            trips: container.trips, tripDays: container.tripDays, members: container.members, auth: container.auth,
             observeSync: container.observeSyncState, connectivity: container.connectivity,
             tabs: TripTabsContent(
                 itinerary: { tripId in view(.itinerary(.tab(tripId)), router: router) },
@@ -65,7 +65,7 @@ extension AppNavigator {
     var membersDependencies: MembersDependencies {
         let c = container
         return MembersDependencies(
-            trips: c.trips, members: c.members, connectivity: c.connectivity,
+            trips: c.trips, members: c.members, connectivity: c.connectivity, inviteLinks: c.inviteLinks,
             addPlaceholder: AddPlaceholderUseCase(members: c.members),
             setNickname: SetNicknameUseCase(members: c.members),
             removeMember: RemoveMemberUseCase(members: c.members),

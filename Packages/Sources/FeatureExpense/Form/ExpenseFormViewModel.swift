@@ -18,6 +18,8 @@ final class ExpenseFormViewModel: ObservableObject {
     private let deps: ExpenseDependencies
     private var existing: Expense?
     private var tripRates: [FxRate] = []
+    /// Rate, source and staleness when the rate field got focus, restored if it loses focus with no valid rate.
+    private var fxBeforeEdit: (text: String, source: FxSource, isStale: Bool)?
 
     init(tripId: TripID, expenseId: ExpenseID?, prefill: ExpensePrefill?, dependencies: ExpenseDependencies) {
         self.tripId = tripId
@@ -84,6 +86,7 @@ final class ExpenseFormViewModel: ObservableObject {
     }
 
     func send(_ intent: ExpenseFormIntent) {
+        if intent.editsForm { state.isDirty = true }
         switch intent {
         case .setKind(let kind): state.kind = kind
         case .setTitle(let title): state.title = String(title.prefix(100))
@@ -97,6 +100,15 @@ final class ExpenseFormViewModel: ObservableObject {
             state.fxRateText = text
             state.fxSource = .manual
             state.fxIsStale = false
+        case .fxRateFocusChanged(let isFocused):
+            if isFocused {
+                fxBeforeEdit = (state.fxRateText, state.fxSource, state.fxIsStale)
+            } else {
+                if let before = fxBeforeEdit, !Self.isValidRate(state.fxRateText), Self.isValidRate(before.text) {
+                    (state.fxRateText, state.fxSource, state.fxIsStale) = before
+                }
+                fxBeforeEdit = nil
+            }
         case .setCategory(let category):
             state.category = category
             state.sheet = nil
@@ -119,7 +131,12 @@ final class ExpenseFormViewModel: ObservableObject {
         case .showSheet(let sheet): state.sheet = sheet
         case .dismissSheet: state.sheet = nil
         case .save: save()
-        case .close: effects.send(.close)
+        case .close:
+            if state.isDirty && state.phase == .content { state.isDiscardConfirmVisible = true } else { effects.send(.close) }
+        case .confirmDiscard:
+            state.isDiscardConfirmVisible = false
+            effects.send(.close)
+        case .cancelDiscard: state.isDiscardConfirmVisible = false
         }
         recompute()
     }
@@ -147,6 +164,10 @@ final class ExpenseFormViewModel: ObservableObject {
             state.fxIsStale = reference.asOf.days(until: LocalDate(Date(), in: state.trip?.timeZone ?? .current)) > 7
             recompute()
         }
+    }
+
+    private static func isValidRate(_ text: String) -> Bool {
+        DecimalNumber(string: text)?.isPositive == true
     }
 
     private func recompute() {

@@ -43,7 +43,7 @@ struct TripSettingsScreen: View {
 
     var body: some View {
         content
-            .topBar(tr("tse_title"))
+            .topBar(tr("trd_menu_settings"))
             .toolbar {
                 if state.isOwner {
                     ToolbarItem(placement: .primaryAction) {
@@ -55,25 +55,24 @@ struct TripSettingsScreen: View {
             .sheet(item: Binding(get: { state.sheet }, set: { if $0 == nil { onIntent(.dismissSheet) } })) { sheet in
                 sheetContent(sheet)
             }
-            .alert(
-                confirmTitle,
-                isPresented: Binding(get: { state.confirm != nil }, set: { if !$0 { onIntent(.cancelConfirm) } })
-            ) {
-                Button(confirmButton) { onIntent(.confirm) }
-                Button(tr("action_cancel"), role: .cancel) { onIntent(.cancelConfirm) }
-            } message: {
-                Text(confirmMessage)
+            // Dialogs are state-driven: each button (and the scrim = Huỷ) sends its intent; the ViewModel closes it.
+            .tripDialog(isPresented: Binding(get: { state.confirm != nil }, set: { _ in })) {
+                TripDialog(
+                    kind: confirmKind, icon: confirmIcon, title: confirmTitle, message: confirmMessage.isEmpty ? nil : confirmMessage,
+                    primary: .init(confirmButton, isDestructive: confirmKind == .danger) { onIntent(.confirm) },
+                    cancel: .init(tr("action_cancel")) { onIntent(.cancelConfirm) }
+                )
             }
-            .alert(
-                state.explain?.title ?? "",
-                isPresented: Binding(get: { state.explain != nil }, set: { if !$0 { onIntent(.dismissExplain) } })
-            ) {
-                if state.explain?.showsBalanceAction == true {
-                    Button(tr("tse_view_my_balance")) { onIntent(.viewMyBalance) }
-                }
-                Button(tr("action_ok"), role: .cancel) { onIntent(.dismissExplain) }
-            } message: {
-                Text(state.explain?.message ?? "")
+            .tripDialog(isPresented: Binding(get: { state.explain != nil }, set: { _ in })) {
+                // E4: why the action is refused and the way out.
+                let art = state.explain?.art
+                return TripDialog(
+                    kind: art == nil ? .warning : .brand, icon: art == nil ? Icon.sync : nil,
+                    title: state.explain?.title ?? "", message: state.explain?.message,
+                    primary: state.explain?.showsBalanceAction == true ? TripDialog.Action(tr("tse_view_my_balance"), handler: { onIntent(.viewMyBalance) }) : nil,
+                    cancel: .init(tr("action_ok")) { onIntent(.dismissExplain) },
+                    art: art, stacksActions: art == "dialog-balance"
+                )
             }
     }
 
@@ -87,13 +86,13 @@ struct TripSettingsScreen: View {
                 TripAdminSection(trip: trip, state: state, onIntent: onIntent)
             }
         } else if state.isLoading {
-            LoadingState().frame(maxHeight: .infinity).background(AppColor.background)
+            LoadingState().frame(maxHeight: .infinity).contentTray()
         } else {
             ErrorState(title: tr("trf_err_not_found_title"), message: tr("trf_err_not_found_body"), retryTitle: tr("action_back")) {
                 onIntent(.back)
             }
             .frame(maxHeight: .infinity)
-            .background(AppColor.background)
+            .contentTray()
         }
     }
 
@@ -118,6 +117,26 @@ struct TripSettingsScreen: View {
         }
     }
 
+    private var confirmKind: TripDialog.Kind {
+        switch state.confirm {
+        case .leave: .danger
+        case .transition(.end), .archive, .transfer: .warning
+        default: .brand
+        }
+    }
+
+    private var confirmIcon: String {
+        switch state.confirm {
+        case .transition(.start): Icon.play
+        case .transition(.end): Icon.flag
+        case .transition(.reopen): Icon.retry
+        case .archive, .unarchive: Icon.archive
+        case .leave: Icon.logout
+        case .transfer: Icon.userSettings
+        case nil: Icon.info
+        }
+    }
+
     private var confirmTitle: String {
         switch state.confirm {
         case .transition(.start): tr("tse_start_confirm_title")
@@ -135,7 +154,7 @@ struct TripSettingsScreen: View {
         switch state.confirm {
         case .transition(.end):
             state.pendingExpenseCount > 0
-                ? tr("tse_end_pending_warning", ["n": String(state.pendingExpenseCount)])
+                ? tr("ext_end_confirm_body") + "\n\n" + tr("ext_end_confirm_unsynced", ["n": String(state.pendingExpenseCount)])
                 : tr("ext_end_confirm_body")
         case .transition(.reopen): tr("tse_reopen_confirm_body")
         // TODO(domain): show tse_archive_balance_warning only when a balance ≠ 0 (needs SettlementDomain balances).
@@ -177,4 +196,12 @@ struct TripSettingsScreen: View {
 
 #Preview("Loading") {
     NavigationStack { TripSettingsScreen(state: TripSettingsUiState(tripId: PreviewSamples.dalat.id), onIntent: { _ in }) }
+}
+
+#Preview("Status changed (E4)") {
+    NavigationStack {
+        TripSettingsScreen(state: previewVariant(TripSettingsPreviewData.owner) {
+            $0.explain = TripSettingsExplain(title: "Trạng thái chuyến đi vừa đổi", message: "Chuyến đi đã được Trưởng nhóm khác kết thúc. Màn hình đã cập nhật.")
+        }, onIntent: { _ in })
+    }
 }

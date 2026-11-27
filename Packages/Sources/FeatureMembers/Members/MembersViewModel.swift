@@ -28,8 +28,13 @@ final class MembersViewModel: ObservableObject {
             state.loadError = trip == nil ? .notFound : nil
             state.trip = trip
             state.members = members.filter(\.isActive).sorted { ($0.role == .owner ? 0 : 1) < ($1.role == .owner ? 0 : 1) }
-            state.requests = requests
+            state.requests = requests.sorted { $0.createdAt > $1.createdAt }
             state.isOnline = isOnline
+            // Last request handled (here or elsewhere): the "Chờ duyệt" sheet closes itself.
+            if requests.isEmpty, state.sheet == .pending {
+                state.sheet = nil
+                effects.send(.snackbar(tr("mem_pending_all_done"), isError: false, retry: nil))
+            }
             guard let trip, isOnline, !refreshed else { continue }
             refreshed = true
             Task { await refreshOnline(trip) }
@@ -48,12 +53,14 @@ final class MembersViewModel: ObservableObject {
                 dates: DateText.range(trip.startDate, trip.endDate)
             )))
         case .openInvite: state.sheet = .invite
+        case .openPending: state.sheet = .pending
         case .linkCopied:
             effects.send(.snackbar(tr("inv_copied"), isError: false, retry: nil))
         case .approve(let id): approve(id)
         case .reject(let id): reject(id)
         case .openAddPlaceholder: openSheet(.addPlaceholder, name: "")
         case .openNickname(let member): openSheet(.nickname(member), name: member.displayName)
+        case .openRename(let member): openSheet(.rename(member), name: member.displayName)
         case .openMerge(let member): openSheet(.merge(member), name: "")
         case .nameChanged(let text):
             state.nameInput = text
@@ -104,9 +111,10 @@ final class MembersViewModel: ObservableObject {
             do {
                 switch sheet {
                 case .addPlaceholder: try await deps.addPlaceholder(tripId, name: name, existing: members)
-                case .nickname(let member):
+                case .nickname(let member), .rename(let member):
+                    // TODO(api): updateMember display_name (same endpoint as the nickname)
                     try await deps.setNickname(tripId, member: member.id, nickname: name, existing: members)
-                case .merge, .invite: return
+                case .merge, .invite, .pending: return
                 }
                 state.sheet = nil
             } catch let error as AppError where error.code == .nameTaken || error.code == .validation {
@@ -114,6 +122,8 @@ final class MembersViewModel: ObservableObject {
             } catch {
                 let what = if case .nickname(let member) = sheet {
                     tr("mem_err_nickname", ["name": member.displayName])
+                } else if case .rename(let member) = sheet {
+                    tr("mem_err_rename", ["name": member.displayName])
                 } else {
                     tr("mem_err_add_placeholder", ["name": name])
                 }

@@ -9,9 +9,9 @@ enum ItinerarySeed {
     static func days() -> [TripID: [TripDay]] {
         [
             DaLat.trip: [
-                TripDay(id: DaLat.day1, tripId: DaLat.trip, date: DaLat.start, index: 1, title: "Đến nơi"),
-                TripDay(id: DaLat.day2, tripId: DaLat.trip, date: DaLat.start.adding(days: 1), index: 2, title: "Langbiang"),
-                TripDay(id: DaLat.day3, tripId: DaLat.trip, date: DaLat.end, index: 3, title: "Về"),
+                TripDay(id: DaLat.day1, tripId: DaLat.trip, date: DaLat.start, index: 1),
+                TripDay(id: DaLat.day2, tripId: DaLat.trip, date: DaLat.start.adding(days: 1), index: 2),
+                TripDay(id: DaLat.day3, tripId: DaLat.trip, date: DaLat.end, index: 3),
             ],
         ]
     }

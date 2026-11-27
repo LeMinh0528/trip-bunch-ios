@@ -1,0 +1,3 @@
+// Build configuration "Release" (scheme TripBunch › Archive) — App Store build.
+#include "Release.xcconfig"
+#include "Prod.xcconfig"

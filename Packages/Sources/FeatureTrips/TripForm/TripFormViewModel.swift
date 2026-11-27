@@ -20,8 +20,8 @@ final class TripFormViewModel: ObservableObject {
         trips = dependencies.trips
         auth = dependencies.auth
         connectivity = dependencies.connectivity
-        createTrip = CreateTripUseCase(trips: dependencies.trips)
-        updateTrip = UpdateTripUseCase(trips: dependencies.trips)
+        createTrip = CreateTripUseCase(trips: dependencies.trips, days: dependencies.tripDays)
+        updateTrip = UpdateTripUseCase(trips: dependencies.trips, days: dependencies.tripDays)
         state = TripFormUiState(
             mode: mode,
             isLoading: true,
@@ -41,6 +41,7 @@ final class TripFormViewModel: ObservableObject {
                 state.ownerName = user?.displayName ?? ""
                 if let currency = user?.defaultCurrency, !state.isDirty { state.draft.baseCurrency = currency }
                 state.isLoading = false
+                await loadFrequentCurrencies(default: user?.defaultCurrency)
                 break
             }
         case .edit(let id):
@@ -48,13 +49,33 @@ final class TripFormViewModel: ObservableObject {
                 if let trip {
                     state.draft = TripDraft(editing: trip)
                     state.currencyLocked = trip.hasExpenses
+                    state.datesLocked = trip.status == .settling
+                    state.savedStartDate = trip.startDate
+                    state.iconRow = Self.row(movingToFront: trip.icon, in: state.iconRow)
                 } else {
                     state.notFound = true
                 }
                 state.isLoading = false
                 break
             }
+            for await user in auth.observeSession() {
+                await loadFrequentCurrencies(default: user?.defaultCurrency)
+                break
+            }
         }
+    }
+
+    /// Default currency, then base currencies of my trips (newest first; the store lists new trips first).
+    private func loadFrequentCurrencies(default currency: CurrencyCode?) async {
+        for await list in trips.observeTrips() {
+            state.frequentCurrencies = CurrencyPickerSheet.frequent(defaultCurrency: currency, tripCurrencies: list.map(\.baseCurrency))
+            break
+        }
+    }
+
+    /// The picked icon goes first; an icon already in the row just moves; the row keeps 8.
+    static func row(movingToFront icon: TripIconKey, in row: [TripIconKey]) -> [TripIconKey] {
+        Array(([icon] + row.filter { $0 != icon }).prefix(8))
     }
 
     func observeConnectivity() async {
@@ -67,6 +88,20 @@ final class TripFormViewModel: ObservableObject {
         case .messageChanged(let text): edit { $0.description = String(text.prefix(2000)) }
         case .iconSelected(let icon):
             edit { $0.icon = icon }
+        case .iconPicked(let icon):
+            edit { $0.icon = icon }
+            state.iconRow = Self.row(movingToFront: icon, in: state.iconRow)
+            state.sheet = nil
+        case .datesChosen(let start, let end):
+            if start != state.draft.startDate || end != state.draft.endDate {
+                edit { draft in
+                    draft.startDate = start
+                    draft.endDate = end
+                }
+            }
+            state.sheet = nil
+        case .timezoneSelected(let identifier):
+            if state.isCreate && identifier != state.draft.timezone { edit { $0.timezone = identifier } }
             state.sheet = nil
         case .colorSelected(let color): edit { $0.color = color }
         case .currencySelected(let code):
@@ -74,6 +109,8 @@ final class TripFormViewModel: ObservableObject {
             state.sheet = nil
         case .openSheet(let sheet):
             if sheet == .currency && state.currencyLocked { return }
+            if sheet == .timezone && !state.isCreate { return }
+            if sheet == .dates && state.datesLocked { return }
             state.sheet = sheet
         case .dismissSheet: state.sheet = nil
         case .memberNameChanged(let index, let name):
@@ -82,12 +119,6 @@ final class TripFormViewModel: ObservableObject {
         case .removeMember(let index):
             edit { if $0.placeholderNames.indices.contains(index) { $0.placeholderNames.remove(at: index) } }
         case .toggleDetails: state.isDetailsExpanded.toggle()
-        case .startDateChanged(let date):
-            edit { draft in
-                draft.startDate = date
-                if date == nil { draft.endDate = nil }
-            }
-        case .endDateChanged(let date): edit { $0.endDate = date }
         case .destinationChanged(let text): edit { $0.destinationName = String(text.prefix(100)) }
         case .save: save()
         case .closeTapped:
@@ -96,6 +127,10 @@ final class TripFormViewModel: ObservableObject {
             state.isDiscardConfirmVisible = false
             effects.send(.close)
         case .cancelDiscard: state.isDiscardConfirmVisible = false
+        case .confirmShrink:
+            state.shrink = nil
+            save(confirmed: true)
+        case .cancelShrink: state.shrink = nil
         }
     }
 
@@ -104,7 +139,8 @@ final class TripFormViewModel: ObservableObject {
         state.isDirty = true
     }
 
-    private func save() {
+    /// Edit: asks first when the new dates send places to the Wishlist (`confirmed` after "Lưu" in that dialog).
+    private func save(confirmed: Bool = false) {
         guard state.canSave else { return }
         state.isSubmitting = true
         let draft = state.cleanedDraft
@@ -118,8 +154,12 @@ final class TripFormViewModel: ObservableObject {
                     let trip = try await createTrip(draft, ownerName: ownerName)
                     effects.send(.created(trip.id))
                 case .edit(let id):
-                    // ponytail: names of places moved to the Wishlist (trf_moved_to_wishlist) are not surfaced yet;
-                    // the placeholder repository never moves any.
+                    if !confirmed, let shrink = await updateTrip.shrink(id, start: draft.startDate, end: draft.endDate) {
+                        state.shrink = shrink
+                        return
+                    }
+                    // ponytail: names of places moved to the Wishlist (trf_moved_to_wishlist) are not surfaced yet:
+                    // the form closes on save and no screen behind it shows a cross-feature snackbar.
                     _ = try await updateTrip(id, draft)
                     effects.send(.close)
                 }

@@ -48,25 +48,22 @@ struct ExpenseTabScreen: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             if state.isLoading {
-                LoadingState().frame(maxHeight: .infinity, alignment: .top).background(AppColor.background)
+                LoadingState().frame(maxHeight: .infinity, alignment: .top).contentTray()
             } else if let trip = state.trip {
                 content(trip)
                 if state.canAddExpense && !state.isEmpty {
-                    ExtendedFab(tr("ext_empty_add")) { onIntent(.addExpense) }
+                    ExtendedFab(tr("ext_add_fab")) { onIntent(.addExpense) }
                         .padding(.trailing, Spacing.lg)
-                        .padding(.bottom, Spacing.xl)
+                        .padding(.bottom, Spacing.lg)
                 }
             }
         }
-        .confirmationDialog(
-            tr("ext_end_confirm_title"),
-            isPresented: Binding(get: { state.showEndConfirm }, set: { if !$0 { onIntent(.endTripDismissed) } }),
-            titleVisibility: .visible
-        ) {
-            Button(tr("ext_end_confirm"), role: .destructive) { onIntent(.endTripConfirmed) }
-            Button(tr("action_cancel"), role: .cancel) { onIntent(.endTripDismissed) }
-        } message: {
-            Text(tr("ext_end_confirm_body"))
+        .tripDialog(isPresented: Binding(get: { state.showEndConfirm }, set: { _ in })) {
+            TripDialog(
+                kind: .brand, icon: Icon.flag, title: tr("ext_end_confirm_title"), message: endConfirmMessage,
+                primary: .init(tr("ext_end_confirm")) { onIntent(.endTripConfirmed) },
+                cancel: .init(tr("action_cancel")) { onIntent(.endTripDismissed) }
+            )
         }
         .sheet(isPresented: sheetBinding(.plannedBudget)) {
             if let budget = state.plannedBudget {
@@ -74,7 +71,8 @@ struct ExpenseTabScreen: View {
                     budget: budget, dayId: nil, canRecord: state.canAddExpense,
                     canEditBudgetItems: state.trip?.isOwner == true && state.trip?.lockState.itineraryLocked == false,
                     onRecord: { onIntent(.recordPlanned($0)) }, onEditBudgetItem: { onIntent(.openBudgetItem($0)) },
-                    onClose: { onIntent(.dismissSheet) }
+                    onClose: { onIntent(.dismissSheet) },
+                    today: state.trip.flatMap { $0.phase() == .ongoing ? $0.today() : nil }
                 )
                 .fullHeightSheet()
             }
@@ -96,7 +94,7 @@ struct ExpenseTabScreen: View {
     }
 
     private func content(_ trip: Trip) -> some View {
-        ScreenBody {
+        ScreenBody(clearsFab: true) {
             TripStatusCards(state: state, onIntent: onIntent)
             SummaryCard(trip: trip, balances: state.balances, hasExpenses: !state.isEmpty)
             if let budget = state.plannedBudget {
@@ -106,7 +104,7 @@ struct ExpenseTabScreen: View {
             }
             if state.isEmpty {
                 EmptyState(
-                    illustration: Illustration(Icon.receipt, satellites: [Icon.coins, Icon.users]),
+                    illustration: Illustration(.emptyExpenses),
                     title: tr("ext_empty")
                 ) {
                     if state.canAddExpense { PrimaryButton(tr("ext_empty_add"), icon: Icon.add) { onIntent(.addExpense) } }
@@ -122,12 +120,17 @@ struct ExpenseTabScreen: View {
                 ExpenseListSection(state: state, onIntent: onIntent)
                 GroupedSection {
                     Button { onIntent(.openStats) } label: {
-                        ListRow(title: tr("ext_open_stats"), leadingIcon: Icon.chart, showsChevron: true)
+                        ListRow(title: tr("ext_open_stats"), leadingIcon: Icon.chart, leadingTile: true, showsChevron: true)
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
+    }
+
+    private var endConfirmMessage: String {
+        guard state.unsyncedCount > 0 else { return tr("ext_end_confirm_body") }
+        return tr("ext_end_confirm_body") + "\n\n" + tr("ext_end_confirm_unsynced", ["n": String(state.unsyncedCount)])
     }
 
     private func sheetBinding(_ sheet: ExpenseTabUiState.Sheet) -> Binding<Bool> {

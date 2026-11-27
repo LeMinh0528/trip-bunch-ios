@@ -38,18 +38,25 @@ struct ExpenseFormScreen: View {
     var body: some View {
         Group {
             switch state.phase {
-            case .loading: LoadingState().frame(maxHeight: .infinity, alignment: .top)
+            case .loading: LoadingState().frame(maxHeight: .infinity, alignment: .top).contentTray()
             case .unavailable:
                 EmptyState(
-                    illustration: Illustration(Icon.receipt), title: tr("exf_err_unavailable_title"),
+                    illustration: Illustration(.loadError), title: tr("exf_err_unavailable_title"),
                     message: tr("exf_err_unavailable_body")
                 ) { GhostButton(tr("action_back")) { onIntent(.close) } }
+                .frame(maxHeight: .infinity, alignment: .top)
+                .contentTray()
             case .content: form
             }
         }
-        .background(AppColor.background)
         .topBar(tr(state.isEdit ? "exf_title_edit" : "exf_title_add"))
         .closeButton { onIntent(.close) }
+        .tripDialog(isPresented: Binding(get: { state.isDiscardConfirmVisible }, set: { _ in })) {
+            .discardChanges(
+                title: tr(state.isEdit ? "form_discard_title_edit" : "exf_discard_title"),
+                onKeep: { onIntent(.cancelDiscard) }, onDiscard: { onIntent(.confirmDiscard) }
+            )
+        }
         .sheet(isPresented: sheet(.currency)) {
             CurrencyPickerSheet(
                 title: tr("exf_field_amount"), selected: state.currency,
@@ -65,10 +72,18 @@ struct ExpenseFormScreen: View {
             .fullHeightSheet()
         }
         .sheet(isPresented: sheet(.payer)) {
-            MemberPickerSheet(members: state.members, selected: state.payer) { onIntent(.setPayer($0)) }.shortSheet()
+            MemberPickerSheet(
+                title: tr(state.kind == .expense ? "exf_payers" : "exf_transfer_from"), members: state.members,
+                selected: state.payer, onSelect: { onIntent(.setPayer($0)) }, onClose: { onIntent(.dismissSheet) }
+            )
+            .fullHeightSheet()
         }
         .sheet(isPresented: sheet(.receiver)) {
-            MemberPickerSheet(members: state.members, selected: state.receiver) { onIntent(.setReceiver($0)) }.shortSheet()
+            MemberPickerSheet(
+                title: tr("exf_transfer_to"), members: state.members, selected: state.receiver,
+                onSelect: { onIntent(.setReceiver($0)) }, onClose: { onIntent(.dismissSheet) }
+            )
+            .fullHeightSheet()
         }
     }
 
@@ -121,16 +136,29 @@ private struct PeopleSection: View {
     let state: ExpenseFormUiState
     let onIntent: (ExpenseFormIntent) -> Void
 
+    @State private var isPickingDate = false
+
     var body: some View {
+        let timeZone = state.trip?.timeZone ?? .current
         GroupedSection {
-            DatePicker(
-                selection: Binding(get: { state.spentAt }, set: { onIntent(.setSpentAt($0)) }),
-                displayedComponents: [.date, .hourAndMinute]
-            ) {
-                Label(tr("exf_field_spent_at"), systemImage: Icon.calendar).typeStyle(.body)
+            // wireframe: list row "Ngày chi · 13/12 · 19:30"; the native picker opens in a sheet.
+            Button { isPickingDate = true } label: {
+                ListRow(title: tr("exf_field_spent_at"), value: DateText.dayMonthTime(state.spentAt, timeZone: timeZone),
+                        leadingIcon: Icon.calendar)
             }
-            .environment(\.timeZone, state.trip?.timeZone ?? .current)
-            .frame(minHeight: TouchTarget.row)
+            .buttonStyle(.plain)
+            .sheet(isPresented: $isPickingDate) {
+                DatePicker(
+                    tr("exf_field_spent_at"),
+                    selection: Binding(get: { state.spentAt }, set: { onIntent(.setSpentAt($0)) }),
+                    displayedComponents: [.date, .hourAndMinute]
+                )
+                .datePickerStyle(.graphical)
+                .environment(\.timeZone, timeZone)
+                .tint(AppColor.primary)
+                .padding(Spacing.lg)
+                .presentationDetents([.medium, .large])
+            }
             RowDivider()
             if state.kind == .expense {
                 pickerRow(tr("exf_payers"), icon: Icon.wallet, member: state.payer, sheet: .payer)
@@ -166,8 +194,28 @@ private struct PeopleSection: View {
     NavigationStack { ExpenseFormScreen(state: ExpenseFormPreviewData.customIncomplete, onIntent: { _ in }) }
 }
 
+#Preview("One person") {
+    NavigationStack { ExpenseFormScreen(state: ExpenseFormPreviewData.onePerson, onIntent: { _ in }) }
+}
+
+#Preview("Custom · percent") {
+    NavigationStack { ExpenseFormScreen(state: ExpenseFormPreviewData.percent, onIntent: { _ in }) }
+}
+
+#Preview("Custom · shares") {
+    NavigationStack { ExpenseFormScreen(state: ExpenseFormPreviewData.shares, onIntent: { _ in }) }
+}
+
+#Preview("Discard dialog") {
+    NavigationStack { ExpenseFormScreen(state: ExpenseFormPreviewData.discard, onIntent: { _ in }) }
+}
+
 #Preview("Transfer") {
     NavigationStack { ExpenseFormScreen(state: ExpenseFormPreviewData.transfer, onIntent: { _ in }) }
+}
+
+#Preview("Payer sheet") {
+    NavigationStack { ExpenseFormScreen(state: ExpenseFormPreviewData.payerSheet, onIntent: { _ in }) }
 }
 
 #Preview("Unavailable") {

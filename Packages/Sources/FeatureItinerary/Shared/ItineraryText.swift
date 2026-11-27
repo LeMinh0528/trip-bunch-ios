@@ -13,8 +13,9 @@ enum ItineraryText {
         return tr("iti_duration_hours_minutes", ["h": String(hours), "m": String(rest)])
     }
 
+    /// "Ngày n" (days have no title in the product).
     static func dayTitle(_ day: TripDay) -> String {
-        day.title?.isEmpty == false ? (day.title ?? "") : tr("iti_day_label", ["n": String(day.index)])
+        tr("iti_day_label", ["n": String(day.index)])
     }
 
     /// "Ngày 2 · T7 13/12".

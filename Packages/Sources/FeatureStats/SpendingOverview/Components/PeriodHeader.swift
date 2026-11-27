@@ -2,7 +2,7 @@ import DesignSystem
 import ExpenseDomain
 import SwiftUI
 
-/// Band controls of the Stats tab: Tuần / Tháng / Năm + "‹ label ›" stepper (› disabled at the current period;
+/// Header-band controls of the Stats tab: Tuần / Tháng / Năm + "‹ label ›" stepper (› disabled at the current period;
 /// tapping the label returns to the current period).
 struct PeriodHeader: View {
     let period: StatsPeriod
@@ -26,14 +26,14 @@ struct PeriodHeader: View {
                 BandIconButton(Icon.chevronLeft, accessibilityLabel: tr("spo_prev_period"), action: onPrevious)
                 Spacer()
                 Button(action: onCurrent) {
-                    Text(label).typeStyle(.bodyStrong).foregroundStyle(AppColor.onPrimary)
+                    Text(label).typeStyle(.titleMedium).foregroundStyle(AppColor.onSurface)
                 }
                 .buttonStyle(.plain)
                 Spacer()
                 BandIconButton(Icon.chevronRight, accessibilityLabel: tr("spo_next_period"), action: onNext)
                     .disabled(!canGoNext)
-                    .opacity(canGoNext ? 1 : 0.4)
             }
+            .padding(.horizontal, -Spacing.md)
         }
     }
 }
@@ -41,5 +41,5 @@ struct PeriodHeader: View {
 #Preview {
     PeriodHeader(period: .month, label: "Tháng 11/2026", canGoNext: false, onPeriod: { _ in }, onPrevious: {}, onNext: {}, onCurrent: {})
         .padding()
-        .background(AppColor.primary)
+        .background(AppColor.headerBand)
 }

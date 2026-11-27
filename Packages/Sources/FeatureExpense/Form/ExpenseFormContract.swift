@@ -58,6 +58,9 @@ struct ExpenseFormUiState: Equatable {
     var sheet: Sheet?
     var isSaving = false
     var preview = Preview()
+    /// Something was typed or changed since the form opened (closing then asks EXF-13).
+    var isDirty = false
+    var isDiscardConfirmVisible = false
 
     var base: CurrencyCode { trip?.baseCurrency ?? .vnd }
     var needsFx: Bool { currency != base }
@@ -69,6 +72,8 @@ enum ExpenseFormIntent {
     case setAmount(String)
     case setCurrency(CurrencyCode)
     case setFxRate(String)
+    /// The rate field gained / lost focus: losing it with no valid rate puts back the rate it had (FR-EXP-06).
+    case fxRateFocusChanged(Bool)
     case setCategory(ExpenseCategory)
     case setSpentAt(Date)
     case setPayer(MemberID)
@@ -83,6 +88,16 @@ enum ExpenseFormIntent {
     case dismissSheet
     case save
     case close
+    case confirmDiscard
+    case cancelDiscard
+
+    /// Intents that change the form (mark it dirty).
+    var editsForm: Bool {
+        switch self {
+        case .fxRateFocusChanged, .showSheet, .dismissSheet, .save, .close, .confirmDiscard, .cancelDiscard: false
+        default: true
+        }
+    }
 }
 
 enum ExpenseFormUiEffect: Sendable {

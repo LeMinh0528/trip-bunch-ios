@@ -24,6 +24,8 @@ public struct SnackbarMessage: Identifiable, Equatable {
 private struct SnackbarModifier: ViewModifier {
     @Binding var message: SnackbarMessage?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.rootBarHidden) private var barHidden
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .bottom) {
@@ -31,16 +33,25 @@ private struct SnackbarModifier: ViewModifier {
                 SnackbarView(message: message) { self.message = nil }
                     .padding(.horizontal, Spacing.lg)
                     .padding(.bottom, Spacing.lg)
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    // Root screens: follows the navigation bar like the FAB (bar top + 16; bar hidden: inset + 16).
+                    .offset(y: barHidden && !reduceMotion ? RootNavigationBar.clearance : 0)
+                    // In: slide up + fade, medium2 emphasized decelerate; out: fade short3 standard accelerate.
+                    .transition(.asymmetric(
+                        insertion: reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity),
+                        removal: .opacity.animation(Motion.exit(reduceMotion: reduceMotion))
+                    ))
                     .task(id: message.id) {
                         UIAccessibility.post(notification: .announcement, argument: message.text)
-                        // E3 snackbars hide after 8 s (09-errors).
-                        try? await Task.sleep(nanoseconds: 8_000_000_000)
+                        // `motion.snackbarTimeout`: 4 s, 10 s with an action; never while VoiceOver is on.
+                        guard !voiceOver else { return }
+                        let timeout = message.action == nil
+                            ? Tokens.Motion.SnackbarTimeout.default : Tokens.Motion.SnackbarTimeout.withAction
+                        try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
                         if self.message?.id == message.id { self.message = nil }
                     }
             }
         }
-        .animation(Motion.standard(reduceMotion: reduceMotion), value: message)
+        .animation(Motion.enter(reduceMotion: reduceMotion), value: message)
     }
 }
 
@@ -50,23 +61,26 @@ private struct SnackbarView: View {
 
     var body: some View {
         HStack(spacing: Spacing.md) {
-            Image(systemName: message.style == .error ? Icon.alert : Icon.sync)
-            Text(message.text).typeStyle(.caption).frame(maxWidth: .infinity, alignment: .leading)
+            // Error icon `inverseError` (light #FFB4AB, dark #BA1A1A on the light inverse surface); info inverse-primary.
+            Image(systemName: message.style == .error ? Icon.alert : Icon.sync).font(.system(size: ComponentSize.iconSmall))
+                .foregroundStyle(message.style == .error ? AppColor.snackbarAlert : AppColor.inversePrimary)
+            Text(message.text).typeStyle(.bodyMedium).frame(maxWidth: .infinity, alignment: .leading)
             if let title = message.actionTitle, let action = message.action {
                 Button(title) {
                     dismiss()
                     action()
                 }
-                .typeStyle(.label)
-                .foregroundStyle(AppColor.primaryContainer)
+                .typeStyle(.labelLarge)
+                .foregroundStyle(AppColor.inversePrimary)
                 .frame(minHeight: TouchTarget.minimum)
             }
         }
-        .padding(.horizontal, Spacing.md)
-        .padding(.vertical, Spacing.sm)
-        .foregroundStyle(Color.white)
-        .background(AppColor.onSurface, in: RoundedRectangle(cornerRadius: Radius.md))
-        .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
+        .padding(.leading, Spacing.lg)
+        .padding(.trailing, Spacing.sm)
+        .frame(minHeight: 48)
+        .foregroundStyle(AppColor.inverseOnSurface)
+        .background(AppColor.inverseSurface, in: RoundedRectangle(cornerRadius: Radius.extraSmall))
+        .elevation(.level3)
     }
 }
 

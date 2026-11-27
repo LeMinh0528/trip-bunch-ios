@@ -163,13 +163,13 @@ final class TripSettingsViewModel: ObservableObject {
                 try await work()
                 onSuccess(self)
             } catch let error as AppError where error.code == .invalidTransition {
-                state.explain = TripSettingsExplain(title: tr("err_trip_changed_title"), message: tr("err_trip_changed_unknown"))
+                state.explain = TripSettingsExplain(title: tr("err_trip_changed_title"), message: tr("err_trip_changed_unknown"), art: "dialog-trip-changed")
             } catch let error as AppError where error.code == .memberHasBalance {
                 let amount = error.details["amount"] ?? ""
                 let owed = error.details["direction"] == "owed"
                 state.explain = TripSettingsExplain(
                     title: tr("tse_leave"), message: tr(owed ? "tse_err_leave_owed" : "tse_err_leave_owes", ["amount": amount]),
-                    showsBalanceAction: true
+                    showsBalanceAction: true, art: "dialog-balance"
                 )
             } catch let error as AppError where error.code == .forbidden {
                 state.explain = TripSettingsExplain(title: tr("err_not_owner_title"), message: tr("err_not_owner_body"))

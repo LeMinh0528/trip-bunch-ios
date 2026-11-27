@@ -1,5 +1,7 @@
-/// SF Symbols standing in for the Lucide set of the wireframes (design-system README §4: iOS uses SF Symbols).
-/// Names are semantic so screens never hard-code symbol strings.
+/// Icon keys → SF Symbols. The wireframes use Material Symbols Rounded; on iOS the design-system README §4 maps every
+/// key to SF Symbols (native weights, Dynamic Type, VoiceOver, `.fill` variants for the selected state — the
+/// Material variable font is 15 MB and needs CoreText variation axes for FILL). Names are semantic so screens never
+/// hard-code symbol strings. Selected states (navigation bar, category tiles, favourite) use the `…Filled` keys.
 public enum Icon {
     public static let back = "chevron.left"
     public static let close = "xmark"
@@ -40,6 +42,8 @@ public enum Icon {
     public static let wallet = "creditcard"
     public static let theme = "circle.lefthalf.filled"
     public static let themeSystem = "iphone"
+    public static let smartphone = "iphone"
+    public static let shieldCheck = "checkmark.shield"
     public static let themeLight = "sun.max"
     public static let themeDark = "moon"
     public static let mail = "envelope"
@@ -51,6 +55,7 @@ public enum Icon {
     public static let userSettings = "person.crop.circle.badge.checkmark"
     public static let pin = "mappin"
     public static let clock = "clock"
+    public static let hourglass = "hourglass"
     public static let map = "map"
     public static let heart = "heart"
     public static let heartFilled = "heart.fill"
@@ -84,4 +89,22 @@ public enum Icon {
     public static let planeDeparture = "airplane.departure"
     public static let plane = "airplane"
     public static let note = "doc.text"
+    public static let homeFilled = "house.fill"
+    public static let statsFilled = "chart.bar.fill"
+    public static let settingsFilled = "gearshape.fill"
+    public static let shield = "shield"
+    public static let shieldFilled = "shield.fill"
+    public static let walletFilled = "creditcard.fill"
+    public static let group = "person.3"
+    public static let ticket = "ticket"
+    public static let sparkles = "sparkles"
+    public static let arrowUp = "arrow.up"
+    public static let arrowDown = "arrow.down"
+    public static let expand = "chevron.down"
+    public static let favoriteBadge = "heart.fill"
+    public static let receiptLong = "doc.plaintext"
+    public static let mapFilled = "map.fill"
+    public static let qrScanner = "qrcode.viewfinder"
+    public static let linkAdd = "link.badge.plus"
+    public static let tripAdd = "plus.circle"
 }

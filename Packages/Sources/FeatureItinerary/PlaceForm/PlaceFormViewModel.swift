@@ -26,6 +26,7 @@ final class PlaceFormViewModel: ObservableObject {
             }
             state.trip = snapshot.trip
             state.days = snapshot.overview.days.map(\.day)
+            state.places = snapshot.places
             if state.phase == .loading { prefill(snapshot) }
         }
     }
@@ -36,7 +37,9 @@ final class PlaceFormViewModel: ObservableObject {
         case .create(let dayId, let startMinute):
             // Participants always add to the Wishlist (FR-MAP-08).
             state.target = snapshot.trip.isOwner ? dayId : nil
-            state.startMinute = state.target == nil ? nil : startMinute
+            state.startMinute = startMinute
+            state.durationMinutes = 60
+            state.initialDraft = state.draft
             state.phase = .content
         case .edit(let id):
             guard let place = snapshot.places.first(where: { $0.id == id }) else {
@@ -52,7 +55,7 @@ final class PlaceFormViewModel: ObservableObject {
             state.address = place.address ?? ""
             state.category = place.category
             state.startMinute = place.startMinute
-            state.durationMinutes = place.durationMinutes
+            state.durationMinutes = place.kind == .place ? place.durationMinutes ?? 60 : nil
             state.costs = place.estimatedCosts.map { cost in
                 CostLineInput(
                     label: cost.label ?? "",
@@ -70,7 +73,6 @@ final class PlaceFormViewModel: ObservableObject {
         case .setKind(let kind): setKind(kind)
         case .setTarget(let day):
             state.target = state.isBudgetItem ? (day ?? state.days.first?.id) : day
-            if day == nil { state.startMinute = nil }
         case .setName(let text): state.name = text
         case .setNote(let text): state.note = text
         case .setURL(let text): state.url = text
@@ -80,8 +82,14 @@ final class PlaceFormViewModel: ObservableObject {
             state.isCategorySheetOpen = false
         case .openCategorySheet: state.isCategorySheetOpen = true
         case .closeCategorySheet: state.isCategorySheetOpen = false
-        case .setStartMinute(let minute): state.startMinute = minute
-        case .setDuration(let minutes): state.durationMinutes = minutes
+        case .setStartMinute(let minute):
+            state.startMinute = minute
+            state.timeSheet = nil
+        case .setDuration(let minutes):
+            state.durationMinutes = minutes
+            state.timeSheet = nil
+        case .openTimeSheet(let sheet): state.timeSheet = sheet
+        case .closeTimeSheet: state.timeSheet = nil
         case .addCost:
             if state.costs.count < 20 { state.costs.append(CostLineInput(currency: state.baseCurrency)) }
         case .removeCost(let id): state.costs.removeAll { $0.id == id }
@@ -94,7 +102,12 @@ final class PlaceFormViewModel: ObservableObject {
             state.currencyPickerLine = nil
         case .closeCurrency: state.currencyPickerLine = nil
         case .save: save()
-        case .close: effects.send(.close)
+        case .close:
+            if state.isDirty { state.isDiscardConfirmVisible = true } else { effects.send(.close) }
+        case .confirmDiscard:
+            state.isDiscardConfirmVisible = false
+            effects.send(.close)
+        case .cancelDiscard: state.isDiscardConfirmVisible = false
         case .requestDelete: state.isConfirmingDelete = true
         case .cancelDelete: state.isConfirmingDelete = false
         case .confirmDelete: delete()

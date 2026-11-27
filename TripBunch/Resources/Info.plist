@@ -9,5 +9,16 @@
 		<string>vi</string>
 		<string>en</string>
 	</array>
+	<key>TBEnvironment</key>
+	<string>$(TB_ENVIRONMENT)</string>
+	<key>TBApiBaseURL</key>
+	<string>$(API_BASE_URL)</string>
+	<key>TBWebBaseURL</key>
+	<string>$(WEB_BASE_URL)</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

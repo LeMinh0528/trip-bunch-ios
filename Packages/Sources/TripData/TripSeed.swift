@@ -6,8 +6,8 @@ import TripDomain
 enum TripSeed {
     typealias Seed = PlaceholderSeed
 
-    static func trips() -> [Trip] {
-        let link = { (token: String) in URL(string: "https://tripbunchapp.com/i/\(token)") }
+    static func trips(webBaseURL: URL) -> [Trip] {
+        let link = { (token: String) in webBaseURL.appending(path: "i/\(token)") }
         return [
             Trip(
                 id: Seed.DaLat.trip, title: "Đà Lạt cuối tuần", description: "Tập trung 6h sáng ở bến xe Miền Đông. Mang áo ấm!",

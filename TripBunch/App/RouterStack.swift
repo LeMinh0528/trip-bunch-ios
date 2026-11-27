@@ -11,7 +11,8 @@ struct RouterStack: View {
 
     var body: some View {
         NavigationStack(path: $router.path) {
-            root.navigationDestination(for: AppRoute.self) { navigator.view($0, router: router) }
+            // `.editor`: pushed screens show the back arrow without the previous title (wireframe `.bar`).
+            root.navigationDestination(for: AppRoute.self) { navigator.view($0, router: router).toolbarRole(.editor) }
         }
         .sheet(item: $router.sheet, onDismiss: { router.runModalDismissAction() }) { item in
             ModalContent(item: item, navigator: navigator).fullHeightSheet()

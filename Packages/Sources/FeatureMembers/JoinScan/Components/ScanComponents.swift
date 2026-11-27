@@ -19,14 +19,14 @@ struct ScanWindow: View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height) * 0.7
             ZStack {
-                Color.black.opacity(0.55)
+                AppColor.scrim.opacity(0.55)
                     .mask {
                         Rectangle()
                             .overlay(RoundedRectangle(cornerRadius: Radius.lg).frame(width: side, height: side).blendMode(.destinationOut))
                             .compositingGroup()
                     }
                 RoundedRectangle(cornerRadius: Radius.lg)
-                    .stroke(Color.white, lineWidth: 3)
+                    .stroke(AppColor.onSurface, lineWidth: 3)
                     .frame(width: side, height: side)
             }
         }
@@ -38,10 +38,10 @@ struct ScanWindow: View {
 private struct PickImageLabel: View {
     var body: some View {
         Label(tr("jsc_pick_image"), systemImage: Icon.photos)
-            .typeStyle(.bodyStrong)
-            .frame(maxWidth: .infinity, minHeight: TouchTarget.minimum)
-            .foregroundStyle(Color.white)
-            .background(Color.white.opacity(0.16), in: RoundedRectangle(cornerRadius: Radius.md))
+            .typeStyle(.labelLarge)
+            .frame(maxWidth: .infinity, minHeight: ComponentSize.buttonMedium)
+            .foregroundStyle(AppColor.onSurface)
+            .background(AppColor.onSurface.opacity(0.16), in: Capsule())
     }
 }
 
