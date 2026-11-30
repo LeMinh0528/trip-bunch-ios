@@ -1,7 +1,7 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import Foundation
+import Presentation
 import TripDomain
 
 @MainActor
@@ -9,16 +9,25 @@ final class JoinTripViewModel: ObservableObject {
     @Published private(set) var state = JoinTripUiState()
     let effects = EffectQueue<JoinTripUiEffect>()
     private let token: String
-    private let deps: MembersDependencies
+    private let connectivity: any Connectivity
+    private let previewJoin: PreviewJoinUseCase
+    private let sendJoinRequest: SendJoinRequestUseCase
+    private let cancelJoinRequest: CancelJoinRequestUseCase
 
-    init(token: String, dependencies: MembersDependencies) {
+    init(
+        token: String, connectivity: any Connectivity, previewJoin: PreviewJoinUseCase,
+        sendJoinRequest: SendJoinRequestUseCase, cancelJoinRequest: CancelJoinRequestUseCase
+    ) {
         self.token = token
-        deps = dependencies
+        self.connectivity = connectivity
+        self.previewJoin = previewJoin
+        self.sendJoinRequest = sendJoinRequest
+        self.cancelJoinRequest = cancelJoinRequest
         if !JoinTokenFormat.isValid(token) { state.phase = .invalidLink }
     }
 
     func observe() async {
-        for await isOnline in deps.connectivity.observeIsOnline() {
+        for await isOnline in connectivity.observeIsOnline() {
             state.isOnline = isOnline
             switch state.phase {
             case .loading, .loadError: await load()
@@ -44,7 +53,6 @@ final class JoinTripViewModel: ObservableObject {
         case .close: effects.send(.close)
         case .goHome: effects.send(.goHome)
         case .scanAnother: effects.send(.scan)
-        case .dismissTakenDialog: state.takenName = nil
         }
     }
 
@@ -55,7 +63,7 @@ final class JoinTripViewModel: ObservableObject {
             return
         }
         do {
-            let preview = try await deps.previewJoin(token: token)
+            let preview = try await previewJoin(token: token)
             state.preview = preview
             if preview.alreadyMember || preview.myRequest?.status == .approved {
                 effects.send(.openTrip(preview.tripId))
@@ -71,6 +79,8 @@ final class JoinTripViewModel: ObservableObject {
             }
         } catch let error as AppError where error.code == .gone || error.code == .notFound {
             state.phase = .invalidLink
+        } catch is CancellationError {
+            return  // screen closed (`.task` cancelled)
         } catch {
             if state.preview == nil { state.phase = .loadError(offline: ErrorText.isOffline(error)) }
         }
@@ -83,12 +93,15 @@ final class JoinTripViewModel: ObservableObject {
         Task {
             defer { state.isSubmitting = false }
             do {
-                let request = try await deps.sendJoinRequest(preview, selection: selection)
+                let request = try await sendJoinRequest(preview, selection: selection)
                 state.phase = .pending(request)
             } catch let error as AppError where error.code == .nameTaken || error.code == .validation {
                 state.newNameError = tr("join_error_name_taken")
             } catch let error as AppError where error.code == .placeholderTaken {
-                state.takenName = preview.unclaimedPlaceholders.first { $0.id == state.selected }?.displayName ?? ""
+                let name = preview.unclaimedPlaceholders.first { $0.id == state.selected }?.displayName ?? ""
+                effects.send(.rule(
+                    title: tr("join_error_placeholder_taken", ["name": name]), message: tr("join_err_placeholder_taken_body")
+                ))
                 state.selected = nil
                 await load()
             } catch {
@@ -107,7 +120,7 @@ final class JoinTripViewModel: ObservableObject {
         Task {
             defer { state.isSubmitting = false }
             do {
-                try await deps.cancelJoinRequest(request.id)
+                try await cancelJoinRequest(request.id)
                 state.phase = .choose
             } catch {
                 effects.send(.snackbar(ErrorText.e3(tr("join_err_cancel"), error: error), retry: .cancelRequest))

@@ -52,3 +52,5 @@ GoogleService-Info.plist
 
 # Per-developer build overrides (e.g. local backend URL) — see TripBunch/Configuration/Local.xcconfig.example
 TripBunch/Configuration/Local.xcconfig
+
+__pycache__/

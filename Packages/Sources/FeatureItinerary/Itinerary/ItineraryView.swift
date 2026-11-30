@@ -47,7 +47,6 @@ struct ItineraryScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(AppColor.contentTray)
         .overlay(alignment: .bottomTrailing) {
             if state.phase == .content && state.canAdd {
                 ExtendedFab(tr("iti_fab_add")) { onIntent(.addItem) }.padding(Spacing.lg)
@@ -79,7 +78,7 @@ struct ItineraryScreen: View {
                 subtitle: tr("iti_trip_row_summary", [
                     "n": String(plan.timeline.placeCount), "budget": ItineraryText.money(plan.budgetBase, currency),
                 ]),
-                timed: PlaceListSheet.timed(plan.timeline), untimed: plan.timeline.untimed, currency: currency,
+                timed: plan.timeline.timed, untimed: plan.timeline.untimed, currency: currency,
                 canEdit: state.permissions?.canEditItinerary == true,
                 placeTotal: { state.snapshot?.totalBase(of: $0) }, onClose: { onIntent(.dismissDaySheet) },
                 onOpenTimeline: { onIntent(.selectDay(plan.id)) }, onIntent: onIntent
@@ -93,11 +92,14 @@ struct ItineraryScreen: View {
     private func content(_ overview: ItineraryOverview) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.sm) {
-                SegmentedControl(
-                    options: [tr("iti_view_day"), tr("iti_view_trip")],
-                    selection: Binding(get: { state.viewMode.rawValue },
-                                       set: { onIntent(.selectMode(ItineraryViewMode(rawValue: $0) ?? .day)) })
-                )
+                // No dates: no Theo ngày / Toàn chuyến switch, day strip or time axis (wireframe 04 "chưa có ngày").
+                if state.hasDates {
+                    SegmentedControl(
+                        options: [tr("iti_view_day"), tr("iti_view_trip")],
+                        selection: Binding(get: { state.viewMode.rawValue },
+                                           set: { onIntent(.selectMode(ItineraryViewMode(rawValue: $0) ?? .day)) })
+                    )
+                }
                 if state.viewMode == .trip || !state.hasDates {
                     BudgetLine(budget: overview.budget)
                     WishlistEntryCard(count: state.wishlistCount, tripTotal: nil) { onIntent(.openWishlist) }
@@ -110,7 +112,10 @@ struct ItineraryScreen: View {
                     MissingFxNote(budget: overview.budget)
                 }
                 if !state.hasDates {
-                    NoDatesCard(isOwner: overview.permissions.canEditItinerary) { onIntent(.setDate) }
+                    let isOwner = overview.permissions.canEditItinerary
+                    NoDatesCard(isOwner: isOwner) { onIntent(.setDate) }
+                    // Still "Chưa có hoạt động nào": without days nothing is on the itinerary yet.
+                    EmptyDay(isOwner: isOwner, illustrationScale: isOwner ? 80.0 / 136 : 104.0 / 136)
                 } else if state.viewMode == .trip {
                     TripOverviewList(
                         days: overview.days, currency: overview.trip.baseCurrency, canAddDay: state.canAddDay,
@@ -137,7 +142,7 @@ struct ItineraryScreen: View {
         if let plan = state.selectedDay {
             DayHeader(plan: plan, currency: overview.trip.baseCurrency, canEdit: canEdit, onIntent: onIntent)
             if plan.timeline.placeCount == 0 {
-                EmptyDay(isOwner: canEdit, onAdd: { onIntent(.addItem) })
+                EmptyDay(isOwner: canEdit, illustrationScale: canEdit ? 104.0 / 136 : 1)
             } else {
                 if !plan.timeline.untimed.isEmpty {
                     UntimedTray(places: plan.timeline.untimed, canEdit: canEdit, onIntent: onIntent)
@@ -228,27 +233,40 @@ private struct WishlistEntryCard: View {
     }
 }
 
+/// "Chưa có ngày đi" (wireframe `.card.nodate`): one row in a white card, art | title + line | owner's tonal
+/// "Đặt ngày" (→ SCR-004 edit). Member: calendar + × art, no button.
 private struct NoDatesCard: View {
     let isOwner: Bool
     let onSetDate: () -> Void
     var body: some View {
-        PromptCard(icon: Icon.calendar, title: tr("iti_no_date_title"), message: isOwner ? nil : tr("iti_no_date_participant")) {
-            if isOwner { PrimaryButton(tr("iti_set_date"), icon: Icon.calendar, action: onSetDate) }
+        Card(padding: Spacing.md) {
+            HStack(spacing: 10) {
+                Illustration(isOwner ? .noDatesOwner : .noDatesMember, scale: isOwner ? 40.0 / 44 : 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr(isOwner ? "iti_no_date_title" : "iti_no_date_participant"))
+                        .typeFace(.titleCard, size: 15, lineHeight: 20).foregroundStyle(AppColor.onSurface)
+                    Text(tr(isOwner ? "iti_no_date_body" : "iti_no_date_participant_body"))
+                        .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if isOwner { SmallButton(tr("iti_set_date"), action: onSetDate) }
+            }
         }
     }
 }
 
+/// "Chưa có hoạt động nào", no button: the owner adds with the FAB "+ Thêm" (one add entry per screen).
+/// `illustrationScale`: smaller art on screens with the FAB / the no-dates card (wireframe 104×89, 80×68).
 private struct EmptyDay: View {
     let isOwner: Bool
-    let onAdd: () -> Void
+    let illustrationScale: CGFloat
     var body: some View {
         EmptyState(
-            illustration: Illustration(.emptyItinerary),
-            title: tr("iti_empty_title"),
-            message: isOwner ? tr("iti_empty_body") : tr("iti_empty_participant")
-        ) {
-            if isOwner { PrimaryButton(tr("iti_empty_add"), icon: Icon.add, action: onAdd) }
-        }
+            illustration: Illustration(.emptyItinerary, scale: illustrationScale),
+            title: tr(isOwner ? "iti_empty_title" : "iti_empty_participant"),
+            message: tr(isOwner ? "iti_empty_body" : "iti_empty_participant_body")
+        )
     }
 }
 

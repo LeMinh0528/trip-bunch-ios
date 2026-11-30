@@ -58,9 +58,6 @@ public enum AppColor {
     /// Shadow tone of the navigation bar: deep teal `#00282C` (dark: black).
     static let navigationBarShadow = dynamic(0x00282C, 0x000000)
 
-    /// Snackbar error icon on the inverse surface (`inverseError`).
-    public static let snackbarAlert = inverseError
-
     /// `color.trip.*` (proposal values); graphite and slate are lifted in dark (`trip.dark`).
     public static func trip(_ key: TripTint) -> Color { dynamic(key.hex, key.darkHex) }
 

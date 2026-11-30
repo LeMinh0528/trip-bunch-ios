@@ -14,6 +14,8 @@ struct ExpenseTabUiState: Equatable {
     var expenses: [Expense] = []
     var balances: TripBalances?
     var plannedBudget: PlannedBudget?
+    /// "Khoản dự kiến" sheet of the whole trip, built with `plannedBudget` and `trip`.
+    var plannedBudgetSheet: PlannedBudgetSheetState?
     var filter = ExpenseFilter()
     var isOnline = true
     var showEndConfirm = false
@@ -27,12 +29,9 @@ struct ExpenseTabUiState: Equatable {
     var base: CurrencyCode { trip?.baseCurrency ?? .vnd }
 
     /// Owner, planning/ongoing, not archived (SCR-010 §1.1).
-    var canEndTrip: Bool {
-        guard let trip else { return false }
-        return trip.isOwner && !trip.isArchived && (trip.status == .planning || trip.status == .ongoing)
-    }
+    var canEndTrip: Bool { trip?.canEnd ?? false }
 
-    var canAddExpense: Bool { trip.map(ExpensePermissions.canAdd) ?? false }
+    var canAddExpense: Bool { trip.map(ExpensePermissions.canAddExpense) ?? false }
 
     /// No expense yet (the plan is then empty too).
     var isEmpty: Bool { expenses.isEmpty }
@@ -45,10 +44,28 @@ struct ExpenseTabUiState: Equatable {
         return filter.apply(expenses, me: me)
     }
 
+    /// "Mọi khoản chi" after the filters, grouped by day in the trip timezone, newest day first.
+    var expenseDays: [ExpenseDayGroup] {
+        guard let trip else { return [] }
+        let grouped = Dictionary(grouping: filteredExpenses) { LocalDate($0.spentAt, in: trip.timeZone) }
+        let today = trip.today()
+        return grouped.keys.sorted(by: >).map { date in
+            ExpenseDayGroup(date: date, title: ExpenseText.dayTitle(date, today: today), items: grouped[date] ?? [])
+        }
+    }
+
     func canMark(_ row: PlanRow) -> Bool {
         guard let trip else { return false }
         return SettlementPermissions.canMark(row, trip: trip, members: members)
     }
+}
+
+struct ExpenseDayGroup: Identifiable, Equatable {
+    let date: LocalDate
+    /// "Hôm nay · 13/12", "Hôm qua · 12/12", else "T6 11/12".
+    let title: String
+    let items: [Expense]
+    var id: LocalDate { date }
 }
 
 enum ExpenseTabIntent {

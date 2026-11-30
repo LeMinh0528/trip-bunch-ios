@@ -7,9 +7,8 @@ import SwiftUI
 /// Total vs planned budget, by category (meters + %), by day (bar chart), by member — `kind = expense` only.
 struct StatsCharts: View {
     let stats: ExpenseStats
-    /// Trip dates: "Theo ngày" has one bar per trip day (0đ days included), widened to any expense outside them.
-    let tripStart: LocalDate?
-    let tripEnd: LocalDate?
+    /// "Theo ngày": one bar per trip day (0đ days included), widened to any expense outside them, and the average.
+    let daily: DailySpending
 
     var body: some View {
         // wireframe SCR-013 (Round 27): total card, then three blocks, each a header outside + one card (as SCR-026).
@@ -38,7 +37,7 @@ struct StatsCharts: View {
                             Spacer(minLength: Spacing.sm)
                             Text(tr("sta_percent", [
                                 "amount": MoneyFormat.string(Money(line.amountBase, base)),
-                                "percent": String(percent(line.amountBase)),
+                                "percent": String(stats.percent(of: line.amountBase)),
                             ]))
                             .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
                         }
@@ -51,7 +50,7 @@ struct StatsCharts: View {
         SectionHeader(tr("sta_by_day"))
         Card {
             VStack(alignment: .leading, spacing: Spacing.md) {
-                let days = days
+                let days = daily.days
                 BarChart(bars: days.enumerated().map { index, day in
                     let date = DateText.dayMonth(day.date)
                     let amount = MoneyFormat.string(Money(day.amountBase, base))
@@ -63,7 +62,7 @@ struct StatsCharts: View {
                         accessibilityLabel: day.amountBase > 0 ? tr("sta_day_a11y", dayNumber) : tr("sta_day_a11y_none", dayNumber)
                     )
                 })
-                Text(tr("sta_day_avg", ["n": String(days.count), "amount": MoneyFormat.string(Money(average(days.count), base))]))
+                Text(tr("sta_day_avg", ["n": String(days.count), "amount": MoneyFormat.string(Money(daily.average, base))]))
                     .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
             }
         }
@@ -82,33 +81,12 @@ struct StatsCharts: View {
         }
     }
 
-    /// Every day from the first to the last of trip dates ∪ expense days, 0 where nothing was spent.
-    private var days: [ExpenseStats.DayTotal] {
-        let spent = Dictionary(stats.byDay.map { ($0.date, $0.amountBase) }, uniquingKeysWith: +)
-        let dates = stats.byDay.map(\.date) + [tripStart, tripEnd].compactMap { $0 }
-        guard let first = dates.min(), let last = dates.max() else { return [] }
-        return (0...first.days(until: last)).map { offset in
-            let date = first.adding(days: offset)
-            return ExpenseStats.DayTotal(date: date, amountBase: spent[date] ?? 0)
-        }
-    }
-
     /// Axis labels: every day up to 7; then first, last and every 4th (8–14 days) / 7th day, dropping the one that
     /// would crowd the last label.
     static func labelsAxis(_ index: Int, count: Int) -> Bool {
         guard count > 7, index != count - 1 else { return true }
         let step = count <= 14 ? 4 : 7
         return index % step == 0 && count - 1 - index >= (step + 1) / 2
-    }
-
-    /// Total / days, rounded half up to the base currency's minor unit (amounts are minor units).
-    private func average(_ days: Int) -> Int64 {
-        days > 0 ? (stats.totalSpent * 2 + Int64(days)) / (Int64(days) * 2) : 0
-    }
-
-    /// Whole percent, integer math.
-    private func percent(_ amount: Int64) -> Int64 {
-        stats.totalSpent > 0 ? amount * 100 / stats.totalSpent : 0
     }
 }
 

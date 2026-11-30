@@ -20,8 +20,6 @@ struct JoinTripUiState: Equatable {
     var newNameError: String?
     var isSubmitting = false
     var isOnline = true
-    /// E4 PLACEHOLDER_TAKEN: the name that was just claimed by someone else.
-    var takenName: String?
 
     var ownerName: String { preview?.ownerName ?? "" }
 
@@ -42,11 +40,12 @@ enum JoinTripIntent: Sendable {
     case close
     case goHome
     case scanAnother
-    case dismissTakenDialog
 }
 
 enum JoinTripUiEffect: Sendable {
     case snackbar(String, retry: JoinTripIntent?)
+    /// E4 rule snackbar (PLACEHOLDER_TAKEN: the name was just claimed by someone else).
+    case rule(title: String, message: String)
     case openTrip(TripID)
     case close
     case goHome

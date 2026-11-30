@@ -1,9 +1,9 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import ExpenseDomain
 import Foundation
 import Money
+import Presentation
 import TripDomain
 
 @MainActor
@@ -15,42 +15,54 @@ final class ExpenseFormViewModel: ObservableObject {
     private let tripId: TripID
     private let expenseId: ExpenseID?
     private let prefill: ExpensePrefill?
-    private let deps: ExpenseDependencies
+    private let observeTripMembers: ObserveTripMembersUseCase
+    private let trips: any TripRepository
+    private let expenses: any ExpenseRepository
+    private let resolveFxRate: ResolveDefaultFxRateUseCase
+    private let saveExpense: SaveExpenseUseCase
     private var existing: Expense?
     private var tripRates: [FxRate] = []
     /// Rate, source and staleness when the rate field got focus, restored if it loses focus with no valid rate.
     private var fxBeforeEdit: (text: String, source: FxSource, isStale: Bool)?
 
-    init(tripId: TripID, expenseId: ExpenseID?, prefill: ExpensePrefill?, dependencies: ExpenseDependencies) {
+    init(
+        tripId: TripID, expenseId: ExpenseID?, prefill: ExpensePrefill?,
+        observeTripMembers: ObserveTripMembersUseCase, trips: any TripRepository,
+        expenses: any ExpenseRepository, resolveFxRate: ResolveDefaultFxRateUseCase, saveExpense: SaveExpenseUseCase
+    ) {
         self.tripId = tripId
         self.expenseId = expenseId
         self.prefill = prefill
-        deps = dependencies
+        self.observeTripMembers = observeTripMembers
+        self.trips = trips
+        self.expenses = expenses
+        self.resolveFxRate = resolveFxRate
+        self.saveExpense = saveExpense
         state.isEdit = expenseId != nil
     }
 
     /// Loads once (the draft must not be overwritten while typing), then keeps fx rates fresh.
     func observe() async {
         if state.phase == .loading { await load() }
-        for await rates in deps.trips.observeFxRates(tripId) {
+        for await rates in trips.observeFxRates(tripId) {
             tripRates = rates
             if state.phase == .content, state.fxRateText.isEmpty { applyFxDefault() }
         }
     }
 
     private func load() async {
-        var first: (Trip?, [TripMember])?
-        for await value in combineLatest(deps.trips.observeTrip(tripId), deps.members.observeMembers(tripId)) {
+        var first: TripMembers?
+        for await value in observeTripMembers(tripId) {
             first = value
             break
         }
-        guard let trip = first?.0, let members = first?.1 else {
+        guard let trip = first?.trip, let members = first?.members else {
             state.phase = .unavailable
             return
         }
         var expense: Expense?
         if let expenseId {
-            for await value in deps.expenses.observeExpense(expenseId) {
+            for await value in expenses.observeExpense(expenseId) {
                 expense = value
                 break
             }
@@ -147,21 +159,21 @@ final class ExpenseFormViewModel: ObservableObject {
             state.fxSource = .sameCurrency
             return
         }
-        if let rate = tripRates.first(where: { $0.currency == state.currency }) {
-            state.fxRateText = rate.rateToBase.description
-            state.fxSource = .trip
-            recompute()
-            return
-        }
         state.fxSource = .manual
         let currency = state.currency
-        let base = state.base
+        let today = LocalDate(Date(), in: state.trip?.timeZone ?? .current)
         Task {
-            guard let reference = try? await deps.referenceRate(currency, base: base),
-                  state.currency == currency, state.fxRateText.isEmpty else { return }
-            state.fxRateText = reference.rate.description
-            state.fxSource = .reference(reference.asOf)
-            state.fxIsStale = reference.asOf.days(until: LocalDate(Date(), in: state.trip?.timeZone ?? .current)) > 7
+            let resolved = await resolveFxRate(currency, base: state.base, tripRates: tripRates, today: today)
+            guard let resolved, state.currency == currency, state.fxRateText.isEmpty else { return }
+            switch resolved {
+            case .tripRate(let rate):
+                state.fxRateText = rate.description
+                state.fxSource = .trip
+            case .reference(let rate, let asOf, let isStale):
+                state.fxRateText = rate.description
+                state.fxSource = .reference(asOf)
+                state.fxIsStale = isStale
+            }
             recompute()
         }
     }
@@ -182,7 +194,7 @@ final class ExpenseFormViewModel: ObservableObject {
         let existing = existing
         Task {
             do {
-                try await deps.saveExpense(trip: trip, existing: existing, draft: draft)
+                try await saveExpense(trip: trip, existing: existing, draft: draft)
                 effects.send(.close)
             } catch let error as AppError where error.code == .tripLocked {
                 effects.send(.snackbar(tr("err_trip_locked_body")))

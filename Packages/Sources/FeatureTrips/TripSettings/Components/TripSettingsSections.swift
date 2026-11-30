@@ -76,7 +76,7 @@ struct FxRatesSection: View {
 
     var body: some View {
         SectionHeader(tr("tse_fx_rates")) {
-            if state.isOwner && !trip.lockState.isReadOnly {
+            if state.canEditTrip {
                 SmallButton(tr("tse_fx_add"), icon: Icon.add) { onIntent(.addRateTapped) }.disabled(!state.canAct)
             }
         }
@@ -88,7 +88,7 @@ struct FxRatesSection: View {
                     if rate.currency != state.rates.first?.currency { RowDivider() }
                     Button { onIntent(.editRateTapped(rate.currency)) } label: { row(rate) }
                         .buttonStyle(.plain)
-                        .disabled(!state.isOwner || !state.canAct || trip.lockState.isReadOnly)
+                        .disabled(!state.canEditTrip || !state.canAct)
                 }
             }
         }

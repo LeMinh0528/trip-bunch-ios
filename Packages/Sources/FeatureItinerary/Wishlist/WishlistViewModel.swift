@@ -1,7 +1,7 @@
 import CoreModel
-import DesignSystem
 import Foundation
 import ItineraryDomain
+import Presentation
 
 @MainActor
 final class WishlistViewModel: ObservableObject {
@@ -9,17 +9,27 @@ final class WishlistViewModel: ObservableObject {
     let effects = EffectQueue<WishlistUiEffect>()
 
     private let tripId: TripID
-    private let dependencies: ItineraryDependencies
+    private let observeItinerary: ObserveItineraryUseCase
+    private let movePlace: MovePlaceUseCase
+    private let scheduleWishlist: ScheduleWishlistItemsUseCase
+    private let toggleVote: TogglePlaceVoteUseCase
 
-    init(tripId: TripID, target: WishlistTarget?, dependencies: ItineraryDependencies) {
+    init(
+        tripId: TripID, target: WishlistTarget?, observeItinerary: ObserveItineraryUseCase,
+        movePlace: MovePlaceUseCase, scheduleWishlist: ScheduleWishlistItemsUseCase,
+        toggleVote: TogglePlaceVoteUseCase
+    ) {
         self.tripId = tripId
-        self.dependencies = dependencies
+        self.observeItinerary = observeItinerary
+        self.movePlace = movePlace
+        self.scheduleWishlist = scheduleWishlist
+        self.toggleVote = toggleVote
         state.target = target
         state.isSelecting = target != nil
     }
 
     func observe() async {
-        for await snapshot in ItinerarySnapshot.observe(tripId, dependencies: dependencies) {
+        for await snapshot in ItinerarySnapshot.observe(tripId, using: observeItinerary) {
             state.snapshot = snapshot
             state.phase = snapshot == nil ? .missing : .content
             let pending = Set(state.allPending.map(\.id))
@@ -75,7 +85,7 @@ final class WishlistViewModel: ObservableObject {
     private func vote(_ id: PlaceID) {
         guard let trip = state.snapshot?.trip, let me = state.me,
               let place = state.allPending.first(where: { $0.id == id }) else { return }
-        let useCase = dependencies.toggleVote
+        let useCase = toggleVote
         perform(what: place.name) { try await useCase(trip: trip, place: place, me: me) }
     }
 
@@ -86,7 +96,7 @@ final class WishlistViewModel: ObservableObject {
             return
         }
         // Slot mode: one item straight into the tapped day / time, then back to SCR-005.
-        let useCase = dependencies.movePlace
+        let useCase = movePlace
         perform(what: "", onSuccess: { [weak self] in self?.effects.send(.close) }) {
             try await useCase(trip: trip, place: place, to: target.dayId, startMinute: target.startMinute)
         }
@@ -95,7 +105,7 @@ final class WishlistViewModel: ObservableObject {
     private func schedule(to day: DayID) {
         guard let trip = state.snapshot?.trip, let dayIndex = state.snapshot?.day(day)?.index else { return }
         let ids = state.selected
-        let useCase = dependencies.scheduleWishlist
+        let useCase = scheduleWishlist
         let text = tr("wsh_moved_snackbar", ["n": String(ids.count), "k": String(dayIndex)])
         perform(what: "", onSuccess: { [weak self] in
             guard let self else { return }

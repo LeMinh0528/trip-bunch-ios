@@ -6,6 +6,7 @@ import SwiftUI
 struct OnboardingView: View {
     @StateObject private var viewModel: OnboardingViewModel
     private let navigation: AuthNavigation
+    @State private var snackbar: SnackbarMessage?
 
     init(viewModel: @autoclosure @escaping () -> OnboardingViewModel, navigation: AuthNavigation) {
         _viewModel = StateObject(wrappedValue: viewModel())
@@ -13,7 +14,7 @@ struct OnboardingView: View {
     }
 
     var body: some View {
-        OnboardingScreen(state: viewModel.state, onIntent: viewModel.send)
+        OnboardingScreen(state: viewModel.state, onIntent: viewModel.send, snackbar: $snackbar)
             .hidesNavigationBar()
             .task { await viewModel.observe() }
             .task {
@@ -21,6 +22,8 @@ struct OnboardingView: View {
                     switch effect {
                     case .openSignIn: navigation.openSignIn()
                     case .finished: navigation.finished()
+                    case .failed(let code):
+                        snackbar = GuestNameStep.failureSnackbar(code) { viewModel.send(.continueTapped) }
                     }
                 }
             }
@@ -30,6 +33,8 @@ struct OnboardingView: View {
 struct OnboardingScreen: View {
     let state: OnboardingUiState
     let onIntent: (OnboardingIntent) -> Void
+    /// Guest step E3 failure, shown above its button.
+    var snackbar: Binding<SnackbarMessage?> = .constant(nil)
 
     var body: some View {
         switch state.step {
@@ -44,7 +49,7 @@ struct OnboardingScreen: View {
             }
             .background(AppColor.onboardingBackground.ignoresSafeArea())
         case .guestName:
-            GuestNameStep(state: state, onIntent: onIntent)
+            GuestNameStep(state: state, onIntent: onIntent, snackbar: snackbar)
                 .background(AppColor.surface.ignoresSafeArea())
         }
     }
@@ -228,9 +233,10 @@ private struct InviteCard: View {
     }
 }
 
-private struct GuestNameStep: View {
+struct GuestNameStep: View {
     let state: OnboardingUiState
     let onIntent: (OnboardingIntent) -> Void
+    let snackbar: Binding<SnackbarMessage?>
 
     var body: some View {
         VStack(spacing: 0) {
@@ -254,10 +260,8 @@ private struct GuestNameStep: View {
                 .padding(.horizontal, Spacing.lg)
                 .padding(.top, Spacing.xs)
             }
+            .snackbar(snackbar)
             StickyFooter {
-                if let failure = state.failure {
-                    InlineErrorBox(title: tr("onb_err_guest_title"), message: Self.reason(failure))
-                }
                 PrimaryButton(
                     tr(state.failure == nil ? "action_continue" : "onb_retry"), isLoading: state.isSubmitting
                 ) { onIntent(.continueTapped) }
@@ -265,6 +269,11 @@ private struct GuestNameStep: View {
                 if !state.isOnline { OfflineNote(tr("onb_error_offline")) }
             }
         }
+    }
+
+    /// E3 error snackbar: "Chưa tạo được phiên dùng thử", why, "Thử lại" (the typed name stays).
+    static func failureSnackbar(_ code: AppError.Code, retry: @escaping @MainActor () -> Void) -> SnackbarMessage {
+        SnackbarMessage(reason(code), kind: .error, title: tr("onb_err_guest_title"), actionTitle: tr("onb_retry"), action: retry)
     }
 
     static func reason(_ code: AppError.Code) -> String {
@@ -282,4 +291,9 @@ private struct GuestNameStep: View {
 #Preview("Welcome · invite") { OnboardingScreen(state: OnboardingPreviewData.welcomeInvite, onIntent: { _ in }) }
 #Preview("Guest name") { OnboardingScreen(state: OnboardingPreviewData.guestName, onIntent: { _ in }) }
 #Preview("Guest · offline") { OnboardingScreen(state: OnboardingPreviewData.guestOffline, onIntent: { _ in }) }
-#Preview("Guest · error") { OnboardingScreen(state: OnboardingPreviewData.guestError, onIntent: { _ in }) }
+#Preview("Guest · error") {
+    OnboardingScreen(
+        state: OnboardingPreviewData.guestError, onIntent: { _ in },
+        snackbar: .constant(GuestNameStep.failureSnackbar(.network) {})
+    )
+}

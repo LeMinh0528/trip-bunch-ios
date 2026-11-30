@@ -101,7 +101,7 @@ struct WishlistCard: View {
         if let total = snapshot.totalBase(of: place), total > 0 {
             parts.append(ItineraryText.money(total, snapshot.trip.baseCurrency))
         }
-        return parts.dropFirst().reduce(parts[0]) { ItineraryText.dot($0, $1) }
+        return ItineraryText.dotted(parts)
     }
 
     private var addedBy: String {

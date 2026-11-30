@@ -62,8 +62,13 @@ public enum ExpenseCategory: String, Sendable, Codable, CaseIterable {
         }
     }
 
-    /// Fixed "frequent" row of the form (FR-EXP-02).
-    public static let frequent: [ExpenseCategory] = [.food, .drinks, .stay, .transport]
+    /// Fixed quick row of the expense form (FR-EXP-02).
+    public static let quickRow: [ExpenseCategory] = [.food, .drinks, .stay, .transport]
+
+    /// The quick row as shown: the selected category first, then the others, 4 in all.
+    public static func quickRow(selected: ExpenseCategory) -> [ExpenseCategory] {
+        [selected] + quickRow.filter { $0 != selected }.prefix(3)
+    }
 }
 
 public enum ExpenseKind: String, Sendable, Codable {

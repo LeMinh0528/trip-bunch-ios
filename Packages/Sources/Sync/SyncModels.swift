@@ -1,9 +1,11 @@
 import CoreModel
 import Foundation
 
-/// Entities that can be written offline in 1.0.0 (Domain Requirements §9.2).
+/// Entities that can be written offline in 1.0.0 (Domain Requirements §9.2); raw value = `pending_mutations.entity`.
 public enum SyncEntity: String, Sendable, Codable {
-    case expense, place, placeVote, tripFavorite
+    case expense, place
+    case placeVote = "place_vote"
+    case tripFavorite = "trip_favorite"
 }
 
 public enum SyncOperation: String, Sendable, Codable {

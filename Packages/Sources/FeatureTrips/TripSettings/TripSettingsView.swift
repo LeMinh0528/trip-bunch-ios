@@ -31,6 +31,8 @@ struct TripSettingsView: View {
                     case .removed: navigation.tripRemoved()
                     case .myBalance(let member): navigation.openMyBalance(id, member)
                     case .error(let text): snackbar = SnackbarMessage(text, style: .error)
+                    case .explain(let explain):
+                        snackbar = TripSettingsScreen.ruleSnackbar(explain) { viewModel.send(.viewMyBalance) }
                     }
                 }
             }
@@ -48,7 +50,7 @@ struct TripSettingsScreen: View {
                 if state.isOwner {
                     ToolbarItem(placement: .primaryAction) {
                         SmallButton(tr("tse_edit_trip"), icon: Icon.edit) { onIntent(.editTapped) }
-                            .disabled(state.trip?.lockState.isReadOnly ?? true)
+                            .disabled(!state.canEditTrip)
                     }
                 }
             }
@@ -63,17 +65,16 @@ struct TripSettingsScreen: View {
                     cancel: .init(tr("action_cancel")) { onIntent(.cancelConfirm) }
                 )
             }
-            .tripDialog(isPresented: Binding(get: { state.explain != nil }, set: { _ in })) {
-                // E4: why the action is refused and the way out.
-                let art = state.explain?.art
-                return TripDialog(
-                    kind: art == nil ? .warning : .brand, icon: art == nil ? Icon.sync : nil,
-                    title: state.explain?.title ?? "", message: state.explain?.message,
-                    primary: state.explain?.showsBalanceAction == true ? TripDialog.Action(tr("tse_view_my_balance"), handler: { onIntent(.viewMyBalance) }) : nil,
-                    cancel: .init(tr("action_ok")) { onIntent(.dismissExplain) },
-                    art: art, stacksActions: art == "dialog-balance"
-                )
-            }
+    }
+
+    /// E4 rule snackbar: the refusal and, for a balance, "Xem số dư của bạn".
+    static func ruleSnackbar(_ explain: TripSettingsExplain, viewMyBalance: @escaping @MainActor () -> Void) -> SnackbarMessage {
+        SnackbarMessage(
+            explain.message, kind: .rule, title: explain.title,
+            icon: explain.showsBalanceAction ? Icon.scale : explain.tripChanged ? Icon.sync : nil,
+            actionTitle: explain.showsBalanceAction ? tr("tse_view_my_balance") : nil,
+            action: explain.showsBalanceAction ? viewMyBalance : nil
+        )
     }
 
     @ViewBuilder private var content: some View {
@@ -101,7 +102,7 @@ struct TripSettingsScreen: View {
         switch sheet {
         case .fxRate(let code):
             FxRateSheet(
-                currency: code, base: state.trip?.baseCurrency ?? .vnd,
+                currency: code, base: state.trip?.baseCurrency ?? .vnd, frequent: state.frequentCurrencies,
                 initialText: state.rates.first { $0.currency == code }?.rateToBase.description ?? "",
                 error: state.fxError, isSubmitting: state.isSubmitting, isOnline: state.isOnline,
                 onSave: { onIntent(.saveRate($0, $1)) }, onClose: { onIntent(.dismissSheet) }
@@ -200,8 +201,10 @@ struct TripSettingsScreen: View {
 
 #Preview("Status changed (E4)") {
     NavigationStack {
-        TripSettingsScreen(state: previewVariant(TripSettingsPreviewData.owner) {
-            $0.explain = TripSettingsExplain(title: "Trạng thái chuyến đi vừa đổi", message: "Chuyến đi đã được Trưởng nhóm khác kết thúc. Màn hình đã cập nhật.")
-        }, onIntent: { _ in })
+        TripSettingsScreen(state: TripSettingsPreviewData.owner, onIntent: { _ in })
+            .snackbar(.constant(TripSettingsScreen.ruleSnackbar(TripSettingsExplain(
+                title: "Chuyến đi vừa được cập nhật",
+                message: "Chuyến đi vừa được thay đổi ở nơi khác. Đã tải lại trạng thái mới nhất.", tripChanged: true
+            )) {}))
     }
 }

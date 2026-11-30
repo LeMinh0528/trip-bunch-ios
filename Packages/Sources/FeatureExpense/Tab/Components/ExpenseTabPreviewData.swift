@@ -9,7 +9,8 @@ enum ExpenseTabPreviewData {
         let trip = F.trip()
         return ExpenseTabUiState(
             isLoading: false, trip: trip, members: F.members, expenses: F.expenses, balances: F.balances(trip),
-            plannedBudget: F.plannedBudget
+            plannedBudget: F.plannedBudget,
+            plannedBudgetSheet: PlannedBudgetSheetState(budget: F.plannedBudget, dayId: nil, trip: trip)
         )
     }
 
@@ -24,7 +25,9 @@ enum ExpenseTabPreviewData {
             balances: F.balances(trip, settlements: settlements)
         )
         if let balances = state.balances {
-            state.csv = CsvExport.make(trip: trip, members: F.members, expenses: F.expenses, balances: balances)
+            state.csv = CsvExport.make(
+                trip: trip, members: F.members, expenses: F.expenses, balances: balances, using: ExportTripCsvUseCase()
+            )
         }
         return state
     }

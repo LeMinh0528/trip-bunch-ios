@@ -1,8 +1,8 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import Foundation
 import ItineraryDomain
+import Presentation
 
 @MainActor
 final class PlaceFormViewModel: ObservableObject {
@@ -10,16 +10,23 @@ final class PlaceFormViewModel: ObservableObject {
     let effects = EffectQueue<PlaceFormUiEffect>()
 
     private let tripId: TripID
-    private let dependencies: ItineraryDependencies
+    private let observeItinerary: ObserveItineraryUseCase
+    private let savePlace: SavePlaceUseCase
+    private let deletePlace: DeletePlaceUseCase
 
-    init(tripId: TripID, mode: PlaceFormMode, dependencies: ItineraryDependencies) {
+    init(
+        tripId: TripID, mode: PlaceFormMode, observeItinerary: ObserveItineraryUseCase, savePlace: SavePlaceUseCase,
+        deletePlace: DeletePlaceUseCase
+    ) {
         self.tripId = tripId
-        self.dependencies = dependencies
+        self.observeItinerary = observeItinerary
+        self.savePlace = savePlace
+        self.deletePlace = deletePlace
         state = PlaceFormUiState(mode: mode)
     }
 
     func observe() async {
-        for await snapshot in ItinerarySnapshot.observe(tripId, dependencies: dependencies) {
+        for await snapshot in ItinerarySnapshot.observe(tripId, using: observeItinerary) {
             guard let snapshot else {
                 state.phase = .missing
                 continue
@@ -132,7 +139,7 @@ final class PlaceFormViewModel: ObservableObject {
     private func save() {
         state.attemptedSave = true
         guard state.canSave, let trip = state.trip else { return }
-        let useCase = dependencies.savePlace
+        let useCase = savePlace
         let editing = state.editing
         let draft = state.draft
         run { _ = try await useCase(trip: trip, editing: editing, draft: draft) }
@@ -141,7 +148,7 @@ final class PlaceFormViewModel: ObservableObject {
     private func delete() {
         state.isConfirmingDelete = false
         guard let trip = state.trip, let place = state.editing else { return }
-        let useCase = dependencies.deletePlace
+        let useCase = deletePlace
         run { try await useCase(trip: trip, place: place) }
     }
 

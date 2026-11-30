@@ -272,21 +272,25 @@ public struct SelectField: View {
     private let leadingIcon: String?
     private let isLocked: Bool
     private let isCompact: Bool
+    private let isPlaceholder: Bool
     private let action: () -> Void
 
     /// `isCompact`: half-width field beside another (dates of SCR-004): 12pt sides, label over "icon value" in
-    /// Body Medium, no chevron.
+    /// Body Medium, no chevron. `isPlaceholder`: `value` is the empty text ("Chưa chọn"), drawn on-surface-variant.
     public init(
         _ label: String?, value: String, leadingIcon: String? = nil, isLocked: Bool = false, isCompact: Bool = false,
-        action: @escaping () -> Void
+        isPlaceholder: Bool = false, action: @escaping () -> Void
     ) {
         self.label = label
         self.value = value
         self.leadingIcon = leadingIcon
         self.isLocked = isLocked
         self.isCompact = isCompact
+        self.isPlaceholder = isPlaceholder
         self.action = action
     }
+
+    private var valueColor: Color { isPlaceholder ? AppColor.onSurfaceVariant : AppColor.onSurface }
 
     public var body: some View {
         if isCompact { compact } else { regular }
@@ -300,7 +304,7 @@ public struct SelectField: View {
                     if let leadingIcon {
                         Image(systemName: leadingIcon).font(.system(size: ComponentSize.iconSmall)).foregroundStyle(AppColor.onSurfaceVariant)
                     }
-                    Text(value).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface).lineLimit(1)
+                    Text(value).typeStyle(.bodyMedium).foregroundStyle(valueColor).lineLimit(1)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -320,7 +324,7 @@ public struct SelectField: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     if let label { InnerLabel(text: label, isFocused: false, hasError: false) }
-                    Text(value).typeStyle(.bodyLarge).foregroundStyle(AppColor.onSurface).lineLimit(1)
+                    Text(value).typeStyle(.bodyLarge).foregroundStyle(valueColor).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, Spacing.sm)

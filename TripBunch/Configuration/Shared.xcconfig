@@ -18,7 +18,5 @@ GENERATE_INFOPLIST_FILE = YES
 INFOPLIST_KEY_NSCameraUsageDescription = TripBunch dùng camera để quét mã QR mời tham gia trip.
 INFOPLIST_KEY_UILaunchScreen_Generation = YES
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
-// TODO(setup): BGTaskSchedulerPermittedIdentifiers + UIBackgroundModes (processing) with the real sync engine.
-// TODO(setup): GIDClientID + CFBundleURLTypes (reversed client id) for Google Sign-In.
 DEVELOPMENT_TEAM =
 CODE_SIGN_STYLE = Automatic

@@ -1,5 +1,6 @@
 import CoreModel
 import ExpenseDomain
+import SettlementDomain
 
 enum ExpenseStatsPreviewData {
     typealias F = PreviewFixtures
@@ -24,7 +25,9 @@ enum ExpenseStatsPreviewData {
         let trip = F.trip()
         return ExpenseStatsUiState(
             trip: trip, chart: .loaded(stats),
-            csv: CsvExport.make(trip: trip, members: F.members, expenses: F.expenses, balances: F.balances(trip))
+            csv: CsvExport.make(
+                trip: trip, members: F.members, expenses: F.expenses, balances: F.balances(trip), using: ExportTripCsvUseCase()
+            )
         )
     }
 

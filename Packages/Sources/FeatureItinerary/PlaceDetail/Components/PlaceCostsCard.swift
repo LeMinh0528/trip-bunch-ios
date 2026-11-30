@@ -9,9 +9,7 @@ import SwiftUI
 /// reference-only hint (FR-MAP-20/21).
 struct PlaceCostsCard: View {
     let place: Place
-    let totalBase: Int64?
-    let baseCurrency: CurrencyCode
-    let memberCount: Int
+    let summary: PlaceCostSummary
 
     var body: some View {
         // wireframe `.card.costs`: header row "Chi phí dự kiến · total", lines 6pt padding divided by 1pt lines,
@@ -21,9 +19,11 @@ struct PlaceCostsCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(tr("psr_field_cost")).typeStyle(.titleSmall).foregroundStyle(AppColor.onSurface)
                     Spacer(minLength: Spacing.sm)
-                    if totalBase == nil {
-                        Tag(tr("iti_budget_missing_fx", ["currencies": missingCurrencies]), style: .warning)
-                    } else if let perPerson {
+                    if summary.totalBase == nil {
+                        Tag(tr("iti_budget_missing_fx", [
+                            "currencies": summary.missingFxCurrencies.map(\.rawValue).joined(separator: ", "),
+                        ]), style: .warning)
+                    } else if let perPerson = summary.perPerson {
                         Text(tr("plc_cost_per_person_unit", ["amount": MoneyFormat.string(perPerson)]))
                             .typeStyle(.titleSmall).foregroundStyle(AppColor.onSurface).lineLimit(1)
                     }
@@ -33,9 +33,9 @@ struct PlaceCostsCard: View {
                     RowDivider()
                     line(cost).padding(.vertical, 6)
                 }
-                if let totalBase {
+                if let totalBase = summary.totalBase {
                     Text(tr("plc_cost_group_total", [
-                        "amount": MoneyFormat.string(Money(totalBase, baseCurrency)), "n": String(memberCount),
+                        "amount": MoneyFormat.string(Money(totalBase, summary.baseCurrency)), "n": String(summary.memberCount),
                     ]))
                     .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
                     .padding(.top, 2)
@@ -48,14 +48,6 @@ struct PlaceCostsCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Sum shown on the header row when every line is per person in one currency ("75.000đ / người").
-    private var perPerson: Money? {
-        let costs = place.estimatedCosts
-        guard let currency = costs.first?.amount.currency,
-              costs.allSatisfy({ $0.type == .perPerson && $0.amount.currency == currency }) else { return nil }
-        return Money(costs.reduce(0) { $0 + $1.amount.amount }, currency)
-    }
-
     private func line(_ cost: EstimatedCost) -> some View {
         let amount = MoneyFormat.string(cost.amount)
         return HStack(alignment: .firstTextBaseline) {
@@ -66,17 +58,16 @@ struct PlaceCostsCard: View {
                 .lineLimit(1)
         }
     }
-
-    private var missingCurrencies: String {
-        Set(place.estimatedCosts.map(\.amount.currency)).filter { $0 != baseCurrency }.map(\.rawValue).sorted()
-            .joined(separator: ", ")
-    }
 }
 
 #Preview("Costs") {
     VStack {
-        PlaceCostsCard(place: PreviewData.places[1], totalBase: 300_000, baseCurrency: .vnd, memberCount: 4)
-        PlaceCostsCard(place: PreviewData.places[11], totalBase: nil, baseCurrency: .vnd, memberCount: 3)
+        PlaceCostsCard(place: PreviewData.places[1], summary: BudgetCalculator.costSummary(
+            PreviewData.places[1], base: .vnd, rates: [], activeMembers: 4
+        ))
+        PlaceCostsCard(place: PreviewData.places[11], summary: BudgetCalculator.costSummary(
+            PreviewData.places[11], base: .vnd, rates: [], activeMembers: 3
+        ))
     }
     .padding()
     .background(AppColor.contentTray)

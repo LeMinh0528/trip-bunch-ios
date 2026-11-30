@@ -17,8 +17,7 @@ struct SettingsDialogs: ViewModifier {
             .sheet(isPresented: binding(state.isCurrencyPickerShown, .currencyPicked(nil))) {
                 CurrencyPickerSheet(
                     title: tr("prf_default_currency"), selected: state.user?.defaultCurrency ?? .vnd,
-                    // ponytail: Settings has no trip list; trips' base currencies join "Thường dùng" when it gets one.
-                    frequent: CurrencyPickerSheet.frequent(defaultCurrency: state.user?.defaultCurrency, tripCurrencies: []),
+                    frequent: state.frequentCurrencies,
                     onSelect: { onIntent(.currencyPicked($0)) }, onClose: { onIntent(.currencyPicked(nil)) }
                 )
                 .fullHeightSheet()

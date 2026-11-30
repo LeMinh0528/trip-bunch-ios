@@ -17,6 +17,11 @@ struct PlaceDetailUiState: Equatable {
 
     var place: Place? { snapshot?.places.first { $0.id == placeId } }
     var trip: Trip? { snapshot?.trip }
+    /// "Chi phí dự kiến" card; nil when the place has no estimated cost.
+    var costSummary: PlaceCostSummary? {
+        guard let place, !place.estimatedCosts.isEmpty else { return nil }
+        return snapshot?.costSummary(of: place)
+    }
 
     private var permissions: ItineraryPermissions? { snapshot?.overview.permissions }
     private var me: MemberID? { snapshot?.me?.id }

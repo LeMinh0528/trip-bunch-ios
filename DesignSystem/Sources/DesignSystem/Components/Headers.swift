@@ -53,6 +53,25 @@ public struct BrandHeader<Trailing: View, Bottom: View>: View {
     }
 }
 
+/// Trip detail band art (`header-mist`, 228×95): misty ridges + sun at the bottom-right, behind the actions and hero.
+public struct BandMistArt: View {
+    @Environment(\.colorScheme) private var scheme
+    public init() {}
+    public var body: some View {
+        Image("HeaderMist", bundle: .module).resizable().frame(width: 228, height: 95)
+            .opacity(scheme == .dark ? 0.45 : 1).accessibilityHidden(true)
+    }
+}
+
+/// Trip detail tray pattern (`tray-topo`, 340×300): contour lines, primary-tinted (both themes).
+public struct TrayTopoPattern: View {
+    public init() {}
+    public var body: some View {
+        Image("tray-topo", bundle: .module).renderingMode(.template).resizable()
+            .foregroundStyle(AppColor.primary).frame(width: 340, height: 300).accessibilityHidden(true)
+    }
+}
+
 /// Action on the root header: 48pt frosted square (white 42 % + 1pt white 60 %; dark 8 % / 10 %), radius 14.
 public struct HeaderActionButton: View {
     private let icon: String

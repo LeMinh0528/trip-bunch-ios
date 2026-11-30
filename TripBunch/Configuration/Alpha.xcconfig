@@ -6,3 +6,7 @@ INFOPLIST_KEY_CFBundleDisplayName = TripBunch α
 API_BASE_URL = https:/$()/alpha-api.tripbunchapp.com/v1
 WEB_HOST = alpha.tripbunchapp.com
 WEB_BASE_URL = https:/$()/$(WEB_HOST)
+// Google Sign-In: iOS OAuth client of Google Cloud project tripbunch-alpha (docs/operations/SETUP_LOCAL_ALPHA.md C8).
+// The URL scheme is the reversed client id; Info.plist puts both into GIDClientID / CFBundleURLTypes.
+GOOGLE_IOS_CLIENT_ID = 598559069780-a1g7drv580rm5s4ful196kp0pe3ve7pv.apps.googleusercontent.com
+GOOGLE_IOS_URL_SCHEME = com.googleusercontent.apps.598559069780-a1g7drv580rm5s4ful196kp0pe3ve7pv

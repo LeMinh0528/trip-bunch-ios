@@ -28,6 +28,6 @@ public struct StatsNavigation {
 public func statsView(_ route: StatsRoute, dependencies: StatsDependencies, navigation: StatsNavigation) -> some View {
     switch route {
     case .overview:
-        SpendingOverviewView(viewModel: SpendingOverviewViewModel(dependencies: dependencies), navigation: navigation)
+        SpendingOverviewView(viewModel: SpendingOverviewViewModel(getMySpending: dependencies.getMySpending, connectivity: dependencies.connectivity), navigation: navigation)
     }
 }

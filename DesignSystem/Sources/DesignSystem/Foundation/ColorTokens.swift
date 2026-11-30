@@ -57,6 +57,11 @@ extension AppColor {
     public static let rootHeaderGlowWarm = dynamic(0xF3EEBC, 0x344743)
     public static let rootHeaderGlowCool = dynamic(0xCFF6F1, 0x284546)
     public static let onRootHeader = dynamic(0x0D3133, 0xDDE4E4)
+    // `color.snackbar`: TripBunch snackbar (teal bar, white text, aqua action pill).
+    public static let snackbarBackground = dynamic(0x0F5257, 0x1C6A70)
+    public static let snackbarContent = dynamic(0xFFFFFF, 0xFFFFFF)
+    public static let snackbarAction = dynamic(0x9DF0F8, 0x9DF0F8)
+    public static let onSnackbarAction = dynamic(0x00363A, 0x00363A)
 }
 
 /// `color.hue.*`: identity hues of people (avatars) and expense categories; never money or status.

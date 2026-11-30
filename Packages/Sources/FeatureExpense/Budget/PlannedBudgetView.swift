@@ -1,60 +1,54 @@
 import CoreModel
 import DesignSystem
-import ExpenseDomain
-import ItineraryDomain
 import SwiftUI
-import TripDomain
 
 /// Route `.plannedBudget`: the sheet opened from an itinerary day chip (SCR-005).
 struct PlannedBudgetView: View {
     @StateObject private var viewModel: PlannedBudgetViewModel
+    private let tripId: TripID
     private let navigation: ExpenseNavigation
 
-    init(viewModel: @autoclosure @escaping () -> PlannedBudgetViewModel, navigation: ExpenseNavigation) {
+    init(
+        viewModel: @autoclosure @escaping () -> PlannedBudgetViewModel, tripId: TripID, navigation: ExpenseNavigation
+    ) {
         _viewModel = StateObject(wrappedValue: viewModel())
+        self.tripId = tripId
         self.navigation = navigation
     }
 
     var body: some View {
-        Group {
-            if let budget = viewModel.state.budget, let trip = viewModel.state.trip {
-                PlannedBudgetSheetContent(
-                    budget: budget, dayId: viewModel.dayId, canRecord: ExpensePermissions.canAdd(trip: trip),
-                    canEditBudgetItems: trip.isOwner && !trip.lockState.itineraryLocked,
-                    onRecord: { navigation.openForm(trip.id, nil, PlannedBudgetText.prefill($0)) },
-                    onEditBudgetItem: { navigation.openBudgetItem(trip.id, $0) },
-                    onClose: { navigation.close() },
-                    today: trip.phase() == .ongoing ? trip.today() : nil
-                )
-            } else {
-                LoadingState()
+        PlannedBudgetScreen(state: viewModel.state, onIntent: viewModel.send)
+            .task { await viewModel.observe() }
+            .task {
+                for await effect in viewModel.effects.stream() {
+                    switch effect {
+                    case .openForm(let prefill): navigation.openForm(tripId, nil, prefill)
+                    case .openBudgetItem(let place): navigation.openBudgetItem(tripId, place)
+                    case .close: navigation.close()
+                    }
+                }
             }
-        }
-        .task { await viewModel.observe() }
     }
 }
 
-struct PlannedBudgetUiState: Equatable {
-    var trip: Trip?
-    var budget: PlannedBudget?
-}
+struct PlannedBudgetScreen: View {
+    let state: PlannedBudgetUiState
+    let onIntent: (PlannedBudgetIntent) -> Void
 
-@MainActor
-final class PlannedBudgetViewModel: ObservableObject {
-    @Published private(set) var state = PlannedBudgetUiState()
-    let dayId: DayID?
-    private let tripId: TripID
-    private let deps: ExpenseDependencies
-
-    init(tripId: TripID, dayId: DayID?, dependencies: ExpenseDependencies) {
-        self.tripId = tripId
-        self.dayId = dayId
-        deps = dependencies
-    }
-
-    func observe() async {
-        for await (trip, budget) in combineLatest(deps.trips.observeTrip(tripId), deps.observePlannedBudget(tripId)) {
-            state = PlannedBudgetUiState(trip: trip, budget: budget)
+    var body: some View {
+        if let sheet = state.sheet {
+            PlannedBudgetSheetContent(
+                state: sheet,
+                onRecord: { onIntent(.record($0)) },
+                onEditBudgetItem: { onIntent(.editBudgetItem($0)) },
+                onClose: { onIntent(.close) }
+            )
+        } else {
+            LoadingState()
         }
     }
 }
+
+#Preview("Trip") { PlannedBudgetScreen(state: PlannedBudgetPreviewData.trip, onIntent: { _ in }) }
+#Preview("One day · read-only") { PlannedBudgetScreen(state: PlannedBudgetPreviewData.dayReadOnly, onIntent: { _ in }) }
+#Preview("Loading") { PlannedBudgetScreen(state: PlannedBudgetUiState(), onIntent: { _ in }) }

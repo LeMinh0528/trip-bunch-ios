@@ -154,3 +154,20 @@ public enum TimelineLayout {
         )
     }
 }
+
+extension DayTimeline {
+    /// Every timed place of the day with its number (blocks + those folded into "+n"), in hour-axis order.
+    public var timed: [(number: Int, place: Place)] {
+        var seen = Set<PlaceID>()
+        return (blocks.map { (number: $0.number, place: $0.place) } + overflows.flatMap(\.places))
+            .filter { seen.insert($0.place.id).inserted }
+            .sorted { $0.number < $1.number }
+    }
+
+    /// Overview card lines (FR-MAP-13): timed places by start, then untimed by position; first `limit` shown.
+    public func overviewPreview(limit: Int = 3) -> (shown: [(start: Int?, name: String)], more: Int) {
+        let all = timed.map { (start: $0.place.startMinute, name: $0.place.name) }
+            + untimed.map { (start: Int?.none, name: $0.name) }
+        return (Array(all.prefix(limit)), max(0, all.count - limit))
+    }
+}

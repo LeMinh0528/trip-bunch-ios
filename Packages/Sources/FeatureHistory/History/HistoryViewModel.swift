@@ -1,8 +1,8 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import Foundation
 import HistoryDomain
+import Presentation
 import TripDomain
 
 @MainActor
@@ -10,19 +10,30 @@ final class HistoryViewModel: ObservableObject {
     @Published private(set) var state = HistoryUiState()
     let effects = EffectQueue<HistoryUiEffect>()
     private let tripId: TripID
-    private let deps: HistoryDependencies
+    private let observeTripMembers: ObserveTripMembersUseCase
+    private let loadHistory: LoadHistoryUseCase
+    private let connectivity: any Connectivity
     private var hasLoaded = false
+    /// Filter change / retry in flight: a newer one cancels it, so an older page never lands over a newer filter.
+    private var loadTask: Task<Void, Never>?
+    private var loadMoreTask: Task<Void, Never>?
+    /// Filter of the entries on screen (a failed filter change goes back to it).
+    private var shownFilter = HistoryFilter()
 
-    init(tripId: TripID, dependencies: HistoryDependencies) {
+    init(
+        tripId: TripID, observeTripMembers: ObserveTripMembersUseCase, loadHistory: LoadHistoryUseCase,
+        connectivity: any Connectivity
+    ) {
         self.tripId = tripId
-        deps = dependencies
+        self.observeTripMembers = observeTripMembers
+        self.loadHistory = loadHistory
+        self.connectivity = connectivity
     }
 
     func observe() async {
-        let source = combineLatest(
-            deps.trips.observeTrip(tripId), deps.members.observeMembers(tripId), deps.connectivity.observeIsOnline()
-        )
-        for await (trip, members, isOnline) in source {
+        let source = combineLatest(observeTripMembers(tripId), connectivity.observeIsOnline())
+        for await (tripMembers, isOnline) in source {
+            let (trip, members) = (tripMembers.trip, tripMembers.members)
             if let trip { state.timeZone = trip.timeZone }
             state.members = members
             state.isOnline = isOnline
@@ -35,7 +46,9 @@ final class HistoryViewModel: ObservableObject {
 
     func send(_ intent: HistoryIntent) {
         switch intent {
-        case .retry: Task { await reload(filter: state.filter) }
+        case .retry:
+            let filter = state.filter
+            replaceLoad { await self.reload(filter: filter) }
         case .selectCategory(let category):
             var filter = state.filter
             filter.category = category
@@ -62,16 +75,24 @@ final class HistoryViewModel: ObservableObject {
             effects.send(.snackbar(tr("his_filter_need_network"), retry: nil))
             return
         }
-        Task {
-            let previous = state.filter
-            state.filter = filter
+        state.filter = filter
+        replaceLoad {
             do {
-                try await load(filter: filter)
+                try await self.load(filter: filter)
+            } catch is CancellationError {
+                // A newer filter took over.
             } catch {
-                state.filter = previous
-                effects.send(.snackbar(ErrorText.e3(tr("his_err_filter"), error: error), retry: nil))
+                self.state.filter = self.shownFilter
+                self.effects.send(.snackbar(ErrorText.e3(tr("his_err_filter"), error: error), retry: nil))
             }
         }
+    }
+
+    private func replaceLoad(_ work: @escaping @MainActor () async -> Void) {
+        loadTask?.cancel()
+        loadMoreTask?.cancel()
+        state.isLoadingMore = false
+        loadTask = Task { await work() }
     }
 
     private func reload(filter: HistoryFilter) async {
@@ -79,8 +100,11 @@ final class HistoryViewModel: ObservableObject {
         do {
             try await load(filter: filter)
             state.loadError = nil
+        } catch is CancellationError {
+            state.isLoading = false
+            return
         } catch {
-            if let cached = await deps.loadHistory.cached(tripId) {
+            if let cached = await loadHistory.cached(tripId) {
                 apply(cached, appending: false)
             } else if state.entries.isEmpty {
                 state.loadError = (error as? AppError)?.code ?? .server
@@ -91,8 +115,10 @@ final class HistoryViewModel: ObservableObject {
 
     private func load(filter: HistoryFilter) async throws {
         guard state.isOnline else { throw AppError(.offline) }
-        let page = try await deps.loadHistory(tripId, filter: filter, cursor: nil)
+        let page = try await loadHistory(tripId, filter: filter, cursor: nil)
+        try Task.checkCancellation()
         apply(page, appending: false)
+        shownFilter = filter
     }
 
     private func loadMore() {
@@ -103,14 +129,18 @@ final class HistoryViewModel: ObservableObject {
         }
         state.isLoadingMore = true
         let filter = state.filter
-        Task {
-            defer { state.isLoadingMore = false }
+        loadMoreTask = Task {
             do {
-                apply(try await deps.loadHistory(tripId, filter: filter, cursor: cursor), appending: true)
+                let page = try await loadHistory(tripId, filter: filter, cursor: cursor)
+                try Task.checkCancellation()
+                apply(page, appending: true)
                 state.loadMoreFailed = false
+            } catch is CancellationError {
+                return  // a filter change reset the list (and `isLoadingMore`)
             } catch {
                 state.loadMoreFailed = true
             }
+            state.isLoadingMore = false
         }
     }
 

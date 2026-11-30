@@ -118,6 +118,7 @@ struct TripFormScreen: View {
             text: Binding(get: { state.draft.description }, set: { onIntent(.messageChanged($0)) }), maxLength: 2000,
             showsCounter: true
         )
+        dates
         SelectField(
             tr("trf_field_currency"), value: currencyLabel, isLocked: state.currencyLocked
         ) { onIntent(.openSheet(.currency)) }
@@ -128,8 +129,34 @@ struct TripFormScreen: View {
         DetailsBlock(state: state, onIntent: onIntent)
     }
 
+    /// Optional start / end (2026-11-29: out of "Thêm chi tiết", under "Lời nhắn"); each box opens "Chọn ngày đi", the
+    /// end only once a start is set.
+    @ViewBuilder private var dates: some View {
+        HStack(alignment: .top, spacing: Spacing.md) {
+            dateField(tr("trf_field_start_date"), state.draft.startDate, isEnabled: !state.datesLocked)
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                dateField(tr("trf_field_end_date"), state.draft.endDate, isEnabled: !state.datesLocked && state.draft.startDate != nil)
+                if state.draft.startDate == nil { HelpText(tr("trf_end_date_need_start")) }
+            }
+        }
+        if state.datesError { FieldError(tr("trf_error_end_before_start")) }
+        HelpText(tr("trf_dates_hint"))
+    }
+
+    /// Date box (dd/mm/yyyy, "Chưa chọn" muted) opening the "Chọn ngày đi" sheet; dimmed while disabled (settling, or
+    /// the end before a start is set).
+    private func dateField(_ label: String, _ date: LocalDate?, isEnabled: Bool) -> some View {
+        SelectField(
+            label, value: date.map(DateText.full) ?? tr("trf_date_unset"), leadingIcon: Icon.calendar, isCompact: true,
+            isPlaceholder: date == nil
+        ) { onIntent(.openSheet(.dates)) }
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : 0.38)
+        .frame(maxWidth: .infinity)
+    }
+
     /// SCR-004 "Chuyến đi còn n ngày" (shorter) / "Bỏ ngày của chuyến đi?" (dates removed); Huỷ keeps the form unsaved.
-    private func shrinkDialog(_ shrink: UpdateTripUseCase.Shrink?) -> TripDialog {
+    private func shrinkDialog(_ shrink: PreviewDateChangeUseCase.Shrink?) -> TripDialog {
         let count = String(shrink?.movingPlaces ?? 0)
         let cleared = shrink?.dayCount == 0
         return TripDialog(

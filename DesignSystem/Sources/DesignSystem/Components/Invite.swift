@@ -149,6 +149,46 @@ public struct QrCodeScreen: View {
     }
 }
 
+/// "Mời bạn bè" at the top of the Members card (DESIGN): 64pt, 18pt corners, primary, card shadow; 44pt icon tile
+/// (white 16 %, 14pt corners), 15/600 title + on-primary 78 % subtitle, trailing 22pt arrow.
+public struct InviteFriendsButton: View {
+    private let title: String
+    private let subtitle: String
+    private let action: () -> Void
+
+    public init(title: String, subtitle: String, action: @escaping () -> Void) {
+        self.title = title
+        self.subtitle = subtitle
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            HStack(spacing: Spacing.md) {
+                Image(systemName: Icon.userAdd)
+                    .font(.system(size: ComponentSize.icon))
+                    .frame(width: 44, height: 44)
+                    .background(AppColor.onPrimary.opacity(Tokens.Component.Invite.tileAlpha), in: RoundedRectangle(cornerRadius: Tokens.Component.Invite.tileRadius))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(TypeStyle.titleCard.font(size: Tokens.Component.Invite.titleSize + 1))
+                    Text(subtitle).typeStyle(.bodySmall).foregroundStyle(AppColor.onPrimaryMuted).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: Icon.chevronRight).font(.system(size: 17, weight: .medium))
+            }
+            .foregroundStyle(AppColor.onPrimary)
+            .padding(.vertical, 10)
+            .padding(.leading, 10)
+            .padding(.trailing, Spacing.md)
+            .frame(minHeight: 64)
+            .background(AppColor.primary, in: RoundedRectangle(cornerRadius: Radius.invite))
+            .panelShadow(cornerRadius: Radius.invite)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 #Preview("Invite") {
     VStack {
         InviteSheet(tripTitle: "Đà Lạt cuối tuần", joinURL: URL(string: "https://tripbunchapp.com/i/k3P9xQ2mZ7vT1bW4nR8yLq"),
@@ -162,4 +202,10 @@ public struct QrCodeScreen: View {
         url: URL(string: "https://tripbunchapp.com/i/k3P9xQ2mZ7vT1bW4nR8yLq") ?? URL(fileURLWithPath: "/"),
         tripTitle: "Đà Lạt cuối tuần", symbol: "airplane", tint: .blue, dates: "12/12 – 14/12", onClose: {}
     )
+}
+
+#Preview("Invite friends button") {
+    InviteFriendsButton(title: "Mời bạn bè", subtitle: "Gửi link hoặc mã QR để vào chuyến đi") {}
+        .padding()
+        .background(AppColor.contentTray)
 }

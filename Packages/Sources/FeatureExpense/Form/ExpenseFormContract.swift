@@ -64,6 +64,10 @@ struct ExpenseFormUiState: Equatable {
 
     var base: CurrencyCode { trip?.baseCurrency ?? .vnd }
     var needsFx: Bool { currency != base }
+    /// "Thường dùng" of the currency picker.
+    var frequentCurrencies: [CurrencyCode] { CoreModel.frequentCurrencies(default: nil, tripCurrencies: []) }
+    /// Payer / receiver pickers: active members only.
+    var activeMembers: [TripMember] { members.filter(\.isActive) }
 }
 
 enum ExpenseFormIntent {

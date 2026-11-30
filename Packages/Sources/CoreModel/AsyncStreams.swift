@@ -13,6 +13,20 @@ extension AsyncStream where Element: Sendable {
         }
     }
 
+    /// Drops nil results of `transform`.
+    public func compactMapStream<T: Sendable>(_ transform: @escaping @Sendable (Element) -> T?) -> AsyncStream<T> {
+        let source = self
+        return AsyncStream<T>(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let task = Task {
+                for await element in source {
+                    if let value = transform(element) { continuation.yield(value) }
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
     /// Drops consecutive duplicates.
     public func removeDuplicates() -> AsyncStream<Element> where Element: Equatable {
         let source = self

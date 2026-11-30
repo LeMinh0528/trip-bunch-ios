@@ -6,6 +6,7 @@ import SwiftUI
 struct SignInView: View {
     @StateObject private var viewModel: SignInViewModel
     private let navigation: AuthNavigation
+    @State private var snackbar: SnackbarMessage?
 
     init(viewModel: @autoclosure @escaping () -> SignInViewModel, navigation: AuthNavigation) {
         _viewModel = StateObject(wrappedValue: viewModel())
@@ -13,12 +14,14 @@ struct SignInView: View {
     }
 
     var body: some View {
-        SignInScreen(state: viewModel.state, onIntent: viewModel.send, onClose: navigation.close)
+        SignInScreen(state: viewModel.state, onIntent: viewModel.send, onClose: navigation.close, snackbar: $snackbar)
             .task { await viewModel.observe() }
             .task {
                 for await effect in viewModel.effects.stream() {
                     switch effect {
                     case .finished: navigation.finished()
+                    case .failed(let failure, let retry):
+                        snackbar = SignInScreen.failureSnackbar(failure) { viewModel.send(retry) }
                     }
                 }
             }
@@ -29,6 +32,8 @@ struct SignInScreen: View {
     let state: SignInUiState
     let onIntent: (SignInIntent) -> Void
     var onClose: () -> Void = {}
+    /// E3 failure, shown above the Google button.
+    var snackbar: Binding<SnackbarMessage?> = .constant(nil)
 
     @Environment(\.dismiss) private var dismiss
 
@@ -52,10 +57,8 @@ struct SignInScreen: View {
                     }
                 }
                 .ignoresSafeArea(edges: .top)
+                .snackbar(snackbar)
                 OnboardingFooter(spacing: Spacing.md) {
-                    if let failure = state.failure {
-                        InlineErrorBox(title: Self.title(failure.action), message: Self.reason(failure.code))
-                    }
                     if !state.isOnline { OfflineNote(tr("auth_error_offline")) }
                     GoogleButton(
                         tr(state.failure == nil ? "auth_google" : "auth_retry_google"), isLoading: state.isAuthenticating
@@ -131,6 +134,13 @@ struct SignInScreen: View {
             }
     }
 
+    /// E3 error snackbar: what failed, why, "Thử lại".
+    static func failureSnackbar(_ failure: SignInUiState.Failure, retry: @escaping @MainActor () -> Void) -> SnackbarMessage {
+        SnackbarMessage(
+            reason(failure.code), kind: .error, title: title(failure.action), actionTitle: tr("action_retry"), action: retry
+        )
+    }
+
     static func title(_ action: SignInUiState.FailedAction) -> String {
         switch action {
         case .signIn: tr("auth_error_generic")
@@ -175,5 +185,10 @@ private struct Perk: View {
 #Preview("Upgrade") { SignInScreen(state: SignInPreviewData.upgrade, onIntent: { _ in }) }
 #Preview("Authenticating") { SignInScreen(state: SignInPreviewData.authenticating, onIntent: { _ in }) }
 #Preview("Offline") { SignInScreen(state: SignInPreviewData.offline, onIntent: { _ in }) }
-#Preview("Error") { SignInScreen(state: SignInPreviewData.error, onIntent: { _ in }) }
+#Preview("Error") {
+    SignInScreen(
+        state: SignInPreviewData.error, onIntent: { _ in },
+        snackbar: .constant(SignInScreen.failureSnackbar(SignInPreviewData.error.failure!) {})
+    )
+}
 #Preview("Transfer dialog") { SignInScreen(state: SignInPreviewData.transfer, onIntent: { _ in }) }

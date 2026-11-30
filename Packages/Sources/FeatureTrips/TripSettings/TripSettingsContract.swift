@@ -24,14 +24,14 @@ enum TripSettingsConfirm: Equatable {
     case transfer(TripMember)
 }
 
-/// E4 explanation dialog.
+/// E4: why the action is refused, shown as a rule snackbar with ✕.
 struct TripSettingsExplain: Equatable {
     let title: String
     let message: String
-    /// "Xem số dư của bạn" (leave refused because of a balance).
+    /// "Xem số dư của bạn" (leave refused because of a balance); the bar then stays until closed.
     var showsBalanceAction = false
-    /// Header art (`dialog-*`): plain white dialog with the picture instead of the warning icon tile.
-    var art: String?
+    /// INVALID_TRANSITION: the trip changed elsewhere (sync glyph).
+    var tripChanged = false
 }
 
 struct TripSettingsUiState: Equatable {
@@ -46,12 +46,15 @@ struct TripSettingsUiState: Equatable {
     var pendingExpenseCount = 0
     var sheet: TripSettingsSheet?
     var confirm: TripSettingsConfirm?
-    var explain: TripSettingsExplain?
     var fxError: String?
     var deleteText = ""
 
     var isOwner: Bool { trip?.isOwner ?? false }
     var canAct: Bool { isOnline && !isSubmitting }
+    /// Owner of a trip that is not read-only (archived / settled): edit the trip, add or change fx rates.
+    /// "Thường dùng" of the fx-rate currency picker.
+    var frequentCurrencies: [CurrencyCode] { CoreModel.frequentCurrencies(default: nil, tripCurrencies: []) }
+    var canEditTrip: Bool { isOwner && trip?.lockState.isReadOnly == false }
     var transitions: [TripTransition] { trip.map(ChangeTripStatusUseCase.available(for:)) ?? [] }
     var transferCandidates: [TripMember] { members.filter { !$0.isPlaceholder && $0.isActive && !$0.isMe } }
     var deleteMatches: Bool { trip.map { DeleteTripUseCase.confirmMatches(deleteText, title: $0.title) } ?? false }
@@ -74,7 +77,6 @@ enum TripSettingsIntent {
     case confirm
     case cancelConfirm
     case dismissSheet
-    case dismissExplain
     case viewMyBalance
     case back
 }
@@ -85,4 +87,5 @@ enum TripSettingsUiEffect: Sendable {
     case removed
     case myBalance(MemberID)
     case error(String)
+    case explain(TripSettingsExplain)
 }

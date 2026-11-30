@@ -9,7 +9,8 @@ struct TripCalendarUiState: Equatable {
     var selectedDate: LocalDate?
     var trips: [Trip] = []
     var today: LocalDate
-    var firstWeekday: Int
+    /// Device first weekday (1 = Sunday … 7 = Saturday), sent by the view (`localeChanged`); Monday until then.
+    var firstWeekday = 2
     var now = Date()
 
     var weeks: [CalendarWeek] { CalendarLayout.weeks(month: month, firstWeekday: firstWeekday, trips: trips, now: now) }
@@ -27,6 +28,7 @@ struct TripCalendarUiState: Equatable {
 }
 
 enum TripCalendarIntent {
+    case localeChanged(firstWeekday: Int)
     case previousMonth
     case nextMonth
     case today

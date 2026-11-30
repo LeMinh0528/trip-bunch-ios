@@ -42,6 +42,11 @@ struct CalendarWeek: Identifiable, Equatable {
     /// Column → number of bands hidden behind "+n".
     let overflow: [Int: Int]
     var id: LocalDate { days[0] }
+
+    /// Titles of the trips covering `column` (the day's accessibility label).
+    func tripTitles(at column: Int) -> [String] {
+        segments.filter { $0.startColumn <= column && column <= $0.endColumn }.map(\.trip.title)
+    }
 }
 
 enum CalendarLayout {

@@ -10,17 +10,14 @@ public enum HistoryRoute: Hashable, Sendable {
 
 public struct HistoryDependencies: Sendable {
     let loadHistory: LoadHistoryUseCase
-    let trips: any TripRepository
-    let members: any MembersRepository
+    let observeTripMembers: ObserveTripMembersUseCase
     let connectivity: any Connectivity
 
     public init(
-        loadHistory: LoadHistoryUseCase, trips: any TripRepository, members: any MembersRepository,
-        connectivity: any Connectivity
+        loadHistory: LoadHistoryUseCase, observeTripMembers: ObserveTripMembersUseCase, connectivity: any Connectivity
     ) {
         self.loadHistory = loadHistory
-        self.trips = trips
-        self.members = members
+        self.observeTripMembers = observeTripMembers
         self.connectivity = connectivity
     }
 }
@@ -51,6 +48,12 @@ public struct HistoryNavigation {
 public func historyView(_ route: HistoryRoute, dependencies: HistoryDependencies, navigation: HistoryNavigation) -> some View {
     switch route {
     case .history(let tripId):
-        HistoryView(viewModel: HistoryViewModel(tripId: tripId, dependencies: dependencies), navigation: navigation)
+        HistoryView(
+            viewModel: HistoryViewModel(
+                tripId: tripId, observeTripMembers: dependencies.observeTripMembers,
+                loadHistory: dependencies.loadHistory, connectivity: dependencies.connectivity
+            ),
+            navigation: navigation
+        )
     }
 }

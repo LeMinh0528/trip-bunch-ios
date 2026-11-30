@@ -211,8 +211,13 @@ extension View {
     /// Card shadow (`elevation.card`): cards and grouped lists on the tray. Not inside sheets/dialogs.
     public func panelShadow(cornerRadius: CGFloat = Radius.md) -> some View { elevation(.card, cornerRadius: cornerRadius) }
 
-    /// FAB shadow (M3 level 3).
-    public func fabShadow() -> some View { elevation(.level3) }
+    /// Main FAB shadow (DESIGN "FAB", 2026-11-29): `0 6 16` primary 34 % + `0 2 4` black 14 %. FAB menu items keep
+    /// `elevation(.level3)`.
+    public func fabShadow() -> some View {
+        compositingGroup()
+            .shadow(color: AppColor.primary.opacity(0.34), radius: 8, x: 0, y: 6)
+            .shadow(color: .black.opacity(0.14), radius: 2, x: 0, y: 2)
+    }
 
     /// 1pt white 5 % rim of dialogs, menus and sheets in dark (`elevation.dark.overlayRim`); nothing in light.
     public func overlayRim(cornerRadius: CGFloat) -> some View {

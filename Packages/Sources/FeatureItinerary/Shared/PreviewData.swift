@@ -83,7 +83,7 @@ enum PreviewData {
             trip: trip(role: role, status: status, hasDates: hasDates, archived: archived), members: members, rates: rates,
             days: hasDates ? days : [], places: places, now: Date()
         )
-        return ItinerarySnapshot(overview: overview, places: places, members: members, rates: rates)
+        return ItinerarySnapshot(overview: overview)
     }
 
     static func overview(status: TripStatus) -> ItineraryOverview { snapshot(status: status).overview }

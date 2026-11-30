@@ -85,13 +85,3 @@ struct PlaceListSheet: View {
         .contextMenu { if canEdit { PlaceMenuItems(placeId: place.id, hasTime: number != nil, onIntent: onIntent) } }
     }
 }
-
-extension PlaceListSheet {
-    /// Every timed place of a day with its timeline number (blocks + those folded into "+n"), by start.
-    static func timed(_ timeline: DayTimeline) -> [(number: Int, place: Place)] {
-        var seen = Set<PlaceID>()
-        return (timeline.blocks.map { (number: $0.number, place: $0.place) } + timeline.overflows.flatMap(\.places))
-            .filter { seen.insert($0.place.id).inserted }
-            .sorted { $0.number < $1.number }
-    }
-}

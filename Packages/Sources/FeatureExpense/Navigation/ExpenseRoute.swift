@@ -34,12 +34,13 @@ public struct ExpensePrefill: Hashable, Sendable {
     }
 }
 
+/// What the expense screens read and write; built by the App from `AppContainer` (use cases are built there).
 public struct ExpenseDependencies {
     let trips: any TripRepository
-    let members: any MembersRepository
     let expenses: any ExpenseRepository
     let connectivity: any Connectivity
-    let observeBalances: ObserveBalancesUseCase
+    let observeTripMembers: ObserveTripMembersUseCase
+    let observeTripExpenses: ObserveTripExpensesUseCase
     let observeBreakdown: ObserveBalanceBreakdownUseCase
     let observePlannedBudget: ObservePlannedBudgetUseCase
     let saveExpense: SaveExpenseUseCase
@@ -47,35 +48,38 @@ public struct ExpenseDependencies {
     let revisions: GetExpenseRevisionsUseCase
     let stats: GetExpenseStatsUseCase
     let requestReport: RequestTripReportUseCase
-    let referenceRate: GetReferenceRateUseCase
+    let resolveFxRate: ResolveDefaultFxRateUseCase
+    let exportCsv: ExportTripCsvUseCase
     let changeStatus: ChangeTripStatusUseCase
     let markPaid: MarkSettlementPaidUseCase
     let unmarkPaid: UnmarkSettlementPaidUseCase
 
-    /// Use cases are plain structs over the repositories, so they are assembled here.
     public init(
-        trips: any TripRepository, members: any MembersRepository, expenses: any ExpenseRepository,
-        settlements: any SettlementRepository, itinerary: any ItineraryRepository, connectivity: any Connectivity
+        trips: any TripRepository, expenses: any ExpenseRepository, connectivity: any Connectivity,
+        observeTripMembers: ObserveTripMembersUseCase, observeTripExpenses: ObserveTripExpensesUseCase,
+        observeBreakdown: ObserveBalanceBreakdownUseCase, observePlannedBudget: ObservePlannedBudgetUseCase,
+        saveExpense: SaveExpenseUseCase, deleteExpense: DeleteExpenseUseCase, revisions: GetExpenseRevisionsUseCase,
+        stats: GetExpenseStatsUseCase, requestReport: RequestTripReportUseCase, resolveFxRate: ResolveDefaultFxRateUseCase,
+        exportCsv: ExportTripCsvUseCase, changeStatus: ChangeTripStatusUseCase, markPaid: MarkSettlementPaidUseCase,
+        unmarkPaid: UnmarkSettlementPaidUseCase
     ) {
         self.trips = trips
-        self.members = members
         self.expenses = expenses
         self.connectivity = connectivity
-        let balances = ObserveBalancesUseCase(trips: trips, members: members, expenses: expenses, settlements: settlements)
-        observeBalances = balances
-        observeBreakdown = ObserveBalanceBreakdownUseCase(
-            balances: balances, members: members, expenses: expenses, settlements: settlements
-        )
-        observePlannedBudget = ObservePlannedBudgetUseCase(trips: trips, members: members, itinerary: itinerary)
-        saveExpense = SaveExpenseUseCase(expenses: expenses)
-        deleteExpense = DeleteExpenseUseCase(expenses: expenses)
-        revisions = GetExpenseRevisionsUseCase(expenses: expenses)
-        stats = GetExpenseStatsUseCase(expenses: expenses)
-        requestReport = RequestTripReportUseCase(expenses: expenses)
-        referenceRate = GetReferenceRateUseCase(expenses: expenses)
-        changeStatus = ChangeTripStatusUseCase(trips: trips)
-        markPaid = MarkSettlementPaidUseCase(settlements: settlements)
-        unmarkPaid = UnmarkSettlementPaidUseCase(settlements: settlements)
+        self.observeTripMembers = observeTripMembers
+        self.observeTripExpenses = observeTripExpenses
+        self.observeBreakdown = observeBreakdown
+        self.observePlannedBudget = observePlannedBudget
+        self.saveExpense = saveExpense
+        self.deleteExpense = deleteExpense
+        self.revisions = revisions
+        self.stats = stats
+        self.requestReport = requestReport
+        self.resolveFxRate = resolveFxRate
+        self.exportCsv = exportCsv
+        self.changeStatus = changeStatus
+        self.markPaid = markPaid
+        self.unmarkPaid = unmarkPaid
     }
 }
 
@@ -113,36 +117,53 @@ public struct ExpenseNavigation {
 
 @MainActor @ViewBuilder
 public func expenseView(
-    _ route: ExpenseRoute, dependencies: ExpenseDependencies, navigation: ExpenseNavigation
+    _ route: ExpenseRoute, dependencies d: ExpenseDependencies, navigation: ExpenseNavigation
 ) -> some View {
     switch route {
     case .tab(let tripId):
         ExpenseTabView(
-            viewModel: ExpenseTabViewModel(tripId: tripId, dependencies: dependencies), navigation: navigation
+            viewModel: ExpenseTabViewModel(
+                tripId: tripId, observeTripExpenses: d.observeTripExpenses, observePlannedBudget: d.observePlannedBudget,
+                connectivity: d.connectivity, changeStatus: d.changeStatus, markPaid: d.markPaid, unmarkPaid: d.unmarkPaid,
+                exportCsv: d.exportCsv, expenses: d.expenses
+            ),
+            navigation: navigation
         )
     case .form(let tripId, let expenseId, let prefill):
         ExpenseFormView(
             viewModel: ExpenseFormViewModel(
-                tripId: tripId, expenseId: expenseId, prefill: prefill, dependencies: dependencies
+                tripId: tripId, expenseId: expenseId, prefill: prefill, observeTripMembers: d.observeTripMembers,
+                trips: d.trips, expenses: d.expenses, resolveFxRate: d.resolveFxRate, saveExpense: d.saveExpense
             ),
             navigation: navigation
         )
     case .detail(let tripId, let expenseId):
         ExpenseDetailView(
-            viewModel: ExpenseDetailViewModel(tripId: tripId, expenseId: expenseId, dependencies: dependencies),
+            viewModel: ExpenseDetailViewModel(
+                tripId: tripId, expenseId: expenseId, observeTripMembers: d.observeTripMembers, expenses: d.expenses,
+                connectivity: d.connectivity, revisions: d.revisions, deleteExpense: d.deleteExpense
+            ),
             navigation: navigation
         )
     case .stats(let tripId):
-        ExpenseStatsView(viewModel: ExpenseStatsViewModel(tripId: tripId, dependencies: dependencies))
+        ExpenseStatsView(viewModel: ExpenseStatsViewModel(
+            tripId: tripId, observeTripExpenses: d.observeTripExpenses, connectivity: d.connectivity, stats: d.stats,
+            requestReport: d.requestReport, exportCsv: d.exportCsv
+        ))
     case .balance(let tripId, let memberId):
         BalanceBreakdownView(
-            viewModel: BalanceBreakdownViewModel(tripId: tripId, memberId: memberId, dependencies: dependencies),
+            viewModel: BalanceBreakdownViewModel(
+                tripId: tripId, memberId: memberId, observeTripMembers: d.observeTripMembers,
+                observeBreakdown: d.observeBreakdown
+            ),
             navigation: navigation
         )
     case .plannedBudget(let tripId, let dayId):
         PlannedBudgetView(
-            viewModel: PlannedBudgetViewModel(tripId: tripId, dayId: dayId, dependencies: dependencies),
-            navigation: navigation
+            viewModel: PlannedBudgetViewModel(
+                tripId: tripId, dayId: dayId, trips: d.trips, observePlannedBudget: d.observePlannedBudget
+            ),
+            tripId: tripId, navigation: navigation
         )
     }
 }

@@ -1,4 +1,5 @@
 import CoreModel
+import CoreModelUI
 import DesignSystem
 import HistoryDomain
 import SwiftUI
@@ -34,30 +35,14 @@ struct ActorPickerSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.sm) {
                 SheetTitle(tr("his_filter_actor"))
-                GroupedSection(isFlat: true) {
-                    option(name: tr("his_filter_all"), id: nil)
-                    ForEach(members) { member in
-                        RowDivider()
-                        option(name: member.displayName, id: member.id)
-                    }
-                }
+                MemberPickerList(
+                    members: members, marks: .radio(selected: selected), allTitle: tr("his_filter_all"),
+                    onSelect: { onSelect($0?.id) }
+                ) { Text($0.displayName).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface) }
             }
             .padding(Spacing.lg)
         }
         .shortSheet()
-    }
-
-    private func option(name: String, id: MemberID?) -> some View {
-        Button { onSelect(id) } label: {
-            HStack {
-                Text(name).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
-                Spacer()
-                RadioIndicator(isOn: id == selected)
-            }
-            .frame(minHeight: TouchTarget.row)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
     }
 }
 

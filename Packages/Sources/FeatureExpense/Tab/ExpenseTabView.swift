@@ -66,13 +66,11 @@ struct ExpenseTabScreen: View {
             )
         }
         .sheet(isPresented: sheetBinding(.plannedBudget)) {
-            if let budget = state.plannedBudget {
+            if let sheet = state.plannedBudgetSheet {
                 PlannedBudgetSheetContent(
-                    budget: budget, dayId: nil, canRecord: state.canAddExpense,
-                    canEditBudgetItems: state.trip?.isOwner == true && state.trip?.lockState.itineraryLocked == false,
+                    state: sheet,
                     onRecord: { onIntent(.recordPlanned($0)) }, onEditBudgetItem: { onIntent(.openBudgetItem($0)) },
-                    onClose: { onIntent(.dismissSheet) },
-                    today: state.trip.flatMap { $0.phase() == .ongoing ? $0.today() : nil }
+                    onClose: { onIntent(.dismissSheet) }
                 )
                 .fullHeightSheet()
             }

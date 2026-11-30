@@ -38,6 +38,9 @@ public struct SyncNavigation {
 public func syncView(_ route: SyncRoute, dependencies: SyncDependencies, navigation: SyncNavigation) -> some View {
     switch route {
     case .status(let focusTrip):
-        SyncStatusView(viewModel: SyncStatusViewModel(focusTrip: focusTrip, dependencies: dependencies), navigation: navigation)
+        SyncStatusView(viewModel: SyncStatusViewModel(
+                focusTrip: focusTrip, observeState: dependencies.observeState, discard: dependencies.discard,
+                trips: dependencies.trips, connectivity: dependencies.connectivity
+            ), navigation: navigation)
     }
 }

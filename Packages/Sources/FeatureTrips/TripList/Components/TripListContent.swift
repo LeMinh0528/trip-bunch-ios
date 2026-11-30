@@ -21,6 +21,7 @@ struct TripListContent: View {
                     PrimaryButton(tr("trl_create_trip"), icon: Icon.add) { onIntent(.createTapped) }
                     GhostButton(tr("trl_join_scan"), icon: Icon.scanQr) { onIntent(.scanTapped) }
                 }
+                .centeredInTray()
             } else {
                 section(tr("trl_section_ongoing"), list.ongoing, isOngoing: true)
                 section(tr("trl_section_upcoming"), list.upcoming)
@@ -32,6 +33,7 @@ struct TripListContent: View {
                     illustration: Illustration(.emptyFavorites),
                     title: tr("trl_favorites_empty_title"), message: tr("trl_favorites_empty")
                 )
+                .centeredInTray()
             } else {
                 // Favourites mix phases: the name carries a small status tag (archived wins).
                 ForEach(list.favorites) { trip in
@@ -45,6 +47,7 @@ struct TripListContent: View {
                     illustration: Illustration(.emptyArchive),
                     title: tr("trl_archived_empty_title"), message: tr("trl_archived_empty_body")
                 )
+                .centeredInTray()
             } else {
                 // Archive date: box icon + date only (no "Lưu trữ" word), read as trl_archived_on_a11y.
                 ForEach(list.archived) { trip in
@@ -81,4 +84,20 @@ struct TripListContent: View {
     }
 
     private func archivedDate(_ date: Date) -> String { DateText.full(LocalDate(date, in: .current)) }
+}
+
+extension TripList {
+    /// The selected tab shows its empty state (ScreenBody then fills the tray so it can centre).
+    func isEmpty(for filter: TripListFilter) -> Bool {
+        switch filter {
+        case .all: return !hasAnyTrip
+        case .favorites: return favorites.isEmpty
+        case .archived: return archived.isEmpty
+        }
+    }
+}
+
+private extension View {
+    /// Takes the tray height left under the guest banner and centres the empty state in it.
+    func centeredInTray() -> some View { frame(maxWidth: .infinity, maxHeight: .infinity) }
 }

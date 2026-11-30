@@ -1,6 +1,6 @@
 import CoreModel
-import DesignSystem
 import Foundation
+import Presentation
 import UserDomain
 
 @MainActor
@@ -49,7 +49,9 @@ final class OnboardingViewModel: ObservableObject {
             } catch {
                 // Keep the typed name; nothing is written locally on failure (SCR-001 FR-10).
                 state.isSubmitting = false
-                state.failure = (error as? AppError)?.code ?? .server
+                let code = (error as? AppError)?.code ?? .server
+                state.failure = code
+                effects.send(.failed(code))
             }
         }
     }

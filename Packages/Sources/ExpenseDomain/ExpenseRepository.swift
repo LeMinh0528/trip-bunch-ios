@@ -5,6 +5,9 @@ import Foundation
 public protocol ExpenseRepository: Sendable {
     func observeExpenses(_ tripId: TripID) -> AsyncStream<[Expense]>
     func observeExpense(_ id: ExpenseID) -> AsyncStream<Expense?>
+    /// An expense of the trip whose queued write hit 409 VERSION_CONFLICT and now shows the server's latest version
+    /// (FR-SYNC-04): the screen says `sync_taken_latest`.
+    func observeTakenLatest(_ tripId: TripID) -> AsyncStream<ExpenseID>
     func save(_ expense: Expense, isNew: Bool) async throws
     func delete(_ id: ExpenseID) async throws
     func revisions(_ id: ExpenseID) async throws -> [ExpenseRevision]

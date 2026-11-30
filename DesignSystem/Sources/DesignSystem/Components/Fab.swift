@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Extended FAB (DESIGN "fab"): 56pt pill, primary-container, 24pt icon + Label Large word, level 3.
+/// Extended FAB (DESIGN "fab"): 56pt pill, primary / on-primary, 24pt icon + Label Large word, primary-tinted shadow.
 public struct ExtendedFab: View {
     private let title: String
     private let icon: String
@@ -21,15 +21,15 @@ public struct ExtendedFab: View {
             .padding(.leading, Spacing.lg)
             .padding(.trailing, 20)
             .frame(height: ComponentSize.fab)
-            .foregroundStyle(AppColor.onPrimaryContainer)
-            .background(AppColor.primaryContainer, in: Capsule())
+            .foregroundStyle(AppColor.onPrimary)
+            .background(AppColor.primary, in: Capsule())
             .fabShadow()
         }
         .buttonStyle(.plain)
     }
 }
 
-/// Round 56pt FAB (SCR-003 "+"): primary-container; while its menu is open it is a primary circle with "×".
+/// Round 56pt FAB (SCR-003 "+"): primary circle with "+"; while its menu is open the "+" turns into "×".
 public struct IconFab: View {
     private let accessibilityLabel: String
     private let isOpen: Bool
@@ -48,12 +48,12 @@ public struct IconFab: View {
                 .font(.system(size: ComponentSize.icon, weight: .medium))
                 .rotationEffect(.degrees(isOpen && !reduceMotion ? 45 : 0))
                 .frame(width: ComponentSize.fab, height: ComponentSize.fab)
-                .foregroundStyle(isOpen ? AppColor.onPrimary : AppColor.onPrimaryContainer)
-                .background(isOpen ? AppColor.primary : AppColor.primaryContainer, in: Circle())
+                .foregroundStyle(AppColor.onPrimary)
+                .background(AppColor.primary, in: Circle())
                 .fabShadow()
         }
         .buttonStyle(.plain)
-        // "+" turns 45° into "×", primary-container → primary, on the spring (`medium3`).
+        // "+" turns 45° into "×" on the spring (`medium3`); the colour stays primary.
         .animation(Motion.spring(reduceMotion: reduceMotion), value: isOpen)
         .accessibilityLabel(accessibilityLabel)
     }
@@ -143,7 +143,7 @@ private struct OpenFabMenu: View {
                                 .frame(height: ComponentSize.fab)
                                 .foregroundStyle(AppColor.onPrimaryContainer)
                                 .background(AppColor.primaryContainer, in: Capsule())
-                                .fabShadow()
+                                .elevation(.level3)
                             }
                             .buttonStyle(.plain)
                             // In: slide up 16 + scale 0.8 → 1 + fade on the spring, bottom item first, 30ms apart

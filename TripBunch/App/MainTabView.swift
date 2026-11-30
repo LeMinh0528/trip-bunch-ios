@@ -1,5 +1,4 @@
 import DesignSystem
-import FeatureSettings
 import SwiftUI
 import UIKit
 
@@ -33,7 +32,7 @@ struct MainTabView: View {
                 tab(.settings) {
                     RouterStack(
                         router: app.settingsRouter,
-                        root: clearsBar(.settings, AnyView(settingsView(.settings, dependencies: navigator.settingsDependencies, navigation: navigator.settingsNavigation))),
+                        root: clearsBar(.settings, navigator.settings(.settings)),
                         navigator: navigator
                     )
                 }

@@ -52,12 +52,10 @@ struct ImagePickButton: View {
 
     var body: some View {
         PhotosPicker(selection: $item, matching: .images) { PickImageLabel() }
-        .onChange(of: item) { newItem in
-            guard let newItem else { return }
-            Task {
-                if let data = try? await newItem.loadTransferable(type: Data.self) { onPicked(data) }
-                item = nil
-            }
+        .task(id: item) {
+            guard let item else { return }
+            if let data = try? await item.loadTransferable(type: Data.self) { onPicked(data) }
+            self.item = nil
         }
     }
 }

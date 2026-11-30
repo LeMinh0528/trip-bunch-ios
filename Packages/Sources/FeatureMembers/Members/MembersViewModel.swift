@@ -1,7 +1,7 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import Foundation
+import Presentation
 import TripDomain
 
 @MainActor
@@ -9,25 +9,51 @@ final class MembersViewModel: ObservableObject {
     @Published private(set) var state = MembersUiState()
     let effects = EffectQueue<MembersUiEffect>()
     private let tripId: TripID
-    private let deps: MembersDependencies
+    private let observeTripMembers: ObserveTripMembersUseCase
+    private let members: any MembersRepository
+    private let connectivity: any Connectivity
+    private let addPlaceholder: AddPlaceholderUseCase
+    private let setNickname: SetNicknameUseCase
+    private let removeMember: RemoveMemberUseCase
+    private let unassignMember: UnassignMemberUseCase
+    private let mergePlaceholder: MergePlaceholderUseCase
+    private let approveRequest: ApproveJoinRequestUseCase
+    private let rejectRequest: RejectJoinRequestUseCase
+    private let getJoinLink: GetJoinLinkUseCase
 
-    init(tripId: TripID, dependencies: MembersDependencies) {
+    init(
+        tripId: TripID, observeTripMembers: ObserveTripMembersUseCase, members: any MembersRepository,
+        connectivity: any Connectivity, addPlaceholder: AddPlaceholderUseCase, setNickname: SetNicknameUseCase,
+        removeMember: RemoveMemberUseCase, unassignMember: UnassignMemberUseCase,
+        mergePlaceholder: MergePlaceholderUseCase, approveRequest: ApproveJoinRequestUseCase,
+        rejectRequest: RejectJoinRequestUseCase, getJoinLink: GetJoinLinkUseCase
+    ) {
         self.tripId = tripId
-        deps = dependencies
+        self.observeTripMembers = observeTripMembers
+        self.members = members
+        self.connectivity = connectivity
+        self.addPlaceholder = addPlaceholder
+        self.setNickname = setNickname
+        self.removeMember = removeMember
+        self.unassignMember = unassignMember
+        self.mergePlaceholder = mergePlaceholder
+        self.approveRequest = approveRequest
+        self.rejectRequest = rejectRequest
+        self.getJoinLink = getJoinLink
     }
 
     /// Runs for the lifetime of the view (`.task`).
     func observe() async {
         let source = combineLatest(
-            deps.trips.observeTrip(tripId), deps.members.observeMembers(tripId),
-            deps.members.observeJoinRequests(tripId), deps.connectivity.observeIsOnline()
+            observeTripMembers(tripId), members.observeJoinRequests(tripId), connectivity.observeIsOnline()
         )
         var refreshed = false
-        for await (trip, members, requests, isOnline) in source {
+        for await (tripMembers, requests, isOnline) in source {
+            let trip = tripMembers.trip
             state.isLoading = false
             state.loadError = trip == nil ? .notFound : nil
             state.trip = trip
-            state.members = members.filter(\.isActive).sorted { ($0.role == .owner ? 0 : 1) < ($1.role == .owner ? 0 : 1) }
+            state.members = tripMembers.members.filter(\.isActive).sorted { ($0.role == .owner ? 0 : 1) < ($1.role == .owner ? 0 : 1) }
             state.requests = requests.sorted { $0.createdAt > $1.createdAt }
             state.isOnline = isOnline
             // Last request handled (here or elsewhere): the "Chờ duyệt" sheet closes itself.
@@ -69,26 +95,28 @@ final class MembersViewModel: ObservableObject {
         case .dismissSheet: state.sheet = nil
         case .remove(let member): state.dialog = .confirmRemove(member)
         case .unassign(let member):
-            state.dialog = state.trip?.status == .settled ? .unassignSettled(member) : .confirmUnassign(member)
+            if state.trip?.status == .settled {
+                sendUnassignSettled(member)
+            } else {
+                state.dialog = .confirmUnassign(member)
+            }
         case .mergeInto(let member):
             guard case .merge(let placeholder) = state.sheet else { return }
             state.sheet = nil
             state.dialog = .confirmMerge(placeholder: placeholder, into: member)
         case .confirmDialog: confirmDialog()
         case .dismissDialog: state.dialog = nil
-        case .viewBalance(let member):
-            state.dialog = nil
-            effects.send(.openBalance(tripId, member))
+        case .viewBalance(let member): effects.send(.openBalance(tripId, member))
         }
     }
 
     // MARK: Writes
 
     private func refreshOnline(_ trip: Trip) async {
-        if trip.joinURL == nil { _ = try? await deps.getJoinLink(trip.id) }
+        if trip.joinURL == nil { _ = try? await getJoinLink(trip.id) }
         guard trip.isOwner else { return }
         do {
-            try await deps.members.refreshJoinRequests(trip.id)
+            try await members.refreshJoinRequests(trip.id)
             state.requestsFailed = false
         } catch {
             state.requestsFailed = true
@@ -110,10 +138,10 @@ final class MembersViewModel: ObservableObject {
             defer { state.busy.remove("sheet") }
             do {
                 switch sheet {
-                case .addPlaceholder: try await deps.addPlaceholder(tripId, name: name, existing: members)
+                case .addPlaceholder: try await addPlaceholder(tripId, name: name, existing: members)
                 case .nickname(let member), .rename(let member):
-                    // TODO(api): updateMember display_name (same endpoint as the nickname)
-                    try await deps.setNickname(tripId, member: member.id, nickname: name, existing: members)
+                    // Placeholder rename and my nickname are both PATCH members/{id} `nickname` (backend: a placeholder's name).
+                    try await setNickname(tripId, member: member.id, nickname: name, existing: members)
                 case .merge, .invite, .pending: return
                 }
                 state.sheet = nil
@@ -134,15 +162,15 @@ final class MembersViewModel: ObservableObject {
 
     private func approve(_ id: JoinRequestID) {
         guard let request = state.requests.first(where: { $0.id == id }) else { return }
-        run(id.rawValue, what: tr("mem_err_approve", ["name": request.requesterName]), retry: .approve(id)) { [deps] in
-            try await deps.approveRequest(id)
+        run(id.rawValue, what: tr("mem_err_approve", ["name": request.requesterName]), retry: .approve(id)) { [approveRequest] in
+            try await approveRequest(id)
         }
     }
 
     private func reject(_ id: JoinRequestID) {
         guard let request = state.requests.first(where: { $0.id == id }) else { return }
-        run(id.rawValue, what: tr("mem_err_reject", ["name": request.requesterName]), retry: .reject(id)) { [deps] in
-            try await deps.rejectRequest(id)
+        run(id.rawValue, what: tr("mem_err_reject", ["name": request.requesterName]), retry: .reject(id)) { [rejectRequest] in
+            try await rejectRequest(id)
         }
     }
 
@@ -151,24 +179,28 @@ final class MembersViewModel: ObservableObject {
         state.dialog = nil
         switch dialog {
         case .confirmRemove(let member):
-            run(member.id.rawValue, what: tr("mem_err_remove", ["name": member.displayName]), retry: .remove(member)) { [deps, tripId] in
-                try await deps.removeMember(tripId, member: member.id)
+            run(member.id.rawValue, what: tr("mem_err_remove", ["name": member.displayName]), retry: .remove(member)) { [removeMember, tripId] in
+                try await removeMember(tripId, member: member.id)
             }
         case .confirmUnassign(let member):
-            run(member.id.rawValue, what: tr("mem_err_unassign", ["name": member.displayName]), retry: .unassign(member)) { [deps] in
-                try await deps.unassignMember(trip, member: member)
+            run(member.id.rawValue, what: tr("mem_err_unassign", ["name": member.displayName]), retry: .unassign(member)) { [unassignMember] in
+                try await unassignMember(trip, member: member)
             }
         case .confirmMerge(let placeholder, let into):
             let what = tr("mem_err_merge", ["placeholder": placeholder.displayName, "member": into.displayName])
-            run(placeholder.id.rawValue, what: what, retry: nil) { [deps, tripId] in
-                try await deps.mergePlaceholder(tripId, placeholder: placeholder, into: into)
+            run(placeholder.id.rawValue, what: what, retry: nil) { [mergePlaceholder, tripId] in
+                try await mergePlaceholder(tripId, placeholder: placeholder, into: into)
             }
-        case .hasBalance, .unassignSettled, .approveNameTaken:
-            break
         }
     }
 
-    /// One online write guarded against double submit; maps rule errors to E4 dialogs, others to E3 snackbars.
+    private func sendUnassignSettled(_ member: TripMember) {
+        effects.send(.rule(
+            title: tr("mem_err_unassign", ["name": member.displayName]), message: tr("mem_err_unassign_settled"), balanceOf: nil
+        ))
+    }
+
+    /// One online write guarded against double submit; maps rule errors to E4 rule snackbars, others to E3 snackbars.
     private func run(_ key: String, what: String, retry: MembersIntent?, _ work: @escaping @Sendable () async throws -> Void) {
         guard state.canWrite, !state.busy.contains(key) else { return }
         state.busy.insert(key)
@@ -190,14 +222,21 @@ final class MembersViewModel: ObservableObject {
         switch error.code {
         case .memberHasBalance:
             guard let member else { break }
-            state.dialog = .hasBalance(member, amount: error.details["amount"] ?? "", owed: error.details["owed"] == "true")
+            let key = error.details["owed"] == "true" ? "mem_error_has_balance_owed" : "mem_error_has_balance"
+            effects.send(.rule(
+                title: tr("mem_err_remove", ["name": member.displayName]),
+                message: tr(key, ["name": member.displayName, "amount": error.details["amount"] ?? ""]), balanceOf: member
+            ))
             return
         case .tripLocked:
             guard let member else { break }
-            state.dialog = .unassignSettled(member)
+            sendUnassignSettled(member)
             return
         case .nameTaken:
-            state.dialog = .approveNameTaken(request?.newDisplayName ?? request?.requesterName ?? "")
+            let name = request?.newDisplayName ?? request?.requesterName ?? ""
+            effects.send(.rule(
+                title: tr("mem_err_approve", ["name": name]), message: tr("mem_err_approve_name_taken", ["name": name]), balanceOf: nil
+            ))
             return
         case .placeholderTaken:
             effects.send(.snackbar(tr("mem_info_placeholder_taken", ["name": request?.claimName ?? ""]), isError: false, retry: nil))

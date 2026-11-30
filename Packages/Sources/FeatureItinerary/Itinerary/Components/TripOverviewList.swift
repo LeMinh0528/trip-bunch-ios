@@ -22,7 +22,7 @@ struct TripOverviewList: View {
     }
 
     private func card(_ plan: ItineraryOverview.DayPlan) -> some View {
-        let items = Self.preview(plan.timeline)
+        let items = plan.timeline.overviewPreview()
         // wireframe `.card` + `.day-li`: `.b` title, 13px lines 3pt apart with a 38pt time column, `.m` summary.
         return Card {
             HStack {
@@ -54,16 +54,4 @@ struct TripOverviewList: View {
     }
 
     static func title(_ day: TripDay) -> String { ItineraryText.dayRow(day) }
-
-    /// Timed items by start, then untimed by position; first 3 shown (FR-MAP-13).
-    /// TODO(domain): `preview { items, moreCount }` of the read model belongs in ItineraryDomain.
-    static func preview(_ timeline: DayTimeline) -> (shown: [(start: Int?, name: String)], more: Int) {
-        let timed = (timeline.blocks.map(\.place) + timeline.overflows.flatMap { $0.places.map { $0.place } })
-        var seen = Set<PlaceID>()
-        let ordered = timed.filter { seen.insert($0.id).inserted }.sorted { ($0.startMinute ?? 0) < ($1.startMinute ?? 0) }
-        let timedItems: [(start: Int?, name: String)] = ordered.map { (start: $0.startMinute, name: $0.name) }
-        let untimedItems: [(start: Int?, name: String)] = timeline.untimed.map { (start: nil, name: $0.name) }
-        let all = timedItems + untimedItems
-        return (Array(all.prefix(3)), max(0, all.count - 3))
-    }
 }

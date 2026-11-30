@@ -1,6 +1,6 @@
 import CoreModel
-import DesignSystem
 import Foundation
+import Presentation
 import UserDomain
 
 @MainActor
@@ -13,7 +13,10 @@ final class SignInViewModel: ObservableObject {
     /// id_token of the failed upgrade, resent when the user confirms the transfer (SCR-002 FR-05).
     private var pendingToken: String?
 
-    init(mode: SignInMode, signIn: SignInWithGoogleUseCase, upgrade: UpgradeGuestUseCase, connectivity: any Connectivity) {
+    init(
+        mode: SignInMode, signIn: SignInWithGoogleUseCase, upgrade: UpgradeGuestUseCase,
+        connectivity: any Connectivity
+    ) {
         state = SignInUiState(mode: mode)
         self.signIn = signIn
         self.upgrade = upgrade
@@ -62,7 +65,9 @@ final class SignInViewModel: ObservableObject {
             } catch {
                 state.isAuthenticating = false
                 let action: SignInUiState.FailedAction = transfer ? .transfer : (mode == .upgrade ? .upgrade : .signIn)
-                state.failure = SignInUiState.Failure(action: action, code: (error as? AppError)?.code ?? .server)
+                let failure = SignInUiState.Failure(action: action, code: (error as? AppError)?.code ?? .server)
+                state.failure = failure
+                effects.send(.failed(failure, retry: transfer ? .confirmTransfer : .googleTapped))
             }
         }
     }

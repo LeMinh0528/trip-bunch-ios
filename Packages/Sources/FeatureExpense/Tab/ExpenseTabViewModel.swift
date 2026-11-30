@@ -1,9 +1,9 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import ExpenseDomain
 import Foundation
 import ItineraryDomain
+import Presentation
 import SettlementDomain
 import TripDomain
 
@@ -12,33 +12,56 @@ final class ExpenseTabViewModel: ObservableObject {
     @Published private(set) var state = ExpenseTabUiState()
     let effects = EffectQueue<ExpenseTabUiEffect>()
     private let tripId: TripID
-    private let deps: ExpenseDependencies
+    private let observeTripExpenses: ObserveTripExpensesUseCase
+    private let observePlannedBudget: ObservePlannedBudgetUseCase
+    private let connectivity: any Connectivity
+    private let changeStatus: ChangeTripStatusUseCase
+    private let markPaid: MarkSettlementPaidUseCase
+    private let unmarkPaid: UnmarkSettlementPaidUseCase
+    private let exportCsv: ExportTripCsvUseCase
+    private let expenses: any ExpenseRepository
 
-    init(tripId: TripID, dependencies: ExpenseDependencies) {
+    init(
+        tripId: TripID, observeTripExpenses: ObserveTripExpensesUseCase,
+        observePlannedBudget: ObservePlannedBudgetUseCase, connectivity: any Connectivity,
+        changeStatus: ChangeTripStatusUseCase, markPaid: MarkSettlementPaidUseCase,
+        unmarkPaid: UnmarkSettlementPaidUseCase, exportCsv: ExportTripCsvUseCase, expenses: any ExpenseRepository
+    ) {
+        self.expenses = expenses
         self.tripId = tripId
-        deps = dependencies
+        self.observeTripExpenses = observeTripExpenses
+        self.observePlannedBudget = observePlannedBudget
+        self.connectivity = connectivity
+        self.changeStatus = changeStatus
+        self.markPaid = markPaid
+        self.unmarkPaid = unmarkPaid
+        self.exportCsv = exportCsv
     }
 
     func observe() async {
         async let main: Void = observeMain()
         async let budget: Void = observeBudget()
         async let online: Void = observeOnline()
-        _ = await (main, budget, online)
+        async let conflicts: Void = observeTakenLatest()
+        _ = await (main, budget, online, conflicts)
+    }
+
+    /// A queued write lost to someone else's newer edit (409): the list already shows the latest (FR-SYNC-04).
+    private func observeTakenLatest() async {
+        for await _ in expenses.observeTakenLatest(tripId) { effects.send(.snackbar(tr("sync_taken_latest"))) }
     }
 
     private func observeMain() async {
-        let stream = combineLatest(
-            deps.trips.observeTrip(tripId), deps.members.observeMembers(tripId),
-            deps.expenses.observeExpenses(tripId), deps.observeBalances(tripId)
-        )
-        for await (trip, members, expenses, balances) in stream {
+        for await data in observeTripExpenses(tripId) {
+            let (trip, members, expenses, balances) = (data.trip, data.members, data.expenses, data.balances)
             state.trip = trip
             state.members = members
             state.expenses = expenses
             state.balances = balances
             state.isLoading = false
+            updatePlannedBudgetSheet()
             if let trip, let balances, trip.status == .settling || trip.status == .settled {
-                state.csv = CsvExport.make(trip: trip, members: members, expenses: expenses, balances: balances)
+                state.csv = CsvExport.make(trip: trip, members: members, expenses: expenses, balances: balances, using: exportCsv)
             } else {
                 state.csv = nil
             }
@@ -46,13 +69,22 @@ final class ExpenseTabViewModel: ObservableObject {
     }
 
     private func observeBudget() async {
-        for await budget in deps.observePlannedBudget(tripId) {
+        for await budget in observePlannedBudget(tripId) {
             state.plannedBudget = budget.flatMap { $0.isEmpty ? nil : $0 }
+            updatePlannedBudgetSheet()
         }
     }
 
+    private func updatePlannedBudgetSheet() {
+        guard let trip = state.trip, let budget = state.plannedBudget else {
+            state.plannedBudgetSheet = nil
+            return
+        }
+        state.plannedBudgetSheet = PlannedBudgetSheetState(budget: budget, dayId: nil, trip: trip)
+    }
+
     private func observeOnline() async {
-        for await online in deps.connectivity.observeIsOnline() { state.isOnline = online }
+        for await online in connectivity.observeIsOnline() { state.isOnline = online }
     }
 
     func send(_ intent: ExpenseTabIntent) {
@@ -94,7 +126,7 @@ final class ExpenseTabViewModel: ObservableObject {
         state.isEnding = true
         Task {
             do {
-                try await deps.changeStatus(trip, .end)
+                try await changeStatus(trip, .end)
             } catch {
                 effects.send(.snackbar(ErrorText.e3(tr("ext_err_end"), error: error)))
             }
@@ -113,9 +145,9 @@ final class ExpenseTabViewModel: ObservableObject {
         Task {
             do {
                 if paid {
-                    try await deps.markPaid(row, trip: trip, members: members)
+                    try await markPaid(row, trip: trip, members: members)
                 } else {
-                    try await deps.unmarkPaid(row, trip: trip, members: members)
+                    try await unmarkPaid(row, trip: trip, members: members)
                 }
             } catch {
                 let args = [

@@ -4,7 +4,8 @@ import DesignSystem
 import SwiftUI
 import TripDomain
 
-/// "Thêm chi tiết (tuỳ chọn)": dates, colour, card preview, destination, timezone (collapsed in create).
+/// "Thêm chi tiết (tuỳ chọn)": colour, card preview, destination, timezone (collapsed in create). The dates sit
+/// above it, under "Lời nhắn" (2026-11-29).
 struct DetailsBlock: View {
     let state: TripFormUiState
     let onIntent: (TripFormIntent) -> Void
@@ -39,14 +40,6 @@ struct DetailsBlock: View {
     }
 
     @ViewBuilder private var expanded: some View {
-        HStack(alignment: .top, spacing: Spacing.md) {
-            dateField(tr("trf_field_start_date"), state.draft.startDate, isEnabled: !state.datesLocked)
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                dateField(tr("trf_field_end_date"), state.draft.endDate, isEnabled: !state.datesLocked && state.draft.startDate != nil)
-                if state.draft.startDate == nil { HelpText(tr("trf_end_date_need_start")) }
-            }
-        }
-        if state.datesError { FieldError(tr("trf_error_end_before_start")) }
         FieldLabel(tr("trf_field_color"))
         ColorSwatchRow(selected: state.draft.color) { onIntent(.colorSelected($0)) }
         SectionHeader(tr("trf_preview_label"))
@@ -75,16 +68,6 @@ struct DetailsBlock: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, Spacing.sm)
         }
-    }
-
-    /// Date box (dd/mm/yyyy) opening the "Chọn ngày đi" sheet; dimmed while disabled.
-    private func dateField(_ label: String, _ date: LocalDate?, isEnabled: Bool) -> some View {
-        SelectField(label, value: date.map(DateText.full) ?? tr("trf_date_none"), leadingIcon: Icon.calendar, isCompact: true) {
-            onIntent(.openSheet(.dates))
-        }
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.38)
-        .frame(maxWidth: .infinity)
     }
 
     private var previewMeta: [IconMetaLine.Item] {

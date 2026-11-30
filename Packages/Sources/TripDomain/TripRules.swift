@@ -52,6 +52,14 @@ public enum TripRules {
     static func normalized(_ text: String) -> String { trimmed(text).lowercased() }
 }
 
+/// Status transitions the Owner may make (Domain Requirements §2.2); never on an archived trip.
+extension Trip {
+    public var canStart: Bool { canChangeStatus && status == .planning }
+    public var canEnd: Bool { canChangeStatus && (status == .planning || status == .ongoing) }
+    public var canReopen: Bool { canChangeStatus && (status == .settling || status == .settled) }
+    private var canChangeStatus: Bool { isOwner && !isArchived }
+}
+
 /// Recognises TripBunch invite links (SCR-031 §1.3): `<web host>/i/{token}` with or without scheme,
 /// also inside a pasted message (first match wins). The host is the build environment's web host
 /// (`tripbunchapp.com` prod, `alpha.tripbunchapp.com` alpha), so each build only accepts its own environment's links.

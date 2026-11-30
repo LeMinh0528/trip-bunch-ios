@@ -8,8 +8,8 @@ struct SpendingOverviewUiState: Equatable {
     var period: StatsPeriod = .month
     var anchor = LocalDate(Date(), in: .current)
     var today = LocalDate(Date(), in: .current)
-    /// Device first weekday (1 = Sunday … 7 = Saturday).
-    var weekStartsOn = Calendar.current.firstWeekday
+    /// Device first weekday (1 = Sunday … 7 = Saturday), sent by the view (`localeChanged`); Monday until then.
+    var weekStartsOn = 2
     var overview: SpendingOverview?
     var isLoading = true
     var loadError: AppError.Code?
@@ -60,9 +60,18 @@ struct SpendingOverviewUiState: Equatable {
         overview?.totals.first { $0.currency == currency }
             ?? .init(currency: currency ?? .vnd, tripCount: 0, myPaid: 0, myShare: 0, tripTotal: 0)
     }
+
+    /// "Theo danh mục" in the shown currency.
+    var categories: SpendingOverview.CategoryBreakdown? { overview?.categories(in: totals.currency) }
+
+    /// Bars of the "Đã thanh toán" chart in the shown currency.
+    var bars: [BarChart.Bar] {
+        overview.map { SpendingChartBars.make($0, period: period, range: range, currency: totals.currency) } ?? []
+    }
 }
 
 enum SpendingOverviewIntent: Sendable {
+    case localeChanged(firstWeekday: Int)
     case selectPeriod(StatsPeriod)
     case previous
     case next

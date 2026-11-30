@@ -1,5 +1,6 @@
 import CoreModel
 import Foundation
+import TripDomain
 
 public struct TripDay: Identifiable, Sendable, Equatable {
     public let id: DayID
@@ -7,15 +8,14 @@ public struct TripDay: Identifiable, Sendable, Equatable {
     public let date: LocalDate
     /// 1-based "Ngày n".
     public let index: Int
-    public var title: String?
+    /// Days have no title (API and schema dropped it); "Ngày n" is derived from `index`.
     public var note: String?
 
-    public init(id: DayID, tripId: TripID, date: LocalDate, index: Int, title: String? = nil, note: String? = nil) {
+    public init(id: DayID, tripId: TripID, date: LocalDate, index: Int, note: String? = nil) {
         self.id = id
         self.tripId = tripId
         self.date = date
         self.index = index
-        self.title = title
         self.note = note
     }
 }
@@ -150,6 +150,8 @@ public struct ItineraryPermissions: Sendable, Equatable {
         canVote = !locked && !settling
         canSchedule = isOwner && !locked && !settling
     }
+
+    public init(trip: Trip) { self.init(isOwner: trip.isOwner, status: trip.status, isArchived: trip.isArchived) }
 
     /// Participants may edit / delete their own Wishlist items (FR-MAP-08).
     public func canEdit(_ place: Place, me: MemberID) -> Bool {

@@ -21,8 +21,8 @@ public struct InviteQrPayload: Hashable, Sendable {
 }
 
 public struct MembersDependencies: Sendable {
-    let trips: any TripRepository
     let members: any MembersRepository
+    let observeTripMembers: ObserveTripMembersUseCase
     let connectivity: any Connectivity
     let inviteLinks: InviteLinkParser
     let addPlaceholder: AddPlaceholderUseCase
@@ -38,15 +38,15 @@ public struct MembersDependencies: Sendable {
     let cancelJoinRequest: CancelJoinRequestUseCase
 
     public init(
-        trips: any TripRepository, members: any MembersRepository, connectivity: any Connectivity,
-        inviteLinks: InviteLinkParser, addPlaceholder: AddPlaceholderUseCase, setNickname: SetNicknameUseCase, removeMember: RemoveMemberUseCase,
+        members: any MembersRepository, observeTripMembers: ObserveTripMembersUseCase,
+        connectivity: any Connectivity, inviteLinks: InviteLinkParser, addPlaceholder: AddPlaceholderUseCase, setNickname: SetNicknameUseCase, removeMember: RemoveMemberUseCase,
         unassignMember: UnassignMemberUseCase, mergePlaceholder: MergePlaceholderUseCase,
         approveRequest: ApproveJoinRequestUseCase, rejectRequest: RejectJoinRequestUseCase,
         getJoinLink: GetJoinLinkUseCase, previewJoin: PreviewJoinUseCase, sendJoinRequest: SendJoinRequestUseCase,
         cancelJoinRequest: CancelJoinRequestUseCase
     ) {
-        self.trips = trips
         self.members = members
+        self.observeTripMembers = observeTripMembers
         self.connectivity = connectivity
         self.inviteLinks = inviteLinks
         self.addPlaceholder = addPlaceholder
@@ -94,15 +94,32 @@ public struct MembersNavigation {
 }
 
 @MainActor @ViewBuilder
-public func membersView(_ route: MembersRoute, dependencies: MembersDependencies, navigation: MembersNavigation) -> some View {
+public func membersView(_ route: MembersRoute, dependencies d: MembersDependencies, navigation: MembersNavigation) -> some View {
     switch route {
     case .tab(let tripId):
-        MembersView(viewModel: MembersViewModel(tripId: tripId, dependencies: dependencies), navigation: navigation)
+        MembersView(
+            viewModel: MembersViewModel(
+                tripId: tripId, observeTripMembers: d.observeTripMembers, members: d.members,
+                connectivity: d.connectivity, addPlaceholder: d.addPlaceholder, setNickname: d.setNickname,
+                removeMember: d.removeMember, unassignMember: d.unassignMember, mergePlaceholder: d.mergePlaceholder,
+                approveRequest: d.approveRequest, rejectRequest: d.rejectRequest, getJoinLink: d.getJoinLink
+            ),
+            navigation: navigation
+        )
     case .join(let token):
-        JoinTripView(viewModel: JoinTripViewModel(token: token, dependencies: dependencies), navigation: navigation)
+        JoinTripView(
+            viewModel: JoinTripViewModel(
+                token: token, connectivity: d.connectivity, previewJoin: d.previewJoin, sendJoinRequest: d.sendJoinRequest,
+                cancelJoinRequest: d.cancelJoinRequest
+            ),
+            navigation: navigation
+        )
     case .scan:
-        JoinScanView(viewModel: JoinScanViewModel(connectivity: dependencies.connectivity, inviteLinks: dependencies.inviteLinks), navigation: navigation)
+        JoinScanView(
+            viewModel: JoinScanViewModel(connectivity: d.connectivity, inviteLinks: d.inviteLinks, camera: .system),
+            navigation: navigation
+        )
     case .pasteLink:
-        JoinLinkView(viewModel: JoinLinkViewModel(connectivity: dependencies.connectivity, inviteLinks: dependencies.inviteLinks), navigation: navigation)
+        JoinLinkView(viewModel: JoinLinkViewModel(connectivity: d.connectivity, inviteLinks: d.inviteLinks), navigation: navigation)
     }
 }

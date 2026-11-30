@@ -7,7 +7,7 @@ public struct AppEnvironment: Sendable {
     public enum Name: String, Sendable { case alpha, prod }
 
     public let name: Name
-    /// REST base, e.g. `https://api.tripbunchapp.com/v1`. TODO(api): hand to the generated client.
+    /// REST base, e.g. `https://api.tripbunchapp.com/v1`; given to `APIClient` in AppContainer.
     public let apiBaseURL: URL
     /// Invite links (`/i/{token}`) and Universal Links, e.g. `https://tripbunchapp.com`.
     public let webBaseURL: URL

@@ -8,6 +8,7 @@ import TripDomain
 struct FxRateSheet: View {
     let currency: CurrencyCode?
     let base: CurrencyCode
+    let frequent: [CurrencyCode]
     let initialText: String
     let error: String?
     let isSubmitting: Bool
@@ -45,7 +46,7 @@ struct FxRateSheet: View {
         .onAppear { text = initialText }
         .sheet(isPresented: $isPickerVisible) {
             CurrencyPickerSheet(
-                title: tr("tse_fx_add"), selected: picked ?? base,
+                title: tr("tse_fx_add"), selected: picked ?? base, frequent: frequent,
                 onSelect: {
                     picked = $0
                     isPickerVisible = false
@@ -68,21 +69,10 @@ struct TransferOwnerSheet: View {
             if candidates.isEmpty {
                 Text(tr("tse_transfer_empty")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
             } else {
-                GroupedSection(isFlat: true) {
-                    ForEach(candidates) { member in
-                        if member.id != candidates.first?.id { RowDivider() }
-                        Button { onPick(member) } label: {
-                            HStack(spacing: Spacing.md) {
-                                MemberAvatar(name: member.displayName, seed: member.id.rawValue)
-                                Text(member.displayName).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
-                                Spacer()
-                                Tag(member.role.label)
-                            }
-                            .frame(minHeight: TouchTarget.row)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
+                MemberPickerList(members: candidates, onSelect: { if let member = $0 { onPick(member) } }) { member in
+                    MemberPickerLabel(member)
+                    Spacer()
+                    Tag(member.role.label)
                 }
             }
         }
@@ -112,7 +102,7 @@ struct DeleteTripSheet: View {
 }
 
 #Preview("Fx rate") {
-    FxRateSheet(currency: .usd, base: .vnd, initialText: "25400", error: nil, isSubmitting: false, isOnline: true,
+    FxRateSheet(currency: .usd, base: .vnd, frequent: ["VND", "USD"], initialText: "25400", error: nil, isSubmitting: false, isOnline: true,
                 onSave: { _, _ in }, onClose: {})
 }
 

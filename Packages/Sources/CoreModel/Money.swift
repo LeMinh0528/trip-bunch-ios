@@ -24,3 +24,14 @@ public struct Money: Hashable, Sendable, Codable {
     public var isZero: Bool { amount == 0 }
     public var negated: Money { Money(-amount, currency) }
 }
+
+/// "Thường dùng" currencies (SCR-004, max 5): the default currency, then other trips' base currencies (newest first),
+/// then VND, USD, EUR, THB, JPY until there are 5; no duplicates.
+public func frequentCurrencies(default currency: CurrencyCode?, tripCurrencies: [CurrencyCode]) -> [CurrencyCode] {
+    var result: [CurrencyCode] = []
+    for code in [currency].compactMap({ $0 }) + tripCurrencies + ["VND", "USD", "EUR", "THB", "JPY"]
+    where !result.contains(code) && result.count < 5 {
+        result.append(code)
+    }
+    return result
+}

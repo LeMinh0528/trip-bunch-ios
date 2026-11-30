@@ -27,7 +27,7 @@ struct SplitSection: View {
         }
         if state.splitMode == .one { HelpText(tr("exf_split_one_hint")) }
         GroupedSection {
-            let members = state.members.filter(\.isActive)
+            let members = state.activeMembers
             ForEach(members) { member in
                 SplitMemberRow(member: member, state: state, onIntent: onIntent)
                 if member.id != members.last?.id { RowDivider() }

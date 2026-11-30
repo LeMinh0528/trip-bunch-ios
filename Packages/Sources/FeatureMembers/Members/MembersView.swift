@@ -25,6 +25,12 @@ struct MembersView: View {
                             text, style: isError ? .error : .info, actionTitle: retry == nil ? nil : tr("action_retry"),
                             action: retry.map { intent in { @MainActor in viewModel.send(intent) } }
                         )
+                    case .rule(let title, let message, let member):
+                        snackbar = SnackbarMessage(
+                            message, kind: .rule, title: title, icon: member == nil ? nil : Icon.scale,
+                            actionTitle: member.map { tr("mem_view_balance", ["name": $0.displayName]) },
+                            action: member.map { member in { @MainActor in viewModel.send(.viewBalance(member.id)) } }
+                        )
                     case .showQr(let payload): navigation.showQr(payload)
                     case .openBalance(let trip, let member): navigation.openBalance(trip, member)
                     }
@@ -52,16 +58,10 @@ struct MembersScreen: View {
                 ErrorState(title: tr("mem_err_load_title"), message: tr("err_load_server_body")) { onIntent(.retryLoad) }
             }
         }
-        .background(AppColor.contentTray)
         .snackbar(isPendingOpen ? .constant(nil) : snackbar)
         .sheet(item: Binding(get: { state.sheet }, set: { if $0 == nil { onIntent(.dismissSheet) } })) { sheetContent($0) }
         // State-driven: each button (and the scrim = Huỷ) sends its intent; the ViewModel closes the dialog.
-        // While the pending sheet is up its dialogs (E4) are presented from the sheet.
-        .tripDialog(item: dialogBinding(inPendingSheet: false)) { dialog($0) }
-    }
-
-    private func dialogBinding(inPendingSheet: Bool) -> Binding<MembersDialog?> {
-        Binding(get: { isPendingOpen == inPendingSheet ? state.dialog : nil }, set: { _ in })
+        .tripDialog(item: Binding(get: { state.dialog }, set: { _ in })) { dialog($0) }
     }
 
     private func content(_ trip: Trip) -> some View {
@@ -89,8 +89,7 @@ struct MembersScreen: View {
             GroupedSection {
                 ForEach(state.members) { member in
                     MemberRow(
-                        member: member, canManage: state.isOwner && !member.isMe,
-                        canUnassign: member.isClaimed && trip.status != .settled,
+                        member: member, canManage: state.canManage(member), canUnassign: state.canUnassign(member),
                         isEnabled: state.canWrite && !state.busy.contains(member.id.rawValue),
                         onNickname: { onIntent(.openNickname(member)) }, onRename: { onIntent(.openRename(member)) },
                         onRemove: { onIntent(.remove(member)) },
@@ -98,7 +97,7 @@ struct MembersScreen: View {
                     )
                     if member.id != state.members.last?.id { RowDivider() }
                 }
-                if state.isOwner && !state.isAlone {
+                if state.canAddPlaceholder {
                     RowDivider()
                     addPlaceholderRow
                 }
@@ -155,7 +154,6 @@ struct MembersScreen: View {
                 onApprove: { onIntent(.approve($0)) }, onReject: { onIntent(.reject($0)) }, onClose: { onIntent(.dismissSheet) }
             )
             .snackbar(snackbar)
-            .tripDialog(item: dialogBinding(inPendingSheet: true)) { dialog($0) }
         case .addPlaceholder, .nickname, .rename:
             MemberNameSheet(
                 title: Self.nameSheetTitle(sheet),
@@ -165,7 +163,7 @@ struct MembersScreen: View {
             )
         case .merge(let placeholder):
             MergeTargetSheet(
-                placeholder: placeholder, candidates: state.members.filter { !$0.isPlaceholder },
+                placeholder: placeholder, candidates: state.mergeCandidates,
                 onPick: { onIntent(.mergeInto($0)) }, onClose: { onIntent(.dismissSheet) }
             )
         }
@@ -182,7 +180,6 @@ struct MembersScreen: View {
     private func dialog(_ dialog: MembersDialog) -> TripDialog {
         let cancel = TripDialog.Action(tr("action_cancel")) { onIntent(.dismissDialog) }
         let confirm = TripDialog.Action(tr("action_continue")) { onIntent(.confirmDialog) }
-        let ok = TripDialog.Action(tr("action_ok")) { onIntent(.dismissDialog) }
         switch dialog {
         case .confirmRemove(let member):
             return TripDialog(
@@ -200,25 +197,6 @@ struct MembersScreen: View {
                 message: tr("mem_confirm_merge", ["placeholder": placeholder.displayName, "member": into.displayName]),
                 primary: confirm, cancel: cancel
             )
-        case .hasBalance(let member, let amount, let owed):
-            // E4: why the member cannot be removed, and the way out.
-            return TripDialog(
-                title: tr("mem_err_remove", ["name": member.displayName]),
-                message: tr(owed ? "mem_error_has_balance_owed" : "mem_error_has_balance", ["name": member.displayName, "amount": amount]),
-                primary: .init(tr("mem_view_balance", ["name": member.displayName])) { onIntent(.viewBalance(member.id)) },
-                cancel: .init(tr("action_close")) { onIntent(.dismissDialog) },
-                art: "dialog-balance", stacksActions: true
-            )
-        case .unassignSettled(let member):
-            return TripDialog(
-                kind: .warning, icon: Icon.warning, title: tr("mem_err_unassign", ["name": member.displayName]),
-                message: tr("mem_err_unassign_settled"), primary: nil, cancel: ok
-            )
-        case .approveNameTaken(let name):
-            return TripDialog(
-                kind: .warning, icon: Icon.warning, title: tr("mem_err_approve", ["name": name]),
-                message: tr("mem_err_approve_name_taken", ["name": name]), primary: nil, cancel: ok
-            )
         }
     }
 }
@@ -230,10 +208,14 @@ struct MembersScreen: View {
 #Preview("Loading") { MembersScreen(state: MembersUiState(), onIntent: { _ in }) }
 #Preview("Error") { MembersScreen(state: MembersUiState(isLoading: false, loadError: .notFound), onIntent: { _ in }) }
 
-#Preview("Has balance dialog") {
-    MembersScreen(state: previewVariant(MembersPreviewData.ownerState) {
-        $0.dialog = .hasBalance(MembersPreviewData.members[1], amount: "200.000đ", owed: false)
-    }, onIntent: { _ in })
+#Preview("Has balance (E4)") {
+    MembersScreen(
+        state: MembersPreviewData.ownerState, onIntent: { _ in },
+        snackbar: .constant(SnackbarMessage(
+            "Lan còn nợ 200.000đ trong chuyến đi. Ghi chuyển tiền hoặc tất toán xong rồi xoá lại.", kind: .rule,
+            title: "Chưa xoá được Lan", icon: Icon.scale, actionTitle: "Xem số dư của Lan", action: {}
+        ))
+    )
 }
 #Preview("Many pending") { MembersScreen(state: MembersPreviewData.manyPendingState, onIntent: { _ in }) }
 #Preview("Pending sheet") {

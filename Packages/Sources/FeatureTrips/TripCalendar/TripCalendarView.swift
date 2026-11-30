@@ -7,6 +7,7 @@ import TripDomain
 /// SCR-027 entry (pushed from Home).
 struct TripCalendarView: View {
     @StateObject private var viewModel: TripCalendarViewModel
+    @Environment(\.calendar) private var calendar
     let navigation: TripsNavigation
     @State private var snackbar: SnackbarMessage?
 
@@ -18,7 +19,11 @@ struct TripCalendarView: View {
     var body: some View {
         TripCalendarScreen(state: viewModel.state, onIntent: viewModel.send)
             .snackbar($snackbar)
-            .task { await viewModel.observe() }
+            .task {
+                viewModel.send(.localeChanged(firstWeekday: calendar.firstWeekday))
+                await viewModel.observe()
+            }
+            .onChange(of: calendar.firstWeekday) { viewModel.send(.localeChanged(firstWeekday: $0)) }
             .task {
                 for await effect in viewModel.effects.stream() {
                     switch effect {

@@ -17,8 +17,7 @@ struct JoinTripView: View {
     }
 
     var body: some View {
-        JoinTripScreen(state: viewModel.state, onIntent: viewModel.send)
-            .snackbar($snackbar)
+        JoinTripScreen(state: viewModel.state, onIntent: viewModel.send, snackbar: $snackbar)
             .onChange(of: scenePhase) { phase in if phase == .active { viewModel.send(.refresh) } }
             .task { await viewModel.observe() }
             .task {
@@ -29,6 +28,7 @@ struct JoinTripView: View {
                             text, style: .error, actionTitle: retry == nil ? nil : tr("action_retry"),
                             action: retry.map { intent in { @MainActor in viewModel.send(intent) } }
                         )
+                    case .rule(let title, let message): snackbar = SnackbarMessage(message, kind: .rule, title: title)
                     case .openTrip(let trip): navigation.openTrip(trip)
                     case .close: navigation.close()
                     case .goHome: navigation.goHome()
@@ -43,31 +43,28 @@ struct JoinTripView: View {
 struct JoinTripScreen: View {
     let state: JoinTripUiState
     let onIntent: (JoinTripIntent) -> Void
+    /// Shown above the footer button (E3 send / cancel failures, E4 name just taken).
+    var snackbar: Binding<SnackbarMessage?> = .constant(nil)
 
     var body: some View {
         VStack(spacing: 0) {
-            if state.phase == .invalidLink {
-                // wireframe: the "link no longer valid" message sits centred in the tray (`.empty`).
-                phaseContent.frame(maxWidth: .infinity, maxHeight: .infinity).contentTray()
-            } else {
-                ScreenBody {
-                    if let preview = state.preview { tripCard(preview) }
-                    phaseContent
+            Group {
+                if state.phase == .invalidLink {
+                    // wireframe: the "link no longer valid" message sits centred in the tray (`.empty`).
+                    phaseContent.frame(maxWidth: .infinity, maxHeight: .infinity).contentTray()
+                } else {
+                    ScreenBody {
+                        if let preview = state.preview { tripCard(preview) }
+                        phaseContent
+                    }
+                    .refreshable { onIntent(.refresh) }
                 }
-                .refreshable { onIntent(.refresh) }
             }
+            .snackbar(snackbar)
             footer
         }
         .topBar(tr("join_title"))
         .closeButton { onIntent(.close) }
-        // State-driven: the button (and the scrim) sends the intent; the ViewModel closes the dialog.
-        .tripDialog(isPresented: Binding(get: { state.takenName != nil }, set: { _ in })) {
-            TripDialog(
-                kind: .warning, icon: Icon.warning, title: tr("join_error_placeholder_taken", ["name": state.takenName ?? ""]),
-                message: tr("join_err_placeholder_taken_body"), primary: nil,
-                cancel: .init(tr("action_ok")) { onIntent(.dismissTakenDialog) }
-            )
-        }
     }
 
     private func tripCard(_ preview: JoinPreview) -> some View {

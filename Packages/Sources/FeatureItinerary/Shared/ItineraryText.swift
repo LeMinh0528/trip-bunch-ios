@@ -27,6 +27,12 @@ enum ItineraryText {
 
     static func dot(_ a: String, _ b: String) -> String { tr("common_dot_join", ["a": a, "b": b]) }
 
+    /// "a · b · c".
+    static func dotted(_ parts: [String]) -> String {
+        guard let first = parts.first else { return "" }
+        return parts.dropFirst().reduce(first) { dot($0, $1) }
+    }
+
     static func money(_ amount: Int64, _ currency: CurrencyCode) -> String { MoneyFormat.string(Money(amount, currency)) }
 }
 

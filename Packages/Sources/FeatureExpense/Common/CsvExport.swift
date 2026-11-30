@@ -26,7 +26,9 @@ struct CsvFile: Transferable, Equatable, Sendable {
 }
 
 enum CsvExport {
-    static func make(trip: Trip, members: [TripMember], expenses: [Expense], balances: TripBalances) -> CsvFile {
+    static func make(
+        trip: Trip, members: [TripMember], expenses: [Expense], balances: TripBalances, using export: ExportTripCsvUseCase
+    ) -> CsvFile {
         let base = trip.baseCurrency.rawValue
         let labels = ExportTripCsvUseCase.Labels(
             date: tr("csv_col_date"), item: tr("csv_col_item"), category: tr("csv_col_category"),
@@ -39,7 +41,7 @@ enum CsvExport {
             categoryName: { $0?.label ?? "" },
             kindName: { $0 == .transfer ? tr("ext_kind_transfer") : tr("exf_kind_expense") }
         )
-        let text = ExportTripCsvUseCase()(trip: trip, members: members, expenses: expenses, balances: balances, labels: labels)
+        let text = export(trip: trip, members: members, expenses: expenses, balances: balances, labels: labels)
         let fileName = tr("csv_file_name", ["trip": trip.title, "date": LocalDate(Date(), in: trip.timeZone).description])
             .replacingOccurrences(of: "/", with: "-")
         return CsvFile(fileName: fileName, text: text, unsyncedCount: expenses.filter { $0.syncStatus != .synced }.count)

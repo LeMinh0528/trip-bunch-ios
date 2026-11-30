@@ -37,7 +37,7 @@ public struct CategoryQuickRow: View {
 
     private var items: [ExpenseCategory] {
         // The selected category always leads the row (wireframe 05 SCR-011).
-        [selected] + ExpenseCategory.frequent.filter { $0 != selected }.prefix(3)
+        ExpenseCategory.quickRow(selected: selected)
     }
 }
 

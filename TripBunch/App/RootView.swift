@@ -1,5 +1,5 @@
+import AppComposition
 import DesignSystem
-import FeatureUpdate
 import SwiftUI
 import UIKit
 
@@ -24,7 +24,7 @@ struct RootView: View {
         Group {
             if app.forceUpdate {
                 // Replaces every stack; no back (SCR-030).
-                updateView(.forceUpdate, dependencies: navigator.updateDependencies)
+                navigator.update(.forceUpdate)
             } else {
                 switch app.session {
                 case .loading: LoadingState().frame(maxWidth: .infinity, maxHeight: .infinity).background(AppColor.contentTray)
@@ -40,7 +40,9 @@ struct RootView: View {
         }
         .windowColorScheme(app.colorScheme)
         .task { await app.observe() }
-        .onOpenURL { app.handle(url: $0) }
+        .onOpenURL { url in
+            if !handleGoogleSignInURL(url) { app.handle(url: url) }
+        }
     }
 }
 

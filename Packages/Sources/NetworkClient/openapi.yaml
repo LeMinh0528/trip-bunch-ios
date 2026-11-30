@@ -1,0 +1,2589 @@
+openapi: 3.0.3
+info:
+  title: TripBunch API
+  version: 0.1.0
+  description: |
+    Hợp đồng REST duy nhất giữa backend (Go, oapi-codegen) và hai app độc lập (Android: openapi-generator Kotlin, iOS: swift-openapi-generator) — ADR-004, ADR-014.
+    Phạm vi 1.0.0 (PDS §5): User (hồ sơ, xoá tài khoản, xuất dữ liệu), Trip (vòng đời, archive, tỉ giá),
+    thành viên & tham gia trip, Lịch trình + Wishlist + ngân sách dự kiến (không check-in), Expense (gồm lịch sử sửa, thống kê),
+    Settlement (gồm xuất PDF), thống kê của tôi qua các trip, History, Sync (delta pull).
+    **Sau 1.0.0** (path, schema và trường đã gỡ nằm ở `api/openapi-later.yaml`, không sinh code): Check-in, Recap, Chat,
+    thông báo push, nhắc trước chuyến đi, gắn khoản chi với địa điểm, nút "Nhắc" trả tiền. Photo không thuộc 1.0.0.
+    Chỗ ghi "Chưa chốt trong docs" là hình dạng tạm, chờ SRS chốt.
+    Mô tả nghiệp vụ: docs/architecture/BACKEND_CONTRACTS.md; khi lệch, file này thắng về cú pháp,
+    docs/srs/shared/domain-requirements.md thắng về nghiệp vụ.
+
+    Quy ước chung
+    - `id` là UUID v7 do client sinh (offline-first). Gửi lại POST cùng `id` và cùng nội dung → `200` trả bản đã tạo, không tạo trùng;
+      cùng `id` khác nội dung → `409 VERSION_CONFLICT` (FR-SYNC-20).
+    - Tiền: số nguyên minor unit (`int64`) + `currency` ISO 4217. Không có số thực.
+    - Số thập phân (tỉ giá, %, shares) truyền dạng **chuỗi** (`"25400.00000000"`, `"33.33"`) để không mất chính xác.
+    - Thời điểm: RFC 3339 UTC. Ngày lịch: `YYYY-MM-DD`. Giờ trong ngày: `HH:MM`.
+    - Sửa: body có `version`; lệch → `409 VERSION_CONFLICT`, `error.details.current` là bản trên server; app lấy bản này (bản mới nhất thắng, không có màn so sánh).
+    - Bật/tắt theo người (`PUT` / `DELETE /trips/{tripId}/favorite`, "Muốn đi" của place): idempotent, không có `version`,
+      ghi offline được qua outbox client; gửi lại → cùng kết quả.
+    - Phân trang: `?cursor=&limit=` (mặc định 50, tối đa 200), response có `next_cursor` (null = hết).
+    - Lệnh ghi được offline (place và thứ tự, "Muốn đi", expense, yêu thích trip) gửi header `X-Client-At` = lúc người dùng thao tác.
+    - Mọi request gửi `X-App-Platform` (`android`/`ios`) và `X-App-Version` (`MAJOR.MINOR.PATCH`), kể cả handshake WebSocket.
+      Bản thấp hơn bản tối thiểu của server → `426 UPGRADE_REQUIRED` ở mọi endpoint (không liệt kê từng endpoint); thiếu header → cho qua (FR-USER-17).
+
+    Realtime (OpenAPI không mô tả được WebSocket)
+    - `WSS /v1/ws`, header `Authorization: Bearer <access_token>` lúc handshake. App gửi `RealtimeSubscribe` khi mở trip;
+      server gửi `RealtimeMessage` (cùng dạng `ChangeItem` của delta pull, thêm `type`). Ping/pong 30 giây.
+    - Mất kết nối → delta pull `GET /trips/{tripId}/changes?since=` rồi subscribe lại (FR-SYNC-07). Kênh: BACKEND_CONTRACTS §9.6.
+servers:
+  - url: https://api.tripbunchapp.com/v1
+security:
+  - bearerAuth: []
+
+tags:
+  - name: auth
+  - name: me
+  - name: trips
+  - name: members
+  - name: join
+  - name: itinerary
+  - name: expenses
+  - name: settlements
+  - name: history
+  - name: sync
+
+paths:
+  # ───────────── Auth ─────────────
+  /auth/guest:
+    post:
+      tags: [auth]
+      operationId: authGuest
+      summary: Tạo phiên Guest (FR-USER-11)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GuestAuthRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AuthSession' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/oauth/{provider}:
+    post:
+      tags: [auth]
+      operationId: authOAuth
+      summary: Đăng nhập Google bằng id_token (FR-USER-01)
+      security: []
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/OAuthProvider' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OAuthRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AuthSession' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /auth/upgrade:
+    post:
+      tags: [auth]
+      operationId: authUpgrade
+      summary: Guest gắn tài khoản Google, giữ nguyên dữ liệu (FR-USER-13, FR-USER-14)
+      description: |
+        Identity chưa thuộc ai → thêm vào **cùng** `user_id`, `is_guest = false`, phát `user.user.upgraded`; `200` là phiên của chính user đó.
+        Identity đã thuộc tài khoản khác → `409 IDENTITY_IN_USE`, `error.details` = `IdentityInUseDetails`.
+        App hỏi "Chuyển dữ liệu guest sang tài khoản đó?"; đồng ý → gửi lại cùng body với `transfer_guest_data: true`:
+        một transaction chuyển mọi membership của Guest sang tài khoản đích (trip có cả hai → member của Guest thành placeholder),
+        phát `user.user.merged {from_user_id, to_user_id}`, xoá Guest; `200` là phiên của **tài khoản đích** (`user.id` khác Guest).
+        App thay tokens, xoá dữ liệu local và delta pull lại.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpgradeRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AuthSession' }
+        '401': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: authRefresh
+      summary: Đổi refresh token (rotate; dùng lại token cũ → thu hồi cả chuỗi)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/AuthSession' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: authLogout
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LogoutRequest' }
+      responses:
+        '204': { description: Đã đăng xuất }
+        '401': { $ref: '#/components/responses/Error' }
+
+  # ───────────── Me ─────────────
+  /me:
+    get:
+      tags: [me]
+      operationId: getMe
+      responses:
+        '200':
+          description: Hồ sơ của mình
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [me]
+      operationId: updateMe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: Hồ sơ sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [me]
+      operationId: deleteMe
+      summary: Xoá tài khoản (FR-USER-09)
+      description: |
+        Hồ sơ thành "Người dùng đã xoá", mọi phiên bị thu hồi, phát `user.user.deleted`; member trong các trip được giữ.
+        Tài khoản đã đăng nhập gửi `reauth_token` = ID token Google mới của tài khoản, phát ≤ 5 phút.
+        Guest gửi `confirm: "XOÁ"`.
+        Chưa chốt trong docs: mã lỗi khi `reauth_token` quá 5 phút hoặc không thuộc tài khoản (docs chỉ ghi "server từ chối").
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeleteMeRequest' }
+      responses:
+        '204': { description: Đã xoá }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /me/export:
+    post:
+      tags: [me]
+      operationId: requestMyExport
+      summary: Yêu cầu xuất dữ liệu cá nhân dạng JSON (FR-USER-10); Guest dùng được
+      description: |
+        Job bất đồng bộ ghi file lên object storage; app xem trạng thái qua `GET /me/export` (1.0.0 không có push). Không gửi email.
+        Đang có bản `processing` → `202`, không tạo job thứ 2. Bảng `user.data_exports` (SERVER_DATA_MODEL §1.3).
+      responses:
+        '202': { description: 'Đã nhận yêu cầu, job đang chạy' }
+        '401': { $ref: '#/components/responses/Error' }
+    get:
+      tags: [me]
+      operationId: getMyExport
+      summary: Trạng thái bản xuất gần nhất; `ready` thì có signed URL hạn 24 giờ (file giữ 7 ngày)
+      responses:
+        '200':
+          description: Trạng thái bản xuất
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExportStatus' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  # ───────────── Trips ─────────────
+  /trips:
+    get:
+      tags: [trips]
+      operationId: listTrips
+      summary: Danh sách trip của mình (SCR-003)
+      parameters:
+        - name: group
+          in: query
+          schema:
+            type: string
+            enum: [ongoing, upcoming, past]
+        - name: archived
+          in: query
+          description: '`true` → chỉ trip có `archived_at`, server sắp xếp theo `archived_at` mới nhất trước (SCR-003 FR-14).'
+          schema: { type: boolean, default: false }
+        - name: favorite
+          in: query
+          description: '`true` → chỉ trip mình đánh dấu yêu thích, server sắp xếp theo `favorited_at` mới nhất trước (SCR-003 FR-10).'
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Trang trip
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripPage' }
+        '401': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [trips]
+      operationId: createTrip
+      summary: Tạo trip; người tạo thành Owner, trip có ngay link tham gia (FR-TRIP-01, FR-MEM-01)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TripCreate' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripCreated' }
+        '200':
+          description: Gửi lại cùng `id` — trả bản đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripCreated' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [trips]
+      operationId: getTrip
+      responses:
+        '200':
+          description: Trip
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trip' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [trips]
+      operationId: updateTrip
+      summary: Owner sửa trip (FR-TRIP-11). Không đổi được `timezone`; `base_currency` khoá khi đã có khoản chi.
+      description: |
+        Trip archived hoặc `settled` → `409 TRIP_LOCKED` (bỏ lưu trữ / mở lại trước; UI disable nút Sửa, SCR-028 FR-11).
+        Không phải Owner → `403 FORBIDDEN_ROLE`; đổi `base_currency` khi đã có khoản chi → `422 VALIDATION_FAILED` (FR-TRIP-03).
+        Đổi `start_date` / `end_date` khi trip `settling` → `409 TRIP_LOCKED`; `end_date` có mà `start_date` null hoặc `end_date` < `start_date` → `422 VALIDATION_FAILED` (2026-11-26).
+        Đổi ngày giữ các ngày theo **thứ tự** (FR-MAP-01, FR-TRIP-02; 2026-11-26): Ngày i giữ `id`, `note` và place, `date` := `start_date` + (i − 1);
+        dời cả chuyến đi không chuyển place nào; dài hơn → thêm ngày trống ở cuối; ngắn hơn → bỏ các ngày thừa ở cuối: place `kind = place` về Wishlist
+        (giữ `planned_start_time`, `planned_duration_min`, `estimated_costs`), mục `budget_item` sang ngày cuối còn lại.
+        Bỏ ngày (`start_date` null) → không còn ngày, place về Wishlist như trên; mục `budget_item` giữ lại với `day_id` null (vẫn cộng vào ngân sách trip),
+        sang ngày cuối khi trip có ngày lại.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TripUpdate' }
+      responses:
+        '200':
+          description: Trip sau khi sửa, kèm place bị chuyển về Wishlist do bỏ ngày cuối / bỏ ngày (FR-MAP-01)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripUpdated' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [trips]
+      operationId: deleteTrip
+      summary: Owner xoá trip (FR-TRIP-12); ẩn ngay với mọi người, không khôi phục được
+      responses:
+        '204': { description: Đã xoá }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/favorite:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    put:
+      tags: [trips]
+      operationId: favoriteTrip
+      summary: Đánh dấu yêu thích cho riêng mình (FR-TRIP-18)
+      description: |
+        Idempotent, không có body, không có `version`: đã đánh dấu rồi vẫn `204` (giữ `favorited_at` cũ). Ghi offline được qua outbox client.
+        Đồng bộ sang máy khác của chính mình qua `change_log` `entity = trips` (payload `Trip` có `me.is_favorite`); không ảnh hưởng người khác.
+        Không phải member thật đang hoạt động → `403 FORBIDDEN_ROLE`. Archived vẫn đánh dấu được.
+      parameters:
+        - $ref: '#/components/parameters/ClientAt'
+      responses:
+        '204': { description: Đã đánh dấu (hoặc đã đánh dấu từ trước) }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [trips]
+      operationId: unfavoriteTrip
+      summary: Bỏ yêu thích (FR-TRIP-18); idempotent như `PUT`, chưa đánh dấu vẫn `204`
+      parameters:
+        - $ref: '#/components/parameters/ClientAt'
+      responses:
+        '204': { description: Đã bỏ (hoặc chưa từng đánh dấu) }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/start:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      tags: [trips]
+      operationId: startTrip
+      summary: Owner bắt đầu trip `planning → ongoing` (FR-TRIP-05)
+      description: |
+        Trip chưa có ngày → `start_date` = hôm nay (timezone trip) và sinh ngày lịch trình đầu tiên (FR-TRIP-02).
+        Không phải Owner → `403 FORBIDDEN_ROLE`; sai trạng thái → `409 INVALID_TRANSITION`.
+      responses:
+        '200':
+          description: Trip sau khi chuyển trạng thái
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trip' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/end:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      tags: [trips]
+      operationId: endTrip
+      summary: Owner kết thúc hành trình `planning | ongoing → settling` (FR-TRIP-06)
+      description: |
+        Cùng transaction: Settlement chốt số dư và sinh plan `pending` (FR-SET-10); mọi số dư = 0 → Settlement phát `settlement.plan.all_paid`,
+        Trip xử lý đồng bộ → trip sang `settled` ngay trong response này (FR-SET-12).
+        Sau đó khoản chi bị khoá (`409 TRIP_LOCKED`). Không phải Owner → `403 FORBIDDEN_ROLE`; sai trạng thái → `409 INVALID_TRANSITION`.
+        Response chỉ có Trip (chốt 2026-11-18); plan mới tới app qua realtime / delta pull (`settlements`).
+      responses:
+        '200':
+          description: Trip sau khi chuyển trạng thái (`settling` hoặc `settled`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trip' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      tags: [trips]
+      operationId: reopenTrip
+      summary: Owner mở lại trip `settling → ongoing` hoặc `settled → settling` (FR-TRIP-07)
+      description: |
+        `settling → ongoing`: settlement `pending` bị huỷ, `paid` giữ nguyên (FR-SET-11).
+        `settled → settling`: giữ nguyên plan và `paid`, không tính lại (FR-SET-15); 1.0.0 không có giới hạn nào (bỏ mọi giới hạn 2026-11-19, sẽ xem lại).
+        Trạng thái khác → `409 INVALID_TRANSITION`; trip archived → `409 TRIP_LOCKED` (phải unarchive trước); không phải Owner → `403 FORBIDDEN_ROLE`.
+        Response chỉ có Trip (như `/end`); settlement thay đổi tới app qua realtime / delta pull.
+      responses:
+        '200':
+          description: Trip sau khi chuyển trạng thái
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trip' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/archive:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      tags: [trips]
+      operationId: archiveTrip
+      summary: Owner archive trip (FR-TRIP-08) — read-only với mọi thành viên
+      description: Còn số dư chưa tất toán vẫn cho phép (UI cảnh báo trước). Không phải Owner → `403 FORBIDDEN_ROLE`.
+      responses:
+        '200':
+          description: Trip đã archive
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trip' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/unarchive:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      tags: [trips]
+      operationId: unarchiveTrip
+      summary: Owner bỏ archive (FR-TRIP-08)
+      description: Không phải Owner → `403 FORBIDDEN_ROLE`.
+      responses:
+        '200':
+          description: Trip đã bỏ archive
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trip' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/fx-rates:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [trips]
+      operationId: getTripFxRates
+      summary: Bảng tỉ giá chốt của trip (FR-TRIP-10); mọi member xem
+      responses:
+        '200':
+          description: Tỉ giá chốt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripFxRates' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [trips]
+      operationId: updateTripFxRates
+      summary: Owner thêm/sửa tỉ giá chốt (FR-TRIP-10) — upsert theo `currency`
+      description: |
+        Không đổi `amount_base` của khoản chi đã lưu (FR-EXP-06). Không phải Owner → `403 FORBIDDEN_ROLE`;
+        tỉ giá không hợp lệ → `422 VALIDATION_FAILED`; trip archived (read-only, §2.2) → `409 TRIP_LOCKED`.
+        Chưa chốt trong docs: có xoá được một tiền tệ không (SCR-022 Câu hỏi mở 4) — tạm: tiền tệ không gửi giữ nguyên.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TripFxRatesUpdate' }
+      responses:
+        '200':
+          description: Bảng tỉ giá sau khi lưu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripFxRates' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /fx/reference:
+    get:
+      tags: [trips]
+      operationId: getFxReference
+      summary: Tỉ giá tham khảo theo USD (FR-TRIP-19); app tải ≤ 1 lần/ngày và cache offline
+      description: |
+        Tỉ giá chéo A→B = per_usd(B) / per_usd(A). Cache CDN 1 giờ.
+        Chưa chốt trong docs: endpoint có cần đăng nhập không (tạm dùng bearer như mặc định).
+      responses:
+        '200':
+          description: Bảng tỉ giá tham khảo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FxReference' }
+        '401': { $ref: '#/components/responses/Error' }
+
+  # ───────────── Members ─────────────
+  /trips/{tripId}/members:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [members]
+      operationId: listMembers
+      summary: Thành viên của trip, gồm cả người đã rời (để hiển thị khoản chi cũ)
+      responses:
+        '200':
+          description: Danh sách thành viên
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Member' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [members]
+      operationId: addPlaceholder
+      summary: Owner thêm placeholder (FR-MEM-04)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaceholderCreate' }
+      responses:
+        '201':
+          description: Đã thêm
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '200':
+          description: Gửi lại cùng `id`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/members/{memberId}:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+      - $ref: '#/components/parameters/MemberId'
+    patch:
+      tags: [members]
+      operationId: updateMember
+      summary: Đặt biệt danh của mình, hoặc Owner đổi tên placeholder (FR-MEM-09)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MemberUpdate' }
+      responses:
+        '200':
+          description: Thành viên sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [members]
+      operationId: removeMember
+      summary: Owner xoá thành viên; còn số dư → `409 MEMBER_HAS_BALANCE`
+      description: '`409 MEMBER_HAS_BALANCE` kèm `MemberHasBalanceDetails`'
+      responses:
+        '204': { description: Đã xoá }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/leave:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      tags: [members]
+      operationId: leaveTrip
+      summary: Rời trip; Owner phải chuyển quyền trước
+      description: '`409 MEMBER_HAS_BALANCE` kèm `MemberHasBalanceDetails`'
+      responses:
+        '204': { description: Đã rời }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/transfer-owner:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      tags: [members]
+      operationId: transferOwner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [member_id]
+              properties:
+                member_id: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '204': { description: Đã chuyển quyền }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/members/{memberId}/link:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+      - $ref: '#/components/parameters/MemberId'
+    post:
+      tags: [members]
+      operationId: mergePlaceholder
+      summary: Owner gộp placeholder `memberId` vào member thật `user_member_id` (FR-MEM-05)
+      description: |
+        Một transaction: phát `trip.member.merged {from, to}`; Expense, Settlement chuyển dữ liệu `from → to`
+        (đồng bộ, lỗi bất kỳ → rollback toàn bộ); placeholder có `merged_into_member_id`. App chạy delta pull sau khi thành công.
+        Không phải Owner → `403 FORBIDDEN_ROLE`; trip archived → `409 TRIP_LOCKED` (FR-MEM-18).
+        Chưa chốt trong docs: body response (Sequence Diagrams §8 chỉ ghi `200`) và mã lỗi khi `memberId` không phải placeholder / đích không phải member thật.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaceholderMerge' }
+      responses:
+        '200': { description: Đã gộp }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/members/{memberId}/unassign:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+      - $ref: '#/components/parameters/MemberId'
+    post:
+      tags: [members]
+      operationId: unassignMember
+      summary: Owner gỡ gán member đã claim nhầm → trở lại placeholder, dữ liệu giữ nguyên (FR-MEM-12)
+      description: |
+        `user_id`, `claimed_at` về null, `member_id` giữ nguyên; người kia rời trip và có thể tham gia lại.
+        Không phải Owner → `403 FORBIDDEN_ROLE`; trip archived → `409 TRIP_LOCKED` (FR-MEM-18).
+        Chưa chốt trong docs: mã lỗi khi trip `settled` (`INVALID_TRANSITION` hay `TRIP_LOCKED` — SCR-015 Câu hỏi mở 1).
+      responses:
+        '200':
+          description: Member sau khi gỡ gán (placeholder)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  # ───────────── Join ─────────────
+  /trips/{tripId}/join-link:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [join]
+      operationId: getJoinLink
+      summary: Link tham gia cố định của trip; QR do client sinh từ `url`
+      responses:
+        '200':
+          description: Link
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinLink' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /join/{token}:
+    parameters:
+      - $ref: '#/components/parameters/JoinToken'
+    get:
+      tags: [join]
+      operationId: previewJoin
+      summary: Xem trước trip trước khi xin tham gia (SCR-016)
+      responses:
+        '200':
+          description: Thông tin xem trước
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinPreview' }
+        '410': { $ref: '#/components/responses/Error' }
+
+  /join/{token}/requests:
+    parameters:
+      - $ref: '#/components/parameters/JoinToken'
+    post:
+      tags: [join]
+      operationId: createJoinRequest
+      summary: Gửi yêu cầu tham gia — chọn một placeholder hoặc nhập tên mới
+      description: |
+        1.0.0 không có giới hạn nào (bỏ mọi giới hạn 2026-11-19, sẽ xem lại).
+        Trip archived → `409 TRIP_LOCKED`; trip đã xoá → `410 JOIN_LINK_INVALID`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JoinRequestCreate' }
+      responses:
+        '201':
+          description: Yêu cầu đang chờ Owner duyệt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JoinRequest' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/join-requests:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [join]
+      operationId: listJoinRequests
+      summary: Owner xem yêu cầu tham gia
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/JoinRequestStatus' }
+      responses:
+        '200':
+          description: Danh sách yêu cầu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/JoinRequest' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /join-requests/{requestId}:
+    parameters:
+      - $ref: '#/components/parameters/RequestId'
+    delete:
+      tags: [join]
+      operationId: cancelJoinRequest
+      summary: Người xin huỷ yêu cầu đang chờ
+      responses:
+        '204': { description: Đã huỷ }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /join-requests/{requestId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      tags: [join]
+      operationId: approveJoinRequest
+      summary: Owner duyệt; người được duyệt là Participant (nhận placeholder hoặc thành member mới)
+      description: |
+        Placeholder đã có người nhận → `409 PLACEHOLDER_TAKEN`; yêu cầu đã huỷ / đã xử lý → `409 INVALID_TRANSITION`;
+        trip archived → `409 TRIP_LOCKED`; tên mới trùng tên member đang hoạt động (có member mới sau khi gửi) → `422 VALIDATION_FAILED`
+        (không tự thêm hậu tố, FR-MEM-15); không phải Owner → `403 FORBIDDEN_ROLE`.
+      responses:
+        '200':
+          description: Thành viên được tạo / được nhận
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Member' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /join-requests/{requestId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      tags: [join]
+      operationId: rejectJoinRequest
+      responses:
+        '204': { description: Đã từ chối }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  # ───────────── Lịch trình ─────────────
+  /trips/{tripId}/itinerary:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [itinerary]
+      operationId: getItinerary
+      summary: Ngày, place (gồm Wishlist) và lượt "Muốn đi" — 1 request cho SCR-005 (FR-MAP-01…13)
+      description: |
+        Không gồm place đã xoá.
+        App thường đọc LocalDB; endpoint này dùng khi chưa có dữ liệu trip trên máy hoặc cần đối chiếu.
+      responses:
+        '200':
+          description: Lịch trình
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Itinerary' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/days:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      tags: [itinerary]
+      operationId: addTripDay
+      summary: Owner thêm ngày kế tiếp sau ngày cuối (trip không có `end_date`; FR-MAP-01); cần mạng
+      description: |
+        Không có body: server tự chọn ngày. Trip có `end_date` hoặc chưa có `start_date` (không có ngày nào, 2026-11-26) → `409 INVALID_TRANSITION`; không phải Owner → `403 FORBIDDEN_ROLE`;
+        lịch trình khoá → `409 TRIP_LOCKED`.
+        Không giới hạn số ngày (bỏ mọi giới hạn 2026-11-19, sẽ xem lại).
+      responses:
+        '201':
+          description: Ngày mới
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripDay' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/days/{dayId}:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+      - $ref: '#/components/parameters/DayId'
+    patch:
+      tags: [itinerary]
+      operationId: updateTripDay
+      summary: Owner sửa ghi chú của ngày (FR-MAP-02; bỏ tiêu đề ngày 2026-11-26); cần mạng (SCR-005 Câu hỏi mở 2)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TripDayUpdate' }
+      responses:
+        '200':
+          description: Ngày sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripDay' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/places:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      tags: [itinerary]
+      operationId: createPlace
+      summary: Thêm place vào một ngày (Owner) hoặc Wishlist (`day_id` null, Owner và Participant) — FR-MAP-03, FR-MAP-08; ghi offline được
+      description: |
+        `from_wishlist` do server đặt = (`day_id` null lúc tạo). `position` do client tính (fractional index, FR-MAP-05).
+        Participant thêm vào ngày → `403 FORBIDDEN_ROLE`; lịch trình khoá → `409 TRIP_LOCKED`; `budget_item` không có `day_id` → `422 VALIDATION_FAILED` (FR-MAP-22).
+      parameters:
+        - $ref: '#/components/parameters/ClientAt'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaceCreate' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Place' }
+        '200':
+          description: Gửi lại cùng `id`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Place' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /places/{placeId}:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    patch:
+      tags: [itinerary]
+      operationId: updatePlace
+      summary: Sửa place, gồm chuyển ngày / về Wishlist / đổi thứ tự (`day_id`, `position`, `planned_start_time`); ghi offline được
+      description: |
+        Gửi **chỉ field đổi** + `version` gốc. Last-write-wins theo từng field (BR-MAP-02): field gửi lên không bị ai đổi sau `version` → merge,
+        trả bản mới; cùng field đã bị đổi → `409 VERSION_CONFLICT`. Đưa nhiều place từ Wishlist vào ngày = nhiều `PATCH` (FR-MAP-10).
+        Quyền: place trong ngày và đổi `day_id` cần Owner (`itinerary.edit`); place Wishlist do mình tạo cần `wishlist.edit_own` (BR-MAP-01).
+        Trip `settling` chỉ sửa được `note`. `budget_item` đổi `day_id` về null → `422 VALIDATION_FAILED` (FR-MAP-22).
+        Chuyển về Wishlist (`day_id: null`) hoặc vào ngày giữ nguyên `planned_start_time` (place Wishlist có giờ bắt đầu được, 2026-11-26).
+      parameters:
+        - $ref: '#/components/parameters/ClientAt'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlaceUpdate' }
+      responses:
+        '200':
+          description: Place sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Place' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [itinerary]
+      operationId: deletePlace
+      summary: Xoá place (soft delete); ghi offline được
+      description: '`version` lệch → `409 VERSION_CONFLICT` kèm `details.current`, place không bị xoá; app lấy bản mới nhất (FR-SYNC-04).'
+      parameters:
+        - $ref: '#/components/parameters/Version'
+        - $ref: '#/components/parameters/ClientAt'
+      responses:
+        '204': { description: Đã xoá }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /places/{placeId}/vote:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    put:
+      tags: [itinerary]
+      operationId: votePlace
+      summary: Bật "Muốn đi" của chính mình (FR-MAP-11)
+      description: |
+        Idempotent, không body, không `version`; đã bật vẫn `204`. Ghi offline được qua outbox client.
+        Không phải member thật đang hoạt động → `403 FORBIDDEN_ROLE`; lịch trình khoá (gồm trip `settling`) → `409 TRIP_LOCKED`;
+        place không ở Wishlist (`day_id` khác null) → `409 INVALID_TRANSITION` (2026-11-26).
+      parameters:
+        - $ref: '#/components/parameters/ClientAt'
+      responses:
+        '204': { description: Đã bật (hoặc đã bật từ trước) }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [itinerary]
+      operationId: unvotePlace
+      summary: Bỏ "Muốn đi" (FR-MAP-11); idempotent như `PUT`
+      parameters:
+        - $ref: '#/components/parameters/ClientAt'
+      responses:
+        '204': { description: Đã bỏ (hoặc chưa từng bật) }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/budget:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [itinerary]
+      operationId: getTripBudget
+      summary: Ngân sách dự kiến theo ngày và cả trip, theo `base_currency` (FR-MAP-21)
+      description: |
+        Chưa chốt trong docs: app tính local bằng module money hay dùng endpoint này (SCR-005 Câu hỏi mở 4) — endpoint là bản chuẩn của server.
+      responses:
+        '200':
+          description: Ngân sách dự kiến
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripBudget' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  # ───────────── Expenses ─────────────
+  /trips/{tripId}/expenses:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [expenses]
+      operationId: listExpenses
+      summary: Khoản chi của trip, mới nhất trước (SCR-010)
+      parameters:
+        - name: category
+          in: query
+          schema: { $ref: '#/components/schemas/ExpenseCategory' }
+        - name: payer
+          in: query
+          description: member_id người trả
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - name: involves
+          in: query
+          schema:
+            type: string
+            enum: [me]
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Trang khoản chi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpensePage' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [expenses]
+      operationId: createExpense
+      summary: |
+        Ghi khoản chi (FR-EXP-01). Server tính lại `amount_base`, `splits[].amount`, phân bổ base theo
+        Data Contracts §5.4 — cùng thuật toán với module money của mỗi app (Android `:core:money`, iOS `Money`), kiểm bằng testdata/vectors/split.
+      parameters:
+        - $ref: '#/components/parameters/ClientAt'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExpenseCreate' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Expense' }
+        '200':
+          description: Gửi lại cùng `id`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Expense' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /expenses/{expenseId}:
+    parameters:
+      - $ref: '#/components/parameters/ExpenseId'
+    get:
+      tags: [expenses]
+      operationId: getExpense
+      responses:
+        '200':
+          description: Khoản chi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Expense' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [expenses]
+      operationId: updateExpense
+      summary: Chỉ người tạo khoản sửa (FR-EXP-08). Có `payers`/`splits` thì thay toàn bộ danh sách.
+      description: 'Chỉ người tạo (`created_by_member_id`) được sửa, kể cả Owner cũng không sửa được khoản của người khác; ngoại lệ: người tạo không còn là thành viên đang hoạt động của trip (đã rời, bị xoá khỏi trip hoặc đã xoá tài khoản) thì Owner sửa được. Còn lại → `403 FORBIDDEN_ROLE`. `version` lệch → `409 VERSION_CONFLICT` kèm `details.current`.'
+      parameters:
+        - $ref: '#/components/parameters/ClientAt'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExpenseUpdate' }
+      responses:
+        '200':
+          description: Khoản chi sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Expense' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [expenses]
+      operationId: deleteExpense
+      summary: Xoá khoản chi (FR-EXP-08); vĩnh viễn với người dùng, server giữ `deleted_at` làm tombstone đồng bộ
+      description: 'Chỉ người tạo (`created_by_member_id`) được xoá, kể cả Owner cũng không xoá được khoản của người khác; ngoại lệ: người tạo không còn là thành viên đang hoạt động của trip (đã rời, bị xoá khỏi trip hoặc đã xoá tài khoản) thì Owner xoá được. Còn lại → `403 FORBIDDEN_ROLE`. `version` lệch → `409 VERSION_CONFLICT` kèm `details.current`, khoản chi không bị xoá; app lấy bản mới nhất (FR-SYNC-04).'
+      parameters:
+        - $ref: '#/components/parameters/Version'
+        - $ref: '#/components/parameters/ClientAt'
+      responses:
+        '204': { description: Đã xoá }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /expenses/{expenseId}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/ExpenseId'
+    get:
+      tags: [expenses]
+      operationId: listExpenseRevisions
+      summary: Lịch sử sửa của khoản chi (FR-EXP-08, FR-EXP-21; SCR-012)
+      description: |
+        Gồm bản lúc tạo (`version` = 1) và mỗi lần sửa; "từ → thành" = so snapshot liền nhau (FR-EXP-08).
+        Chưa chốt trong docs: thứ tự sắp xếp và có phân trang không (tạm trả toàn bộ).
+      responses:
+        '200':
+          description: Các bản sửa
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExpenseRevision' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /expenses/preview-split:
+    post:
+      tags: [expenses]
+      operationId: previewSplit
+      summary: Tính thử payers/splits (đối chiếu / debug; app tính local bằng module money của mình)
+      description: |
+        Cùng thuật toán Data Contracts §5.4, cùng input/expected với testdata/vectors/split. Không ghi gì.
+        Tổng không khớp → `422 SPLIT_SUM_MISMATCH`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SplitPreviewRequest' }
+      responses:
+        '200':
+          description: Kết quả chia
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SplitPreview' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/expense-summary:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [expenses]
+      operationId: getExpenseSummary
+      summary: Số liệu tổng và theo từng người cho tab Chi phí (FR-EXP-24; SCR-010)
+      description: |
+        Phần của Expense; số dư, đã chuyển/nhận tất toán và plan lấy từ API Settlement — app tự ghép.
+        `avg_per_person` = `total_spent` ÷ số member đang hoạt động (gồm placeholder), làm tròn xuống (SCR-010).
+        Chưa chốt trong docs: `members[].paid/share` có tính `transfer` không;
+        SCR-010 §2 lấy bảng từng người từ `/balances`, còn BACKEND_CONTRACTS §5.6 ghi endpoint này trả "theo từng người".
+      responses:
+        '200':
+          description: Tổng hợp chi phí
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpenseSummary' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/expense-stats:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [expenses]
+      operationId: getExpenseStats
+      summary: Thống kê nâng cao của trip, chỉ `kind = expense` (FR-EXP-22; SCR-013)
+      responses:
+        '200':
+          description: Thống kê
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpenseStats' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /me/stats:
+    get:
+      tags: [expenses]
+      operationId: getMyStats
+      summary: Thống kê chuyến đã đi (FR-TRIP-17) và chi tiêu của mình qua các trip (FR-EXP-25…29) theo kỳ; cần mạng
+      description: |
+        Chỉ `kind = expense`, khoản chưa xoá; khoản thuộc kỳ khi ngày của `spent_at` (timezone trip) nằm trong kỳ.
+        Gộp theo từng `base_currency`, không quy đổi giữa các tiền tệ. Không gồm trip đã xoá hoặc đã rời.
+      parameters:
+        - name: period
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [week, month, year]
+        - name: date
+          in: query
+          required: true
+          description: Một ngày bất kỳ trong kỳ
+          schema: { $ref: '#/components/schemas/LocalDate' }
+        - name: week_start
+          in: query
+          description: Ngày đầu tuần theo cài đặt của thiết bị (vi mặc định mon, en-US sun); kỳ tuần = 7 ngày bắt đầu từ ngày này; dùng khi `period = week` (FR-EXP-26)
+          schema:
+            type: string
+            enum: [mon, tue, wed, thu, fri, sat, sun]
+            default: mon
+      responses:
+        '200':
+          description: Thống kê của kỳ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyStats' }
+        '401': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  # ───────────── Settlement ─────────────
+  /trips/{tripId}/balances:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [settlements]
+      operationId: getBalances
+      summary: Số dư mọi member (FR-SET-01, FR-SET-02); mọi trạng thái trip
+      responses:
+        '200':
+          description: Số dư
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Balances' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/balances/{memberId}/breakdown:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+      - $ref: '#/components/parameters/MemberId'
+    get:
+      tags: [settlements]
+      operationId: getBalanceBreakdown
+      summary: Giải thích số dư của một member (FR-SET-03; SCR-014)
+      responses:
+        '200':
+          description: Các khoản tạo nên số dư
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BalanceBreakdown' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/settlements:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [settlements]
+      operationId: getSettlementPlan
+      summary: Plan tất toán — tạm tính khi `planning` / `ongoing` (FR-SET-04), đã lưu khi `settling` / `settled`
+      description: |
+        `preview=true` và trip `planning` / `ongoing` → `provisional = true`, `preview` là plan tạm tính (không lưu, không có `id`), `items` rỗng.
+        Còn lại → `provisional = false`, `items` là settlement đã lưu (bỏ `cancelled`).
+        Chưa chốt trong docs: có trả settlement `paid` của các vòng plan cũ không (tạm: có, vì vẫn tính vào số dư — FR-SET-11).
+      parameters:
+        - name: preview
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Plan tất toán
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SettlementPlan' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /settlements/{settlementId}/mark-paid:
+    parameters:
+      - $ref: '#/components/parameters/SettlementId'
+    post:
+      tags: [settlements]
+      operationId: markSettlementPaid
+      summary: Người trả (Owner thay placeholder) bấm "Đã chuyển" `pending → paid` (FR-SET-20, FR-SET-23); cần mạng
+      description: |
+        Khoản cuối cùng `paid` → `settlement.plan.all_paid` → trip `settled` trong cùng transaction (FR-SET-26); app nhận trip mới qua realtime / delta pull.
+        Không phải người trả → `403 FORBIDDEN_ROLE` (AC-SET-05); trip không `settling` hoặc settlement không `pending` → `409 INVALID_TRANSITION`.
+      responses:
+        '200':
+          description: Settlement sau khi đánh dấu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Settlement' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /settlements/{settlementId}/unmark-paid:
+    parameters:
+      - $ref: '#/components/parameters/SettlementId'
+    post:
+      tags: [settlements]
+      operationId: unmarkSettlementPaid
+      summary: Người trả huỷ đánh dấu `paid → pending` khi trip còn `settling` (FR-SET-22); cần mạng
+      responses:
+        '200':
+          description: Settlement sau khi huỷ đánh dấu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Settlement' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/report.pdf:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      tags: [settlements]
+      operationId: requestTripReport
+      summary: Yêu cầu sinh PDF tổng kết (FR-SET-30); job bất đồng bộ
+      responses:
+        '202':
+          description: Đã nhận yêu cầu
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job_id]
+                properties:
+                  job_id: { $ref: '#/components/schemas/Uuid' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /reports/{jobId}:
+    parameters:
+      - $ref: '#/components/parameters/JobId'
+    get:
+      tags: [settlements]
+      operationId: getTripReport
+      summary: Trạng thái PDF; `ready` có signed URL hạn 24 giờ
+      responses:
+        '200':
+          description: Trạng thái
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportStatus' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  # ───────────── History ─────────────
+  /trips/{tripId}/history:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [history]
+      operationId: listHistory
+      summary: Nhật ký hoạt động, `occurred_at` mới nhất trước (FR-HIS-01, FR-HIS-04); chỉ online, không qua `change_log`
+      parameters:
+        - name: category
+          in: query
+          schema: { $ref: '#/components/schemas/HistoryCategory' }
+        - name: member
+          in: query
+          description: '`actor_member_id` người thực hiện'
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Trang lịch sử
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  # ───────────── Sync ─────────────
+  /trips/{tripId}/changes:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [sync]
+      operationId: getTripChanges
+      summary: Delta pull theo cursor (FR-SYNC-06, FR-SYNC-24); không có `since` = tải toàn trip
+      description: |
+        **Có `since`**: mọi thay đổi có `seq > since` theo thứ tự `seq`, tối đa `limit`; `has_more = true` → gọi tiếp với `since = next_cursor`.
+        Mỗi mục là bản **mới nhất** của entity (không phải từng lần sửa), `op = delete` có `data = null`.
+        Cursor cũ hơn phần `change_log` đã dọn (> 30 ngày) hoặc lớn hơn `seq` hiện tại (server vừa khôi phục backup) → `410 CURSOR_EXPIRED`.
+        **Không có `since`** (mở trip lần đầu trên máy, hoặc sau `410`): trả mọi entity hiện có của trip (`op = upsert`, không gồm đã xoá
+        ), `next_cursor` = `seq` hiện tại, `has_more = false`; app thay toàn bộ
+        dữ liệu trip trên máy (giữ `pending_mutations`) rồi delta pull từ `next_cursor`.
+        Chỉ member đang hoạt động (FR-SYNC-23); khác → `403 FORBIDDEN_ROLE`.
+        Tải toàn trip = gọi endpoint này không kèm `since` (Backend §4.2), không phân trang
+        (`ponytail:` 1.0.0 không có trần số khoản chi / place; thêm phân trang khi response quá lớn).
+      parameters:
+        - name: since
+          in: query
+          description: '`seq` cuối cùng app đã áp (`sync_state.cursor`)'
+          schema: { type: integer, format: int64, minimum: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 500 }
+      responses:
+        '200':
+          description: Thay đổi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChangePage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Version:
+      name: version
+      in: query
+      required: true
+      description: '`version` của bản app đang có (`pending_mutations.base_version`); lệch với server → `409 VERSION_CONFLICT`'
+      schema: { type: integer, minimum: 1 }
+    TripId:
+      name: tripId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    MemberId:
+      name: memberId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    ExpenseId:
+      name: expenseId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    JoinToken:
+      name: token
+      in: path
+      required: true
+      description: Token 128 bit ngẫu nhiên, base64url không padding, đúng 22 ký tự; cố định suốt đời trip — FR-MEM-01
+      schema: { type: string, minLength: 22, maxLength: 22, pattern: '^[A-Za-z0-9_-]{22}$', example: k3P9xQ2mZ7vT1bW4nR8yLq }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    SettlementId:
+      name: settlementId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    DayId:
+      name: dayId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    PlaceId:
+      name: placeId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    ClientAt:
+      name: X-Client-At
+      in: header
+      description: |
+        Lúc người dùng thao tác (`pending_mutations.client_at`, FR-SYNC-02), RFC 3339. Outbox client gửi kèm mọi lệnh ghi offline.
+        Server dùng làm thời điểm của bản ghi lịch sử (FR-HIS-07); muộn hơn giờ server → dùng giờ server; thiếu → giờ server.
+      schema: { type: string, format: date-time }
+
+  responses:
+    Error:
+      description: Lỗi có mã (BACKEND_CONTRACTS §1.1)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    AuthSession:
+      description: Phiên đăng nhập
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AuthSession' }
+
+  schemas:
+    # ── Kiểu cơ bản ──
+    Uuid:
+      type: string
+      format: uuid
+    Currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+      example: VND
+    MinorAmount:
+      description: Số tiền theo minor unit của currency (VND 0 chữ số lẻ, USD 2…)
+      type: integer
+      format: int64
+    Decimal:
+      description: Số thập phân dạng chuỗi, không dùng số thực
+      type: string
+      pattern: '^\d+(\.\d+)?$'
+      example: '25400.00000000'
+    LocalDate:
+      type: string
+      format: date
+    ErrorCode:
+      type: string
+      enum:
+        - UNAUTHENTICATED
+        - FORBIDDEN_ROLE
+        - NOT_FOUND
+        - VALIDATION_FAILED
+        - VERSION_CONFLICT
+        - TRIP_LOCKED
+        - INVALID_TRANSITION
+        - JOIN_LINK_INVALID
+        - MEMBER_HAS_BALANCE
+        - SPLIT_SUM_MISMATCH
+        - PLACEHOLDER_TAKEN
+        - IDENTITY_IN_USE
+        - CURSOR_EXPIRED
+        - UPGRADE_REQUIRED
+        - RATE_LIMITED
+        - INTERNAL
+        - NOT_IMPLEMENTED
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { $ref: '#/components/schemas/ErrorCode' }
+            message: { type: string }
+            details:
+              description: 'VERSION_CONFLICT → { current: <entity> }; VALIDATION_FAILED → { fields: { <field>: <lý do> } }; IDENTITY_IN_USE → IdentityInUseDetails; MEMBER_HAS_BALANCE → MemberHasBalanceDetails; INVALID_TRANSITION của trip (start / end / reopen / archive / unarchive) → InvalidTransitionDetails. CURSOR_EXPIRED (410, delta pull cursor > 30 ngày hoặc lớn hơn seq hiện tại sau khi server khôi phục backup, FR-SYNC-24) → không có details, client tải lại toàn trip'
+              type: object
+              additionalProperties: true
+    IdentityInUseDetails:
+      description: '`error.details` của `409 IDENTITY_IN_USE` (FR-USER-14): tài khoản đích đang giữ identity, để app hỏi "Chuyển dữ liệu guest sang tài khoản đó?"'
+      type: object
+      required: [provider, display_name]
+      properties:
+        provider: { $ref: '#/components/schemas/OAuthProvider' }
+        display_name: { type: string, description: Tên hồ sơ của tài khoản đích }
+        email: { type: string, format: email, nullable: true, description: Email Google của tài khoản đích }
+    MemberHasBalanceDetails:
+      description: '`error.details` của `409 MEMBER_HAS_BALANCE` (FR-MEM-06, FR-MEM-07): để dialog nêu tên + số tiền (SCR-015 FR-18, SCR-022 FR-23)'
+      type: object
+      required: [member_id, display_name, balance_minor, currency]
+      properties:
+        member_id: { $ref: '#/components/schemas/Uuid' }
+        display_name: { type: string, description: Tên hiển thị hiện tại của member }
+        balance_minor: { $ref: '#/components/schemas/MinorAmount', description: 'Số dư theo tiền tệ chính; âm = còn nợ, dương = được nợ' }
+        currency: { $ref: '#/components/schemas/Currency' }
+    InvalidTransitionDetails:
+      description: '`error.details` của `409 INVALID_TRANSITION` khi chuyển trạng thái trip: ai đã đổi và trạng thái mới, để dialog "{tên} đã {việc} trên máy khác trước bạn" (SCR-022 FR-21). Không có thì app dùng câu chung.'
+      type: object
+      required: [to_status]
+      properties:
+        actor_member_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true, description: 'null khi hệ thống đổi (job tự bắt đầu)' }
+        actor_display_name: { type: string, nullable: true }
+        to_status: { type: string, enum: [planning, ongoing, settling, settled, archived, unarchived], description: 'Trạng thái / thao tác vừa xảy ra' }
+
+    # ── Auth / User ──
+    OAuthProvider:
+      type: string
+      description: Chỉ có Google ở 1.0.0 (bỏ Apple 2026-11-18); giữ dạng enum để thêm provider sau không đổi endpoint
+      enum: [google]
+    GuestAuthRequest:
+      type: object
+      required: [device_id, display_name]
+      properties:
+        device_id: { type: string, minLength: 8, maxLength: 128 }
+        display_name: { type: string, minLength: 1, maxLength: 50 }
+        locale: { type: string, enum: [vi, en] }
+    OAuthRequest:
+      type: object
+      required: [id_token, device_id]
+      properties:
+        id_token: { type: string }
+        device_id: { type: string, minLength: 8, maxLength: 128 }
+        display_name: { type: string, minLength: 1, maxLength: 50 }
+        locale: { type: string, enum: [vi, en], description: 'Ngôn ngữ máy; chỉ dùng khi tạo user mới (locale + default_currency, FR-USER-04)' }
+    UpgradeRequest:
+      type: object
+      required: [provider, id_token]
+      properties:
+        provider: { $ref: '#/components/schemas/OAuthProvider' }
+        id_token: { type: string }
+        transfer_guest_data:
+          type: boolean
+          default: false
+          description: '`true` sau khi người dùng đồng ý chuyển dữ liệu Guest sang tài khoản đang giữ identity (`409 IDENTITY_IN_USE`, FR-USER-14); bị bỏ qua nếu identity chưa thuộc ai'
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+    LogoutRequest:
+      type: object
+      properties:
+        all_devices: { type: boolean, default: false }
+    AuthSession:
+      type: object
+      required: [access_token, refresh_token, expires_in, user]
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        expires_in: { type: integer, description: 'Giây; access token sống 1 giờ' }
+        user: { $ref: '#/components/schemas/User' }
+    User:
+      type: object
+      required: [id, is_guest, display_name, locale, default_currency, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        email: { type: string, format: email, nullable: true }
+        is_guest: { type: boolean }
+        display_name: { type: string, minLength: 1, maxLength: 50 }
+        locale: { type: string, enum: [vi, en] }
+        default_currency: { $ref: '#/components/schemas/Currency' }
+        version: { type: integer }
+    UserUpdate:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        display_name: { type: string, minLength: 1, maxLength: 50 }
+        locale: { type: string, enum: [vi, en] }
+        default_currency: { $ref: '#/components/schemas/Currency' }
+    DeleteMeRequest:
+      description: Gửi đúng một trong hai trường — `reauth_token` (tài khoản đã đăng nhập) hoặc `confirm` (Guest)
+      type: object
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        reauth_token: { type: string, description: 'ID token Google mới của tài khoản, phát ≤ 5 phút' }
+        confirm: { type: string, enum: ['XOÁ'] }
+    ExportStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [none, processing, ready, expired]
+          description: '`expired` = file đã quá 7 ngày, cho yêu cầu xuất lại'
+        ready_at: { type: string, format: date-time, nullable: true }
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Hạn của file (= ready_at + 7 ngày); signed URL trong download_url chỉ hạn 24 giờ, gọi lại GET để lấy URL mới'
+        download_url:
+          type: string
+          format: uri
+          nullable: true
+          description: Signed URL hạn 24 giờ, chỉ có khi `ready`; hết hạn thì gọi lại để lấy URL mới
+    # ── Trip ──
+    TripIcon:
+      type: string
+      enum: [plane, car, motorbike, bus, train, ship, bicycle, cable_car, beach, island, mountain, snow, forest, lake, desert, countryside, city, temple, castle, amusement_park, camping, hiking, backpack, food, coffee, shopping, diving, fishing, ski, golf, spa, camera, party, birthday, honeymoon, family, business, graduation, lunar_new_year, christmas]
+    TripColor:
+      type: string
+      enum: [red, orange, amber, yellow, lime, green, emerald, teal, cyan, sky, blue, indigo, violet, purple, fuchsia, pink, rose, brown, slate, graphite]
+    TripStatus:
+      type: string
+      enum: [planning, ongoing, settling, settled]
+    MemberRole:
+      type: string
+      enum: [owner, participant]
+    TripMe:
+      description: Phần riêng của người gọi trong trip
+      type: object
+      required: [member_id, role, is_favorite]
+      properties:
+        member_id: { $ref: '#/components/schemas/Uuid' }
+        role: { $ref: '#/components/schemas/MemberRole' }
+        is_favorite: { type: boolean }
+        favorited_at: { type: string, format: date-time, nullable: true, description: 'Lúc đánh dấu yêu thích; tab "Yêu thích" sắp giảm dần (FR-TRIP-18)' }
+    Trip:
+      type: object
+      required: [id, title, description, icon, color,
+                 timezone, base_currency, status, created_at, updated_at, version, me]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        title: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, minLength: 1, maxLength: 2000, description: 'Lời nhắn cho nhóm' }
+        icon: { $ref: '#/components/schemas/TripIcon' }
+        color: { $ref: '#/components/schemas/TripColor' }
+        start_date: { allOf: [{ $ref: '#/components/schemas/LocalDate' }], nullable: true }
+        end_date: { allOf: [{ $ref: '#/components/schemas/LocalDate' }], nullable: true }
+        destination_name: { type: string, maxLength: 100, nullable: true }
+        timezone: { type: string, description: IANA, example: Asia/Ho_Chi_Minh }
+        base_currency: { $ref: '#/components/schemas/Currency' }
+        status: { $ref: '#/components/schemas/TripStatus' }
+        member_count: { type: integer, description: 'Thành viên đang hoạt động, gồm placeholder' }
+        member_preview:
+          description: 'Tối đa 3 member đang hoạt động (chưa rời, chưa gộp) để vẽ avatar trên thẻ chuyến đi; Owner trước rồi joined_at tăng dần (SCR-003 FR-16)'
+          type: array
+          maxItems: 3
+          items:
+            type: object
+            required: [member_id, display_name, is_placeholder]
+            properties:
+              member_id: { $ref: '#/components/schemas/Uuid' }
+              display_name: { type: string, maxLength: 50 }
+              is_placeholder: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        archived_at: { type: string, format: date-time, nullable: true }
+        deleted_at: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+        me: { $ref: '#/components/schemas/TripMe' }
+    TripPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Trip' }
+        next_cursor: { type: string, nullable: true }
+    TripCreate:
+      type: object
+      required: [id, title, description, icon, base_currency, color, timezone]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        title: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, minLength: 1, maxLength: 2000 }
+        icon: { $ref: '#/components/schemas/TripIcon' }
+        base_currency: { $ref: '#/components/schemas/Currency' }
+        color:
+          allOf: [{ $ref: '#/components/schemas/TripColor' }]
+          description: Người dùng không chọn → app chọn ngẫu nhiên rồi gửi (FR-TRIP-01)
+        start_date: { $ref: '#/components/schemas/LocalDate' }
+        end_date: { $ref: '#/components/schemas/LocalDate' }
+        destination_name: { type: string, maxLength: 100 }
+        timezone: { type: string, description: 'IANA; người dùng không chọn → app gửi múi giờ máy (FR-TRIP-01). Chỉ đặt khi tạo', example: Asia/Ho_Chi_Minh }
+        placeholders:
+          description: Tên các placeholder tạo cùng trip (FR-MEM-04), cùng transaction
+          type: array
+          items: { type: string, minLength: 1, maxLength: 50 }
+    TripCreated:
+      type: object
+      required: [trip, members, join_link]
+      properties:
+        trip: { $ref: '#/components/schemas/Trip' }
+        members:
+          type: array
+          items: { $ref: '#/components/schemas/Member' }
+        join_link: { $ref: '#/components/schemas/JoinLink' }
+    TripUpdate:
+      description: Chỉ gửi trường cần đổi. Gửi `null` để xoá trường tuỳ chọn (vd `start_date`).
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        title: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, minLength: 1, maxLength: 2000 }
+        icon: { $ref: '#/components/schemas/TripIcon' }
+        color: { $ref: '#/components/schemas/TripColor' }
+        start_date: { allOf: [{ $ref: '#/components/schemas/LocalDate' }], nullable: true }
+        end_date: { allOf: [{ $ref: '#/components/schemas/LocalDate' }], nullable: true }
+        destination_name: { type: string, maxLength: 100, nullable: true }
+        base_currency: { $ref: '#/components/schemas/Currency' }
+    TripFxRate:
+      type: object
+      required: [currency, rate_to_base, updated_by_member_id, updated_at]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        rate_to_base:
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
+          description: 1 đơn vị `currency` = `rate_to_base` đơn vị `base_currency` của trip, > 0, tối đa 8 chữ số thập phân (numeric(18,8))
+        updated_by_member_id: { $ref: '#/components/schemas/Uuid' }
+        updated_at: { type: string, format: date-time }
+    TripFxRates:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/TripFxRate' }
+    TripFxRateInput:
+      type: object
+      required: [currency, rate_to_base]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        rate_to_base:
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
+          description: '> 0, tối đa 8 chữ số thập phân; sai → `422 VALIDATION_FAILED`'
+    TripFxRatesUpdate:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/TripFxRateInput' }
+    FxReference:
+      type: object
+      required: [as_of, rates]
+      properties:
+        as_of: { $ref: '#/components/schemas/LocalDate' }
+        rates:
+          description: 'currency → số đơn vị currency cho 1 USD (`per_usd`)'
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/Decimal' }
+          example: { VND: '25400.0000000000', THB: '35.2000000000' }
+
+    TripUpdated:
+      description: Response `PATCH /trips/{tripId}` = `Trip` + id place `kind = place` bị chuyển về Wishlist do bỏ ngày cuối hoặc bỏ ngày (FR-MAP-01, đổi ngày theo thứ tự 2026-11-26)
+      allOf:
+        - $ref: '#/components/schemas/Trip'
+        - type: object
+          required: [moved_to_wishlist]
+          properties:
+            moved_to_wishlist:
+              description: Rỗng khi không đổi ngày, chỉ dời / kéo dài, hoặc không có place nào bị chuyển; không gồm `budget_item`
+              type: array
+              items: { $ref: '#/components/schemas/Uuid' }
+
+    # ── Member ──
+    Member:
+      type: object
+      required: [id, trip_id, display_name, role, is_placeholder, joined_at, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        trip_id: { $ref: '#/components/schemas/Uuid' }
+        user_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true }
+        display_name:
+          type: string
+          description: 'Tên để hiển thị, server đã chọn sẵn: biệt danh → tên tài khoản → tên placeholder; "Người dùng đã xoá" / "Khách đã rời" khi cần'
+        nickname: { type: string, maxLength: 50, nullable: true, description: 'Biệt danh trong trip (FR-MEM-09)' }
+        role: { $ref: '#/components/schemas/MemberRole' }
+        is_placeholder: { type: boolean, description: 'user_id = null' }
+        claimed_at: { type: string, format: date-time, nullable: true }
+        joined_at: { type: string, format: date-time }
+        left_at: { type: string, format: date-time, nullable: true }
+        merged_into_member_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true }
+        version: { type: integer }
+    PlaceholderCreate:
+      type: object
+      required: [id, display_name]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        display_name: { type: string, minLength: 1, maxLength: 50, description: 'Không trùng tên hiển thị của member đang hoạt động (placeholder, Owner, member thật), không phân biệt hoa thường; trùng → 422 VALIDATION_FAILED (FR-MEM-04)' }
+    MemberUpdate:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        nickname: { type: string, minLength: 1, maxLength: 50, nullable: true, description: 'null = bỏ biệt danh; biệt danh của member thật không kiểm trùng tên (FR-MEM-04). Với placeholder (Owner đổi tên, SCR-015 MEM-11) là tên placeholder: không null, luật trùng tên như PlaceholderCreate → 422 VALIDATION_FAILED' }
+    PlaceholderMerge:
+      type: object
+      required: [user_member_id]
+      properties:
+        user_member_id: { $ref: '#/components/schemas/Uuid' }
+    # ── Join ──
+    JoinLink:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, format: uri, example: 'https://tripbunchapp.com/i/k3P9xQ2mZ7vT1bW4nR8yLq' }
+    JoinRequestStatus:
+      type: string
+      enum: [pending, approved, rejected, cancelled]
+    JoinPreview:
+      type: object
+      required: [trip, owner_name, open_placeholders, is_member]
+      properties:
+        trip:
+          type: object
+          required: [id, title, icon, color]
+          properties:
+            id: { $ref: '#/components/schemas/Uuid' }
+            title: { type: string }
+            icon: { $ref: '#/components/schemas/TripIcon' }
+            color: { $ref: '#/components/schemas/TripColor' }
+            start_date: { allOf: [{ $ref: '#/components/schemas/LocalDate' }], nullable: true }
+            end_date: { allOf: [{ $ref: '#/components/schemas/LocalDate' }], nullable: true }
+            archived: { type: boolean }
+        owner_name: { type: string }
+        open_placeholders:
+          description: Placeholder chưa có người nhận
+          type: array
+          items:
+            type: object
+            required: [member_id, display_name]
+            properties:
+              member_id: { $ref: '#/components/schemas/Uuid' }
+              display_name: { type: string }
+        my_request: { allOf: [{ $ref: '#/components/schemas/JoinRequest' }], nullable: true }
+        is_member: { type: boolean }
+    JoinRequestCreate:
+      description: Gửi đúng một trong hai trường
+      type: object
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        claim_member_id: { $ref: '#/components/schemas/Uuid' }
+        display_name: { type: string, minLength: 1, maxLength: 50 }
+    JoinRequest:
+      type: object
+      required: [id, trip_id, user_id, requester_name, status, created_at]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        trip_id: { $ref: '#/components/schemas/Uuid' }
+        user_id: { $ref: '#/components/schemas/Uuid' }
+        requester_name: { type: string, description: Tên hồ sơ của người xin }
+        claim_member_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true }
+        placeholder_name: { type: string, nullable: true, readOnly: true, description: 'Tên placeholder của `claim_member_id` lúc gửi (server trả cả khi yêu cầu bị từ chối vì placeholder đã có người nhận) để SCR-016 hiện "{Owner} chưa đồng ý cho tên {tên}"' }
+        display_name: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/JoinRequestStatus' }
+        reject_reason: { type: string, enum: [owner, placeholder_taken], nullable: true }
+        approved_role: { type: string, enum: [participant], nullable: true, readOnly: true, description: 'Vai trò lúc duyệt; 1.0.0 luôn participant (FR-MEM-17)' }
+        decided_by_member_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true, readOnly: true, description: Owner đã duyệt / từ chối }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: string, format: date-time, nullable: true }
+
+    # ── Lịch trình ──
+    TripDay:
+      type: object
+      required: [id, trip_id, date, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        trip_id: { $ref: '#/components/schemas/Uuid' }
+        date: { $ref: '#/components/schemas/LocalDate' }
+        note: { type: string, maxLength: 2000, nullable: true }
+        version: { type: integer }
+    TripDayUpdate:
+      description: 'Chỉ gửi trường cần đổi; `null` để xoá. Bỏ `title` (2026-11-26). Chưa chốt trong docs: độ dài tối đa của `note`.'
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        note: { type: string, maxLength: 2000, nullable: true }
+    Place:
+      description: 'Field theo Data Contracts §1 `Place` (FR-MAP-04, FR-MAP-09). `estimated_costs` thay `est_amount` / `est_currency` / `est_type` (2026-11-21, FR-MAP-20).'
+      type: object
+      required: [id, trip_id, position, name, kind, category, estimated_costs, from_wishlist, created_by_member_id, created_at, updated_at, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        trip_id: { $ref: '#/components/schemas/Uuid' }
+        day_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true, description: 'null = Wishlist' }
+        position: { type: string, maxLength: 64, description: 'Fractional index, so sánh theo byte (COLLATE "C")' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        kind: { $ref: '#/components/schemas/PlaceKind' }
+        planned_start_time: { allOf: [{ $ref: '#/components/schemas/ClockTime' }], nullable: true }
+        planned_duration_min: { type: integer, minimum: 15, maximum: 1440, multipleOf: 15, nullable: true }
+        estimated_costs:
+          description: 'Khoản chi phí dự kiến theo thứ tự nhập; rỗng nếu không có. `budget_item`: đúng 1 khoản, không `label`.'
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/EstimatedCost' }
+        note: { type: string, maxLength: 2000, nullable: true }
+        url: { type: string, format: uri, maxLength: 2000, nullable: true, description: http / https }
+        category: { allOf: [{ $ref: '#/components/schemas/ExpenseCategory' }], description: 'Bắt buộc (FR-MAP-04); `budget_item` luôn `other`' }
+        address: { type: string, maxLength: 200, nullable: true }
+        from_wishlist: { type: boolean }
+        created_by_member_id: { $ref: '#/components/schemas/Uuid' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        deleted_at: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+    PlaceCreate:
+      description: '`kind = budget_item`: `day_id` bắt buộc, `estimated_costs` đúng 1 khoản không `label`, `category` bỏ qua (server đặt `other`) — sai → `422 VALIDATION_FAILED` (FR-MAP-22).'
+      type: object
+      required: [id, position, name]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        day_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true }
+        position: { type: string, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        kind: { allOf: [{ $ref: '#/components/schemas/PlaceKind' }], default: place }
+        planned_start_time: { $ref: '#/components/schemas/ClockTime' }
+        planned_duration_min: { type: integer, minimum: 15, maximum: 1440, multipleOf: 15 }
+        estimated_costs:
+          description: '0–20 khoản (FR-MAP-20); không gửi = rỗng'
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/EstimatedCost' }
+        note: { type: string, maxLength: 2000 }
+        url: { type: string, format: uri, maxLength: 2000 }
+        category: { allOf: [{ $ref: '#/components/schemas/ExpenseCategory' }], default: food }
+        address: { type: string, maxLength: 200 }
+    PlaceUpdate:
+      description: Chỉ gửi trường cần đổi (BR-MAP-02); `null` để xoá trường tuỳ chọn hoặc đưa về Wishlist (`day_id`).
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        day_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true }
+        position: { type: string, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        kind: { $ref: '#/components/schemas/PlaceKind' }
+        planned_start_time: { allOf: [{ $ref: '#/components/schemas/ClockTime' }], nullable: true }
+        planned_duration_min: { type: integer, minimum: 15, maximum: 1440, multipleOf: 15, nullable: true }
+        estimated_costs:
+          description: 'Cả danh sách là một field (BR-MAP-02): gửi đủ danh sách mới, thay toàn bộ; `[]` để xoá hết'
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/EstimatedCost' }
+        note: { type: string, maxLength: 2000, nullable: true }
+        url: { type: string, format: uri, maxLength: 2000, nullable: true }
+        category: { $ref: '#/components/schemas/ExpenseCategory' }
+        address: { type: string, maxLength: 200, nullable: true }
+    PlaceVotes:
+      description: 'Mọi lượt "Muốn đi" của một place (FR-MAP-11); client thay toàn bộ lượt của place khi nhận. `votes` sắp theo `created_at` giảm dần (người bấm gần nhất trước, SCR-029 FR-12); `member_ids` giữ để tương thích, cùng thứ tự với `votes`'
+      type: object
+      required: [place_id, member_ids, votes]
+      properties:
+        place_id: { $ref: '#/components/schemas/Uuid' }
+        member_ids:
+          type: array
+          items: { $ref: '#/components/schemas/Uuid' }
+        votes:
+          type: array
+          items:
+            type: object
+            required: [member_id, created_at]
+            properties:
+              member_id: { $ref: '#/components/schemas/Uuid' }
+              created_at: { type: string, format: date-time }
+    PlaceKind:
+      type: string
+      enum: [place, budget_item]
+    EstType:
+      type: string
+      enum: [total, per_person]
+    EstimatedCost:
+      description: 'Một khoản chi phí dự kiến (FR-MAP-20). `amount` là minor unit của `currency`.'
+      type: object
+      required: [amount, currency, type]
+      properties:
+        label: { type: string, minLength: 1, maxLength: 100, description: 'Bắt buộc với `kind = place`; không có với `budget_item`' }
+        amount: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], minimum: 1 }
+        currency: { $ref: '#/components/schemas/Currency' }
+        type: { $ref: '#/components/schemas/EstType' }
+    ClockTime:
+      description: HH:MM (giờ trong ngày theo timezone trip), bước 5 phút (2026-11-26)
+      type: string
+      pattern: '^([01]\d|2[0-3]):[0-5][05]$'
+      example: '19:00'
+    Itinerary:
+      type: object
+      required: [days, places, votes]
+      properties:
+        days:
+          type: array
+          items: { $ref: '#/components/schemas/TripDay' }
+        places:
+          description: Place trong ngày và Wishlist (`day_id` null), chưa xoá
+          type: array
+          items: { $ref: '#/components/schemas/Place' }
+        votes:
+          description: Chỉ place có ≥ 1 lượt
+          type: array
+          items: { $ref: '#/components/schemas/PlaceVotes' }
+    TripBudget:
+      description: |
+        FR-MAP-21: Σ mọi khoản `estimated_costs` của place trong ngày và mục `budget_item` (kể cả `day_id` null khi trip chưa có ngày, 2026-11-26; place Wishlist không cộng); `per_person` × số thành viên đang hoạt động; quy đổi bằng tỉ giá chốt,
+        chưa có thì tỉ giá tham khảo (`uses_reference_rate`). Mục không quy đổi được không cộng, liệt kê ở `missing_rate_place_ids`.
+      type: object
+      required: [currency, total, uses_reference_rate, days, missing_rate_place_ids]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        total: { $ref: '#/components/schemas/MinorAmount' }
+        uses_reference_rate: { type: boolean, description: 'Có mục quy đổi bằng tỉ giá tham khảo → hiển thị "≈ tham khảo"' }
+        days:
+          type: array
+          items:
+            type: object
+            required: [day_id, date, amount, uses_reference_rate]
+            properties:
+              day_id: { $ref: '#/components/schemas/Uuid' }
+              date: { $ref: '#/components/schemas/LocalDate' }
+              amount: { $ref: '#/components/schemas/MinorAmount' }
+              uses_reference_rate: { type: boolean }
+        missing_rate_place_ids:
+          type: array
+          items: { $ref: '#/components/schemas/Uuid' }
+
+    # ── Expense ──
+    ExpenseKind:
+      type: string
+      enum: [expense, transfer]
+    ExpenseCategory:
+      type: string
+      enum: [food, drinks, coffee, groceries, stay, flight, coach, transport, rental, fuel, sight, entertainment, activity, tour, shopping, gift, spa, health, laundry, telecom, visa, insurance, tips, fees, other]
+    SplitMethod:
+      type: string
+      enum: [equal, exact, percent, shares]
+    FxSource:
+      type: string
+      enum: [trip, reference, manual]
+    PayerInput:
+      type: object
+      required: [member_id, amount]
+      properties:
+        member_id: { $ref: '#/components/schemas/Uuid' }
+        amount: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], minimum: 1 }
+    SplitInput:
+      type: object
+      required: [member_id]
+      properties:
+        member_id: { $ref: '#/components/schemas/Uuid' }
+        input_value:
+          description: |
+            Bỏ trống với `equal`. `exact`: số tiền minor unit (vd "800000"). `percent`: tối đa 2 chữ số lẻ, tổng = 100.
+            `shares`: bước 0.5, tổng > 0, cho phép "0".
+          allOf: [{ $ref: '#/components/schemas/Decimal' }]
+    Payer:
+      type: object
+      required: [member_id, amount, amount_base]
+      properties:
+        member_id: { $ref: '#/components/schemas/Uuid' }
+        amount: { $ref: '#/components/schemas/MinorAmount' }
+        amount_base: { $ref: '#/components/schemas/MinorAmount' }
+    Split:
+      type: object
+      required: [member_id, amount, amount_base]
+      properties:
+        member_id: { $ref: '#/components/schemas/Uuid' }
+        input_value: { allOf: [{ $ref: '#/components/schemas/Decimal' }], nullable: true }
+        amount: { $ref: '#/components/schemas/MinorAmount' }
+        amount_base: { $ref: '#/components/schemas/MinorAmount' }
+    Expense:
+      description: 'Bất biến: Σ payers.amount = Σ splits.amount = amount; Σ payers.amount_base = Σ splits.amount_base = amount_base'
+      type: object
+      required: [id, trip_id, kind, title, amount, currency, fx_rate, amount_base, category, spent_at,
+                 split_method, payers, splits, created_by_member_id, created_at, updated_at, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        trip_id: { $ref: '#/components/schemas/Uuid' }
+        kind: { $ref: '#/components/schemas/ExpenseKind' }
+        title: { type: string, minLength: 1, maxLength: 100 }
+        amount: { $ref: '#/components/schemas/MinorAmount' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        fx_rate: { $ref: '#/components/schemas/Decimal' }
+        fx_source: { allOf: [{ $ref: '#/components/schemas/FxSource' }], nullable: true }
+        amount_base: { $ref: '#/components/schemas/MinorAmount' }
+        category: { $ref: '#/components/schemas/ExpenseCategory' }
+        spent_at: { type: string, format: date-time }
+        split_method: { $ref: '#/components/schemas/SplitMethod' }
+        payers:
+          type: array
+          items: { $ref: '#/components/schemas/Payer' }
+        splits:
+          type: array
+          items: { $ref: '#/components/schemas/Split' }
+        note: { type: string, maxLength: 2000, nullable: true }
+        created_by_member_id: { $ref: '#/components/schemas/Uuid' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        deleted_at: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+    ExpenseCreate:
+      description: |
+        `fx_rate` + `fx_source` bắt buộc khi `currency` khác `base_currency` của trip (FR-EXP-06), bỏ trống khi cùng tiền.
+        `fx_rate` (cả `ExpenseUpdate`, `SplitPreviewRequest`) > 0, tối đa 8 chữ số thập phân (numeric(18,8)); sai → `422 VALIDATION_FAILED` (2026-11-26).
+        `transfer` (FR-EXP-07): 1 payer (người đưa), 1 split (người nhận) với `split_method = exact`.
+      type: object
+      required: [id, kind, title, amount, currency, category, spent_at, payers, split_method, splits]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        kind: { $ref: '#/components/schemas/ExpenseKind' }
+        title: { type: string, minLength: 1, maxLength: 100 }
+        amount: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], minimum: 1 }
+        currency: { $ref: '#/components/schemas/Currency' }
+        fx_rate: { $ref: '#/components/schemas/Decimal' }
+        fx_source: { $ref: '#/components/schemas/FxSource' }
+        category: { $ref: '#/components/schemas/ExpenseCategory' }
+        spent_at: { type: string, format: date-time }
+        payers:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PayerInput' }
+        split_method: { $ref: '#/components/schemas/SplitMethod' }
+        splits:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/SplitInput' }
+        note: { type: string, maxLength: 2000 }
+      example:
+        id: 0192f1c4-7b3e-7c1a-9d2f-5e8a1b2c3d4e
+        kind: expense
+        title: Ăn tối hải sản
+        amount: 800000
+        currency: VND
+        category: food
+        spent_at: '2026-10-12T12:30:00Z'
+        payers: [{ member_id: 0192f1c4-0000-7000-8000-00000000000a, amount: 800000 }]
+        split_method: equal
+        splits:
+          - { member_id: 0192f1c4-0000-7000-8000-00000000000a }
+          - { member_id: 0192f1c4-0000-7000-8000-00000000000b }
+    ExpenseUpdate:
+      description: Chỉ gửi trường cần đổi. Có `payers` hoặc `splits` → gửi cả hai và `split_method`.
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        title: { type: string, minLength: 1, maxLength: 100 }
+        amount: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], minimum: 1 }
+        currency: { $ref: '#/components/schemas/Currency' }
+        fx_rate: { $ref: '#/components/schemas/Decimal' }
+        fx_source: { $ref: '#/components/schemas/FxSource' }
+        category: { $ref: '#/components/schemas/ExpenseCategory' }
+        spent_at: { type: string, format: date-time }
+        payers:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PayerInput' }
+        split_method: { $ref: '#/components/schemas/SplitMethod' }
+        splits:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/SplitInput' }
+        note: { type: string, maxLength: 2000, nullable: true }
+    ExpensePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Expense' }
+        next_cursor: { type: string, nullable: true }
+    ExpenseRevision:
+      type: object
+      required: [version, actor_member_id, snapshot, created_at]
+      properties:
+        version: { type: integer }
+        actor_member_id: { $ref: '#/components/schemas/Uuid' }
+        snapshot:
+          allOf: [{ $ref: '#/components/schemas/Expense' }]
+          description: Bản đầy đủ của khoản ở version này, kèm payers và splits
+        created_at: { type: string, format: date-time }
+    SplitPreviewRequest:
+      description: Cùng dạng `input` của testdata/vectors/split
+      type: object
+      required: [amount, currency, base_currency, fx_rate, payers, split_method, splits]
+      properties:
+        amount: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], minimum: 1 }
+        currency: { $ref: '#/components/schemas/Currency' }
+        base_currency: { $ref: '#/components/schemas/Currency' }
+        fx_rate: { $ref: '#/components/schemas/Decimal' }
+        payers:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PayerInput' }
+        split_method: { $ref: '#/components/schemas/SplitMethod' }
+        splits:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/SplitInput' }
+    SplitPreview:
+      description: Cùng dạng `expected` của testdata/vectors/split
+      type: object
+      required: [amount_base, payers, splits]
+      properties:
+        amount_base: { $ref: '#/components/schemas/MinorAmount' }
+        payers:
+          type: array
+          items: { $ref: '#/components/schemas/Payer' }
+        splits:
+          type: array
+          items: { $ref: '#/components/schemas/Split' }
+    ExpenseSummary:
+      description: Mọi số tiền theo `currency` = `base_currency` của trip; khoản chưa xoá
+      type: object
+      required: [currency, total_spent, total_fund, avg_per_person, members]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        total_spent: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], description: 'Σ `amount_base` của `kind = expense`' }
+        total_fund: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], description: 'Σ `amount_base` của `kind = transfer` (đã đóng quỹ)' }
+        avg_per_person: { $ref: '#/components/schemas/MinorAmount' }
+        members:
+          type: array
+          items:
+            type: object
+            required: [member_id, paid, share]
+            properties:
+              member_id: { $ref: '#/components/schemas/Uuid' }
+              paid: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], description: 'Đã trả = Σ payers.amount_base' }
+              share: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], description: 'Phải đóng = Σ splits.amount_base' }
+    ExpenseStats:
+      description: |
+        Chỉ `kind = expense`; số tiền theo `currency` = `base_currency` của trip.
+        `by_member[].amount` = số đã trả (Σ `payers.amount_base`, SCR-013).
+        Chưa chốt trong docs: so sánh ngân sách theo cả trip hay theo ngày/danh mục (SCR-013 Câu hỏi mở 2) — tạm chỉ trả tổng.
+      type: object
+      required: [currency, total_spent, estimated_budget, by_category, by_day, by_member]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        total_spent: { $ref: '#/components/schemas/MinorAmount' }
+        estimated_budget:
+          allOf: [{ $ref: '#/components/schemas/MinorAmount' }]
+          description: 'Ngân sách dự kiến cả trip từ lịch trình (FR-MAP-21, `MapService.getEstimatedBudget`)'
+        by_category:
+          type: array
+          items:
+            type: object
+            required: [category, amount]
+            properties:
+              category: { $ref: '#/components/schemas/ExpenseCategory' }
+              amount: { $ref: '#/components/schemas/MinorAmount' }
+        by_day:
+          type: array
+          items:
+            type: object
+            required: [date, amount]
+            properties:
+              date: { allOf: [{ $ref: '#/components/schemas/LocalDate' }], description: Ngày theo timezone trip }
+              amount: { $ref: '#/components/schemas/MinorAmount' }
+        by_member:
+          type: array
+          items:
+            type: object
+            required: [member_id, amount]
+            properties:
+              member_id: { $ref: '#/components/schemas/Uuid' }
+              amount: { $ref: '#/components/schemas/MinorAmount' }
+    MyStats:
+      description: |
+        `my_paid` = Σ payers của member của user, `my_share` = Σ splits của member đó, `trip_total` = Σ `amount_base`;
+        mọi số tiền theo `currency` / `base_currency` của trip tương ứng.
+      type: object
+      required: [period, travel, totals_by_currency, buckets, by_category, trips]
+      properties:
+        period: { type: string, enum: [week, month, year] }
+        travel:
+          description: Chuyến đã đi trong kỳ (FR-TRIP-17)
+          type: object
+          required: [trip_count, day_count, destination_count, favorite_count]
+          properties:
+            trip_count: { type: integer }
+            day_count: { type: integer }
+            destination_count: { type: integer }
+            favorite_count: { type: integer }
+        totals_by_currency:
+          description: FR-EXP-26
+          type: array
+          items:
+            type: object
+            required: [currency, trip_count, my_paid, my_share, trip_total]
+            properties:
+              currency: { $ref: '#/components/schemas/Currency' }
+              trip_count: { type: integer }
+              my_paid: { $ref: '#/components/schemas/MinorAmount' }
+              my_share: { $ref: '#/components/schemas/MinorAmount' }
+              trip_total: { $ref: '#/components/schemas/MinorAmount' }
+        buckets:
+          description: 'Biểu đồ "Đã thanh toán" (FR-EXP-29): tuần → 7 ngày, tháng → từng ngày, năm → 12 tháng; mỗi tiền tệ một chuỗi, cột không có khoản = 0'
+          type: array
+          items:
+            type: object
+            required: [start, currency, my_paid]
+            properties:
+              start: { $ref: '#/components/schemas/LocalDate' }
+              currency: { $ref: '#/components/schemas/Currency' }
+              my_paid: { $ref: '#/components/schemas/MinorAmount' }
+        by_category:
+          description: Phần phải chịu (my_share) theo danh mục, tách theo tiền tệ (FR-EXP-27)
+          type: array
+          items:
+            type: object
+            required: [currency, category, my_share]
+            properties:
+              currency: { $ref: '#/components/schemas/Currency' }
+              category: { $ref: '#/components/schemas/ExpenseCategory' }
+              my_share: { $ref: '#/components/schemas/MinorAmount' }
+        trips:
+          description: Trip có ngày hoặc có khoản chi trong kỳ, mới nhất trước (SCR-026)
+          type: array
+          items:
+            type: object
+            required: [trip_id, title, icon, color, is_favorite, days_in_period, start_date, timezone, status, archived,
+                       base_currency, my_paid, my_share]
+            properties:
+              trip_id: { $ref: '#/components/schemas/Uuid' }
+              title: { type: string }
+              icon: { $ref: '#/components/schemas/TripIcon' }
+              color: { $ref: '#/components/schemas/TripColor' }
+              is_favorite: { type: boolean }
+              days_in_period: { type: integer }
+              destination_name: { type: string, nullable: true }
+              start_date: { allOf: [{ $ref: '#/components/schemas/LocalDate' }], nullable: true, description: 'null = trip chưa có ngày (FR-TRIP-02)' }
+              end_date: { allOf: [{ $ref: '#/components/schemas/LocalDate' }], nullable: true }
+              timezone: { type: string }
+              status: { $ref: '#/components/schemas/TripStatus' }
+              archived: { type: boolean }
+              base_currency: { $ref: '#/components/schemas/Currency' }
+              my_paid: { $ref: '#/components/schemas/MinorAmount' }
+              my_share: { $ref: '#/components/schemas/MinorAmount' }
+
+    # ── Settlement ──
+    SettlementStatus:
+      type: string
+      enum: [pending, paid, cancelled]
+    Settlement:
+      description: '`amount` theo `base_currency` của trip, > 0; `from_member_id` ≠ `to_member_id`'
+      type: object
+      required: [id, trip_id, plan_round, from_member_id, to_member_id, amount, status, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        trip_id: { $ref: '#/components/schemas/Uuid' }
+        plan_round: { type: integer, description: Tăng mỗi lần trip vào `settling` }
+        from_member_id: { $ref: '#/components/schemas/Uuid' }
+        to_member_id: { $ref: '#/components/schemas/Uuid' }
+        amount: { $ref: '#/components/schemas/MinorAmount' }
+        status: { $ref: '#/components/schemas/SettlementStatus' }
+        paid_at: { type: string, format: date-time, nullable: true }
+        cancelled_at: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+    SettlementPreviewItem:
+      type: object
+      required: [from_member_id, to_member_id, amount]
+      properties:
+        from_member_id: { $ref: '#/components/schemas/Uuid' }
+        to_member_id: { $ref: '#/components/schemas/Uuid' }
+        amount: { $ref: '#/components/schemas/MinorAmount' }
+    SettlementPlan:
+      type: object
+      required: [currency, provisional, items, preview]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        provisional: { type: boolean, description: '`true` = plan tạm tính (FR-SET-04), không lưu' }
+        items:
+          description: Settlement đã lưu (khi `provisional = false`)
+          type: array
+          items: { $ref: '#/components/schemas/Settlement' }
+        preview:
+          description: Plan tạm tính theo Data Contracts §6.4.2 (khi `provisional = true`)
+          type: array
+          items: { $ref: '#/components/schemas/SettlementPreviewItem' }
+    BalanceTotals:
+      description: 'Theo Data Contracts §6.4.1: `balance` = `paid` − `share` + `settled_net`; > 0 được nhận, < 0 phải trả'
+      type: object
+      required: [paid, share, settled_net, balance]
+      properties:
+        paid: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], description: 'Σ payers.amount_base' }
+        share: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], description: 'Σ splits.amount_base' }
+        settled_net: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], description: 'Σ settlement `paid` đã chuyển − Σ đã nhận' }
+        balance: { $ref: '#/components/schemas/MinorAmount' }
+    Balances:
+      type: object
+      required: [currency, items]
+      properties:
+        currency: { $ref: '#/components/schemas/Currency' }
+        items:
+          description: Mọi member có trong khoản chi hoặc settlement, gồm cả người đã rời
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/BalanceTotals'
+              - type: object
+                required: [member_id]
+                properties:
+                  member_id: { $ref: '#/components/schemas/Uuid' }
+    BalanceBreakdown:
+      type: object
+      required: [member_id, currency, items, settlements, totals]
+      properties:
+        member_id: { $ref: '#/components/schemas/Uuid' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        items:
+          description: Khoản chi chưa xoá có member trong payers hoặc splits, `spent_at` mới nhất trước
+          type: array
+          items:
+            type: object
+            required: [expense_id, title, spent_at, kind, paid, share, net]
+            properties:
+              expense_id: { $ref: '#/components/schemas/Uuid' }
+              title: { type: string }
+              spent_at: { type: string, format: date-time }
+              kind: { $ref: '#/components/schemas/ExpenseKind' }
+              paid: { $ref: '#/components/schemas/MinorAmount' }
+              share: { $ref: '#/components/schemas/MinorAmount' }
+              net: { allOf: [{ $ref: '#/components/schemas/MinorAmount' }], description: '`paid` − `share`' }
+        settlements:
+          description: Settlement `paid` có member là người trả hoặc người nhận
+          type: array
+          items: { $ref: '#/components/schemas/Settlement' }
+        totals: { $ref: '#/components/schemas/BalanceTotals' }
+    ReportStatus:
+      type: object
+      required: [job_id, status]
+      properties:
+        job_id: { $ref: '#/components/schemas/Uuid' }
+        status: { type: string, enum: [processing, ready, failed] }
+        download_url: { type: string, format: uri, nullable: true, description: 'Signed URL hạn 24 giờ, chỉ có khi `ready`' }
+        expires_at: { type: string, format: date-time, nullable: true }
+
+    # ── History ──
+    HistoryCategory:
+      type: string
+      enum: [expense, settlement, trip, member, itinerary, wishlist]
+    HistoryEntry:
+      description: 'Dữ liệu có cấu trúc, không có câu chữ; app dựng câu theo `type` + `data` (BR-HIS-01). `actor_member_id` null = "Hệ thống".'
+      type: object
+      required: [event_id, trip_id, category, type, entity_id, data, occurred_at]
+      properties:
+        event_id: { $ref: '#/components/schemas/Uuid' }
+        trip_id: { $ref: '#/components/schemas/Uuid' }
+        category: { $ref: '#/components/schemas/HistoryCategory' }
+        type: { type: string, description: 'Loại hoạt động ở Domain Requirements §12.2', example: expense.updated }
+        actor_member_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true }
+        entity_id: { $ref: '#/components/schemas/Uuid' }
+        data:
+          description: 'Giá trị cần hiển thị, gồm trước / sau khi sửa; người tham chiếu bằng `member_id`. Chưa chốt trong docs: field cụ thể theo từng `type`.'
+          type: object
+          additionalProperties: true
+        occurred_at: { type: string, format: date-time, description: 'Lúc người dùng thao tác (`X-Client-At`, không muộn hơn giờ server — FR-HIS-07)' }
+    HistoryPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryEntry' }
+        next_cursor: { type: string, nullable: true }
+
+    # ── Sync ──
+    ChangeEntity:
+      description: Tên bảng trong `change_log` (Backend §4.2)
+      type: string
+      enum: [trips, trip_members, trip_fx_rates, trip_days, places, place_votes, expenses, settlements]
+    ChangeItem:
+      description: |
+        Một mục delta pull; realtime dùng cùng dạng kèm `type` (`RealtimeMessage`). `data` là bản mới nhất theo `entity`:
+        `trips` → Trip (theo người xem), `trip_members` → Member, `trip_fx_rates` → TripFxRates (cả bảng, `id` = trip_id),
+        `trip_days` → TripDay, `places` → Place, `place_votes` → PlaceVotes (mọi lượt của place, `id` = place_id),
+        `expenses` → Expense, `settlements` → Settlement. `op = delete` → `data` null.
+        Client bỏ qua nếu `version` ≤ version local, trừ ngoại lệ ở Local Data Model §2 (`version` null → thay toàn bộ).
+      type: object
+      required: [seq, entity, op, id]
+      properties:
+        seq: { type: integer, format: int64 }
+        entity: { $ref: '#/components/schemas/ChangeEntity' }
+        op: { type: string, enum: [upsert, delete] }
+        id: { $ref: '#/components/schemas/Uuid' }
+        version: { type: integer, nullable: true }
+        data:
+          nullable: true
+          oneOf:
+            - $ref: '#/components/schemas/Trip'
+            - $ref: '#/components/schemas/Member'
+            - $ref: '#/components/schemas/TripFxRates'
+            - $ref: '#/components/schemas/TripDay'
+            - $ref: '#/components/schemas/Place'
+            - $ref: '#/components/schemas/PlaceVotes'
+            - $ref: '#/components/schemas/Expense'
+            - $ref: '#/components/schemas/Settlement'
+    ChangePage:
+      type: object
+      required: [items, next_cursor, has_more]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ChangeItem' }
+        next_cursor: { type: integer, format: int64, description: 'Lưu vào `sync_state.cursor`, gửi lại làm `since`' }
+        has_more: { type: boolean }
+    RealtimeMessage:
+      description: |
+        Tin server gửi qua `WSS /v1/ws` (Backend Contracts §9.6). `type` vd `expense.upserted`, `settlement.updated`.
+        `join_request.changed` không qua `change_log`: `seq`, `entity`, `version`, `data` null, chỉ gửi tới Owner — app tải lại danh sách chờ duyệt.
+      type: object
+      required: [type, op, id]
+      properties:
+        type: { type: string }
+        trip_id: { $ref: '#/components/schemas/Uuid' }
+        seq: { type: integer, format: int64, nullable: true }
+        entity: { allOf: [{ $ref: '#/components/schemas/ChangeEntity' }], nullable: true }
+        op: { type: string, enum: [upsert, delete] }
+        id: { $ref: '#/components/schemas/Uuid' }
+        version: { type: integer, nullable: true }
+        data:
+          nullable: true
+          description: Như `ChangeItem.data`
+          oneOf:
+            - $ref: '#/components/schemas/Trip'
+            - $ref: '#/components/schemas/Member'
+            - $ref: '#/components/schemas/TripFxRates'
+            - $ref: '#/components/schemas/TripDay'
+            - $ref: '#/components/schemas/Place'
+            - $ref: '#/components/schemas/PlaceVotes'
+            - $ref: '#/components/schemas/Expense'
+            - $ref: '#/components/schemas/Settlement'
+    RealtimeSubscribe:
+      description: Tin app gửi qua WebSocket sau khi mở trip; server kiểm tra membership (FR-SYNC-23). Gửi `unsubscribe` khi đóng trip.
+      type: object
+      required: [type, trip_id]
+      properties:
+        type: { type: string, enum: [subscribe, unsubscribe] }
+        trip_id: { $ref: '#/components/schemas/Uuid' }
+
+

@@ -26,7 +26,7 @@ public enum ExpensePermissions {
         return members.first { $0.id == expense.createdBy }?.isActive != true
     }
 
-    public static func canAdd(trip: Trip) -> Bool { !trip.lockState.expensesLocked }
+    public static func canAddExpense(trip: Trip) -> Bool { !trip.lockState.expensesLocked }
 }
 
 /// Filters of "Mọi khoản chi" (FR-EXP-20).
@@ -202,10 +202,22 @@ public struct GetMySpendingUseCase: Sendable {
     }
 }
 
-public struct GetReferenceRateUseCase: Sendable {
+/// FR-EXP-06 rate prefill for a foreign currency: the trip's rate, else the latest reference rate (stale after 7 days),
+/// else nil (the rate field stays empty and required).
+public struct ResolveDefaultFxRateUseCase: Sendable {
+    public enum Result: Sendable, Equatable {
+        case tripRate(DecimalNumber)
+        case reference(DecimalNumber, asOf: LocalDate, isStale: Bool)
+    }
+
     private let expenses: any ExpenseRepository
     public init(expenses: any ExpenseRepository) { self.expenses = expenses }
-    public func callAsFunction(_ currency: CurrencyCode, base: CurrencyCode) async throws -> (rate: DecimalNumber, asOf: LocalDate)? {
-        try await expenses.referenceRate(currency, base: base)
+
+    public func callAsFunction(
+        _ currency: CurrencyCode, base: CurrencyCode, tripRates: [FxRate], today: LocalDate
+    ) async -> Result? {
+        if let rate = tripRates.first(where: { $0.currency == currency }) { return .tripRate(rate.rateToBase) }
+        guard let reference = try? await expenses.referenceRate(currency, base: base) else { return nil }
+        return .reference(reference.rate, asOf: reference.asOf, isStale: reference.asOf.days(until: today) > 7)
     }
 }

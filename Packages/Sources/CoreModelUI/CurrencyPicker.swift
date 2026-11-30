@@ -13,7 +13,7 @@ public struct CurrencyPickerSheet: View {
     @State private var query = ""
 
     public init(
-        title: String, selected: CurrencyCode, frequent: [CurrencyCode] = ["VND", "USD", "EUR", "THB", "JPY"],
+        title: String, selected: CurrencyCode, frequent: [CurrencyCode],
         onSelect: @escaping (CurrencyCode) -> Void, onClose: @escaping () -> Void
     ) {
         self.title = title
@@ -42,17 +42,6 @@ public struct CurrencyPickerSheet: View {
                 }
             }
         }
-    }
-
-    /// "Thường dùng" (SCR-004, max 5): the default currency, then other trips' base currencies (newest first), then
-    /// VND, USD, EUR, THB, JPY until there are 5; no duplicates.
-    public static func frequent(defaultCurrency: CurrencyCode?, tripCurrencies: [CurrencyCode]) -> [CurrencyCode] {
-        var result: [CurrencyCode] = []
-        for code in [defaultCurrency].compactMap({ $0 }) + tripCurrencies + ["VND", "USD", "EUR", "THB", "JPY"]
-        where !result.contains(code) && result.count < 5 {
-            result.append(code)
-        }
-        return result
     }
 
     private var all: [CurrencyCode] {
@@ -100,5 +89,5 @@ public struct CurrencyPickerSheet: View {
 }
 
 #Preview("Currency") {
-    CurrencyPickerSheet(title: "Tiền tệ chính", selected: "VND", onSelect: { _ in }, onClose: {})
+    CurrencyPickerSheet(title: "Tiền tệ chính", selected: "VND", frequent: ["VND", "USD", "EUR", "THB", "JPY"], onSelect: { _ in }, onClose: {})
 }

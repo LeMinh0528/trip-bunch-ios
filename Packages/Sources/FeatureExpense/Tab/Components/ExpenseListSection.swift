@@ -13,14 +13,14 @@ struct ExpenseListSection: View {
     var body: some View {
         SectionHeader(tr("ext_section_expenses"))
         FilterChips(state: state, onIntent: onIntent)
-        let expenses = state.filteredExpenses
-        if expenses.isEmpty {
+        let days = state.expenseDays
+        if days.isEmpty {
             EmptyState(illustration: Illustration(.emptyExpenses), title: tr("ext_filter_empty")) {
                 GhostButton(tr("ext_filter_clear")) { onIntent(.clearFilters) }
             }
         } else if let trip = state.trip {
-            ForEach(days(expenses, timeZone: trip.timeZone)) { day in
-                Text(dayTitle(day.date, timeZone: trip.timeZone)).typeStyle(.titleSmall).foregroundStyle(AppColor.onSurfaceVariant)
+            ForEach(days) { day in
+                Text(day.title).typeStyle(.titleSmall).foregroundStyle(AppColor.onSurfaceVariant)
                     .padding(.top, Spacing.xs)
                     .padding(.horizontal, Spacing.xs)
                     .accessibilityAddTraits(.isHeader)
@@ -49,26 +49,6 @@ struct ExpenseListSection: View {
             }
         }
     }
-
-    /// "Hôm nay · 13/12", "Hôm qua · 12/12", else "T6 11/12" (trip timezone).
-    private func dayTitle(_ date: LocalDate, timeZone: TimeZone) -> String {
-        let today = LocalDate(Date(), in: timeZone)
-        let dayMonth = DateText.dayMonth(date)
-        if date == today { return tr("ext_group_today", ["date": dayMonth]) }
-        if date == today.adding(days: -1) { return tr("ext_group_yesterday", ["date": dayMonth]) }
-        return tr("ext_group_day", ["weekday": DateText.weekdayShort(date), "date": dayMonth])
-    }
-
-    private func days(_ expenses: [Expense], timeZone: TimeZone) -> [DayGroup] {
-        let grouped = Dictionary(grouping: expenses) { LocalDate($0.spentAt, in: timeZone) }
-        return grouped.keys.sorted(by: >).map { DayGroup(date: $0, items: grouped[$0] ?? []) }
-    }
-}
-
-private struct DayGroup: Identifiable {
-    let date: LocalDate
-    let items: [Expense]
-    var id: LocalDate { date }
 }
 
 private struct FilterChips: View {
@@ -103,29 +83,12 @@ struct PayerFilterSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.md) {
                 SheetTitle(tr("ext_filter_payer"))
-                GroupedSection(isFlat: true) {
-                    option(tr("ext_filter_payer_all"), isOn: selected == nil) { onSelect(nil) }
-                    ForEach(members) { member in
-                        RowDivider()
-                        option(ExpenseText.displayName(member), isOn: selected == member.id) { onSelect(member.id) }
-                    }
-                }
+                MemberPickerList(
+                    members: members, marks: .radio(selected: selected), allTitle: tr("ext_filter_payer_all"),
+                    onSelect: { onSelect($0?.id) }
+                ) { Text(ExpenseText.displayName($0)).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface) }
             }
             .padding(Spacing.lg)
         }
-    }
-
-    private func option(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Text(title).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
-                Spacer()
-                RadioIndicator(isOn: isOn)
-            }
-            .frame(minHeight: TouchTarget.row)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

@@ -57,8 +57,8 @@ struct PlannedBudgetCard: View {
                 }
                 spentLine(spent: MoneyFormat.string(Money(spent, base)), planned: MoneyFormat.string(Money(budget.totalBase, base)))
                 Meter(numerator: spent, denominator: budget.totalBase)
-                if spent > budget.totalBase {
-                    Text(tr("ext_budget_over", ["amount": MoneyFormat.string(Money(spent - budget.totalBase, base))]))
+                if let over = budget.overBy(spent: spent) {
+                    Text(tr("ext_budget_over", ["amount": MoneyFormat.string(Money(over, base))]))
                         .typeStyle(.bodySmall).foregroundStyle(AppColor.warning)
                 }
                 if !budget.missingFxCurrencies.isEmpty {

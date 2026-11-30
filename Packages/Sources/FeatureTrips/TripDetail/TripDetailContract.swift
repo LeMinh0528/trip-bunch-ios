@@ -83,4 +83,6 @@ enum TripDetailDestination: Sendable {
 enum TripDetailUiEffect: Sendable {
     case navigate(TripDetailDestination)
     case message(String, isError: Bool)
+    /// E4 rule snackbar (INVALID_TRANSITION: the trip changed elsewhere).
+    case rule(title: String, message: String)
 }

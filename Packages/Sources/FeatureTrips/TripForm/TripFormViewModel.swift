@@ -1,7 +1,7 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import Foundation
+import Presentation
 import TripDomain
 import UserDomain
 
@@ -15,13 +15,19 @@ final class TripFormViewModel: ObservableObject {
     private let connectivity: any Connectivity
     private let createTrip: CreateTripUseCase
     private let updateTrip: UpdateTripUseCase
+    private let previewDateChange: PreviewDateChangeUseCase
 
-    init(mode: TripFormMode, dependencies: TripsDependencies) {
-        trips = dependencies.trips
-        auth = dependencies.auth
-        connectivity = dependencies.connectivity
-        createTrip = CreateTripUseCase(trips: dependencies.trips, days: dependencies.tripDays)
-        updateTrip = UpdateTripUseCase(trips: dependencies.trips, days: dependencies.tripDays)
+    init(
+        mode: TripFormMode, trips: any TripRepository, auth: any AuthRepository, connectivity: any Connectivity,
+        createTrip: CreateTripUseCase, updateTrip: UpdateTripUseCase,
+        previewDateChange: PreviewDateChangeUseCase
+    ) {
+        self.trips = trips
+        self.auth = auth
+        self.connectivity = connectivity
+        self.createTrip = createTrip
+        self.updateTrip = updateTrip
+        self.previewDateChange = previewDateChange
         state = TripFormUiState(
             mode: mode,
             isLoading: true,
@@ -68,7 +74,7 @@ final class TripFormViewModel: ObservableObject {
     /// Default currency, then base currencies of my trips (newest first; the store lists new trips first).
     private func loadFrequentCurrencies(default currency: CurrencyCode?) async {
         for await list in trips.observeTrips() {
-            state.frequentCurrencies = CurrencyPickerSheet.frequent(defaultCurrency: currency, tripCurrencies: list.map(\.baseCurrency))
+            state.frequentCurrencies = frequentCurrencies(default: currency, tripCurrencies: list.map(\.baseCurrency))
             break
         }
     }
@@ -154,7 +160,7 @@ final class TripFormViewModel: ObservableObject {
                     let trip = try await createTrip(draft, ownerName: ownerName)
                     effects.send(.created(trip.id))
                 case .edit(let id):
-                    if !confirmed, let shrink = await updateTrip.shrink(id, start: draft.startDate, end: draft.endDate) {
+                    if !confirmed, let shrink = await previewDateChange(id, start: draft.startDate, end: draft.endDate) {
                         state.shrink = shrink
                         return
                     }

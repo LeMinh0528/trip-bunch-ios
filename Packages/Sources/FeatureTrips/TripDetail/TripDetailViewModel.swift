@@ -1,7 +1,7 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import Foundation
+import Presentation
 import Sync
 import TripDomain
 
@@ -18,14 +18,18 @@ final class TripDetailViewModel: ObservableObject {
     private let changeStatus: ChangeTripStatusUseCase
     private let getJoinLink: GetJoinLinkUseCase
 
-    init(tripId: TripID, tab: TripTab, showCreatedDialog: Bool, dependencies: TripsDependencies) {
-        trips = dependencies.trips
-        members = dependencies.members
-        observeSync = dependencies.observeSync
-        connectivity = dependencies.connectivity
-        toggleFavorite = ToggleFavoriteUseCase(trips: dependencies.trips)
-        changeStatus = ChangeTripStatusUseCase(trips: dependencies.trips)
-        getJoinLink = GetJoinLinkUseCase(trips: dependencies.trips)
+    init(
+        tripId: TripID, tab: TripTab, showCreatedDialog: Bool, trips: any TripRepository,
+        members: any MembersRepository, observeSync: ObserveSyncStateUseCase, connectivity: any Connectivity,
+        toggleFavorite: ToggleFavoriteUseCase, changeStatus: ChangeTripStatusUseCase, getJoinLink: GetJoinLinkUseCase
+    ) {
+        self.trips = trips
+        self.members = members
+        self.observeSync = observeSync
+        self.connectivity = connectivity
+        self.toggleFavorite = toggleFavorite
+        self.changeStatus = changeStatus
+        self.getJoinLink = getJoinLink
         state = TripDetailUiState(tripId: tripId, selectedTab: tab, isCreatedDialogVisible: showCreatedDialog)
     }
 
@@ -134,7 +138,7 @@ final class TripDetailViewModel: ObservableObject {
                 try await changeStatus(trip, .end)
                 state.selectedTab = .expenses
             } catch let error as AppError where error.code == .invalidTransition {
-                effects.send(.message(tr("err_trip_changed_unknown"), isError: false))
+                effects.send(.rule(title: tr("err_trip_changed_title"), message: tr("err_trip_changed_unknown")))
             } catch {
                 effects.send(.message(ErrorText.e3(tr("ext_err_end"), error: error), isError: true))
             }

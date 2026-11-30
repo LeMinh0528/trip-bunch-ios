@@ -17,6 +17,7 @@ public enum ItineraryRoute: Hashable, Sendable {
     case wishlist(TripID, targetDay: DayID? = nil, targetStartMinute: Int? = nil)
 }
 
+/// What the itinerary screens read and write; built by the App from `AppContainer` (use cases are built there).
 public struct ItineraryDependencies {
     let observeItinerary: ObserveItineraryUseCase
     let savePlace: SavePlaceUseCase
@@ -25,16 +26,12 @@ public struct ItineraryDependencies {
     let scheduleWishlist: ScheduleWishlistItemsUseCase
     let toggleVote: TogglePlaceVoteUseCase
     let addDay: AddTripDayUseCase
-    let itinerary: any ItineraryRepository
-    let trips: any TripRepository
-    let members: any MembersRepository
     let connectivity: any Connectivity
 
     public init(
         observeItinerary: ObserveItineraryUseCase, savePlace: SavePlaceUseCase, deletePlace: DeletePlaceUseCase,
         movePlace: MovePlaceUseCase, scheduleWishlist: ScheduleWishlistItemsUseCase, toggleVote: TogglePlaceVoteUseCase,
-        addDay: AddTripDayUseCase, itinerary: any ItineraryRepository, trips: any TripRepository,
-        members: any MembersRepository, connectivity: any Connectivity
+        addDay: AddTripDayUseCase, connectivity: any Connectivity
     ) {
         self.observeItinerary = observeItinerary
         self.savePlace = savePlace
@@ -43,14 +40,10 @@ public struct ItineraryDependencies {
         self.scheduleWishlist = scheduleWishlist
         self.toggleVote = toggleVote
         self.addDay = addDay
-        self.itinerary = itinerary
-        self.trips = trips
-        self.members = members
         self.connectivity = connectivity
     }
 }
 
-/// Every navigation leaving a screen of this feature; the App owns stacks and modals.
 public struct ItineraryNavigation {
     /// Push / present another screen of this feature (place, add/edit form, wishlist, tab at a day).
     let open: @MainActor (ItineraryRoute) -> Void
@@ -80,36 +73,47 @@ public struct ItineraryNavigation {
 
 @MainActor @ViewBuilder
 public func itineraryView(
-    _ route: ItineraryRoute, dependencies: ItineraryDependencies, navigation: ItineraryNavigation
+    _ route: ItineraryRoute, dependencies d: ItineraryDependencies, navigation: ItineraryNavigation
 ) -> some View {
     switch route {
     case .tab(let tripId, let day):
         ItineraryView(
-            viewModel: ItineraryViewModel(tripId: tripId, initialDay: day, dependencies: dependencies),
+            viewModel: ItineraryViewModel(
+                tripId: tripId, initialDay: day, observeItinerary: d.observeItinerary, connectivity: d.connectivity,
+                addDay: d.addDay, movePlace: d.movePlace
+            ),
             navigation: navigation
         )
     case .place(let tripId, let placeId):
         PlaceDetailView(
-            viewModel: PlaceDetailViewModel(tripId: tripId, placeId: placeId, dependencies: dependencies),
+            viewModel: PlaceDetailViewModel(
+                tripId: tripId, placeId: placeId, observeItinerary: d.observeItinerary, deletePlace: d.deletePlace,
+                movePlace: d.movePlace, scheduleWishlist: d.scheduleWishlist, toggleVote: d.toggleVote
+            ),
             navigation: navigation
         )
     case .addItem(let tripId, let dayId, let startMinute):
         PlaceFormView(
             viewModel: PlaceFormViewModel(
-                tripId: tripId, mode: .create(dayId: dayId, startMinute: startMinute), dependencies: dependencies
+                tripId: tripId, mode: .create(dayId: dayId, startMinute: startMinute),
+                observeItinerary: d.observeItinerary, savePlace: d.savePlace, deletePlace: d.deletePlace
             ),
             navigation: navigation
         )
     case .editItem(let tripId, let placeId):
         PlaceFormView(
-            viewModel: PlaceFormViewModel(tripId: tripId, mode: .edit(placeId), dependencies: dependencies),
+            viewModel: PlaceFormViewModel(
+                tripId: tripId, mode: .edit(placeId), observeItinerary: d.observeItinerary, savePlace: d.savePlace,
+                deletePlace: d.deletePlace
+            ),
             navigation: navigation
         )
     case .wishlist(let tripId, let targetDay, let targetStartMinute):
         WishlistView(
             viewModel: WishlistViewModel(
                 tripId: tripId, target: targetDay.map { WishlistTarget(dayId: $0, startMinute: targetStartMinute) },
-                dependencies: dependencies
+                observeItinerary: d.observeItinerary, movePlace: d.movePlace, scheduleWishlist: d.scheduleWishlist,
+                toggleVote: d.toggleVote
             ),
             navigation: navigation
         )

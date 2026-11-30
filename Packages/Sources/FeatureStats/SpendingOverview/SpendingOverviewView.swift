@@ -7,6 +7,7 @@ import SwiftUI
 /// SCR-026 entry (root tab "Thống kê").
 struct SpendingOverviewView: View {
     @StateObject private var viewModel: SpendingOverviewViewModel
+    @Environment(\.calendar) private var calendar
     let navigation: StatsNavigation
     @State private var snackbar: SnackbarMessage?
 
@@ -18,7 +19,11 @@ struct SpendingOverviewView: View {
     var body: some View {
         SpendingOverviewScreen(state: viewModel.state, onIntent: viewModel.send)
             .snackbar($snackbar)
-            .task { await viewModel.observe() }
+            .task {
+                viewModel.send(.localeChanged(firstWeekday: calendar.firstWeekday))
+                await viewModel.observe()
+            }
+            .onChange(of: calendar.firstWeekday) { viewModel.send(.localeChanged(firstWeekday: $0)) }
             .task {
                 for await effect in viewModel.effects.stream() {
                     switch effect {
@@ -82,14 +87,12 @@ struct SpendingOverviewScreen: View {
             OfflineNote(tr("spo_updated_at", ["time": DateText.time(overview.fetchedAt, timeZone: .current)]))
         }
         // The period keeps every card when it has no data: zeros and empty cards (no layout jump between periods).
-        let currency = state.totals.currency
         PaidSummaryCard(
-            totals: state.totals, currencies: state.currencies,
-            bars: SpendingChartBars.make(overview, period: state.period, range: state.range, currency: currency),
+            totals: state.totals, currencies: state.currencies, bars: state.bars,
             onCurrency: { onIntent(.selectCurrency($0)) }
         )
         TravelTicket(travel: overview.travel)
-        categories(overview, currency: currency)
+        categories
         SectionHeader(tr("spo_by_trip")) { Text(tr("spo_trip_count", ["n": String(overview.trips.count)])) }
         if overview.trips.isEmpty {
             EmptyCard(tr("spo_empty", ["period": state.periodPhrase]), hue: .blue, mini: .statsEmptyTripsMini)
@@ -102,18 +105,18 @@ struct SpendingOverviewScreen: View {
         }
     }
 
-    @ViewBuilder private func categories(_ overview: SpendingOverview, currency: CurrencyCode) -> some View {
-        let shares = overview.byCategory.filter { $0.currency == currency }
+    @ViewBuilder private var categories: some View {
         SectionHeader(tr("spo_by_category")) { Text(tr("spo_my_share")) }
-        if shares.isEmpty {
-            EmptyCard(tr("spo_empty_categories", ["period": state.periodPhrase]), hue: .coral, mini: .statsEmptyExpensesMini)
-        } else {
-            let total = shares.reduce(Int64(0)) { $0 + $1.myShare }
+        if let categories = state.categories, !categories.shares.isEmpty {
             Card {
                 VStack(spacing: Spacing.md) {
-                    ForEach(shares) { share in CategoryShareRow(share: share, total: total) }
+                    ForEach(categories.shares) { share in
+                        CategoryShareRow(share: share, percent: categories.percent(of: share), total: categories.total)
+                    }
                 }
             }
+        } else {
+            EmptyCard(tr("spo_empty_categories", ["period": state.periodPhrase]), hue: .coral, mini: .statsEmptyExpensesMini)
         }
     }
 }

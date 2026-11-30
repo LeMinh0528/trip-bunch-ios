@@ -1,21 +1,25 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import ExpenseDomain
 import Foundation
+import Presentation
 
 @MainActor
 final class SpendingOverviewViewModel: ObservableObject {
     @Published private(set) var state = SpendingOverviewUiState()
     let effects = EffectQueue<SpendingOverviewUiEffect>()
-    private let deps: StatsDependencies
+    private let getMySpending: GetMySpendingUseCase
+    private let connectivity: any Connectivity
     private var loadTask: Task<Void, Never>?
 
-    init(dependencies: StatsDependencies) { deps = dependencies }
+    init(getMySpending: GetMySpendingUseCase, connectivity: any Connectivity) {
+        self.getMySpending = getMySpending
+        self.connectivity = connectivity
+    }
 
     func observe() async {
         var first = true
-        for await isOnline in deps.connectivity.observeIsOnline() {
+        for await isOnline in connectivity.observeIsOnline() {
             let cameBack = isOnline && !state.isOnline
             state.isOnline = isOnline
             if first || cameBack {
@@ -27,6 +31,11 @@ final class SpendingOverviewViewModel: ObservableObject {
 
     func send(_ intent: SpendingOverviewIntent) {
         switch intent {
+        case .localeChanged(let firstWeekday):
+            guard firstWeekday != state.weekStartsOn else { return }
+            state.weekStartsOn = firstWeekday
+            // Sent before `observe()` starts loading; a later change re-reads a week period.
+            if loadTask != nil, state.period == .week { change(period: state.period, anchor: state.anchor) }
         case .selectPeriod(let period): change(period: period, anchor: state.anchor)
         case .previous: change(period: state.period, anchor: GetMySpendingUseCase.shift(period: state.period, anchor: state.anchor, by: -1))
         case .next:
@@ -48,7 +57,7 @@ final class SpendingOverviewViewModel: ObservableObject {
         state.selectedCurrency = nil
         loadTask?.cancel()
         loadTask = Task {
-            let cached = await deps.getMySpending.cached(period: period, anchor: anchor)
+            let cached = await getMySpending.cached(period: period, anchor: anchor)
             state.overview = cached
             state.isStale = cached != nil
             state.loadError = nil
@@ -60,7 +69,7 @@ final class SpendingOverviewViewModel: ObservableObject {
             state.isLoading = cached == nil
             defer { state.isLoading = false }
             do {
-                let overview = try await deps.getMySpending(period: period, anchor: anchor, weekStartsOn: state.weekStartsOn)
+                let overview = try await getMySpending(period: period, anchor: anchor, weekStartsOn: state.weekStartsOn)
                 guard !Task.isCancelled else { return }
                 state.overview = overview
                 state.isStale = false

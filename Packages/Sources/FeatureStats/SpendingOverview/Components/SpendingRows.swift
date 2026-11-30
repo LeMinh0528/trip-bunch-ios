@@ -7,6 +7,7 @@ import SwiftUI
 /// "Theo danh mục" row: category thumb (identity hue), label, "amount · n%", meter.
 struct CategoryShareRow: View {
     let share: SpendingOverview.CategoryShare
+    let percent: Int64
     let total: Int64
 
     var body: some View {
@@ -26,8 +27,6 @@ struct CategoryShareRow: View {
         }
         .accessibilityElement(children: .combine)
     }
-
-    private var percent: Int64 { total > 0 ? share.myShare * 100 / total : 0 }
 }
 
 /// "Theo chuyến đi" card (wireframe 02, 2026-11-27, `component.tripStat` card*): 48 trip icon, name 17/22 + dates
@@ -103,7 +102,7 @@ struct TripSpendingCard: View {
 #Preview {
     VStack {
         Card {
-            CategoryShareRow(share: StatsPreviewData.month.byCategory[0], total: 2_900_000)
+            CategoryShareRow(share: StatsPreviewData.month.byCategory[0], percent: 41, total: 2_900_000)
         }
         TripSpendingCard(trip: StatsPreviewData.month.trips[0], showsDaysInPeriod: false) {}
         TripSpendingCard(trip: StatsPreviewData.month.trips[1], showsDaysInPeriod: true) {}

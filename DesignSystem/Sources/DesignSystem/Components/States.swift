@@ -2,13 +2,15 @@ import SwiftUI
 
 private typealias E = Tokens.Component.EmptyCard
 
-/// Illustration of empty/error states: a hand-drawn SVG of `docs/design-system/illustrations` (asset catalog,
-/// vector preserved), shown at its frame (136×116; DESIGN "Minh hoạ"). Decorative only.
+/// Illustration of empty/error states: a hand-drawn SVG (vector preserved) or 3x PNG of
+/// `docs/design-system/illustrations` (asset catalog), shown at its frame (136×116; DESIGN "Minh hoạ"). Decorative only.
 public struct Illustration: View {
     public enum Asset: String, Sendable, CaseIterable {
         case emptyTrips = "empty-trips", emptyFavorites = "empty-favorites", emptyArchive = "empty-archive"
         case emptyItinerary = "empty-itinerary", emptyExpenses = "empty-expenses", emptyMembers = "empty-members"
         case emptyNoDates = "empty-no-dates"
+        /// SCR-005 "Chưa có ngày đi" card art, mint tile baked in: calendar + pencil (owner) / calendar + × (member).
+        case noDatesOwner = "no-dates-owner", noDatesMember = "no-dates-member"
         case tripCreated = "trip-created", offline, loadError = "load-error", linkExpired = "link-expired"
         case requestDeclined = "request-declined", pasteLink = "paste-link", cameraDenied = "camera-denied"
         case pendingApproval = "pending-approval"
@@ -22,6 +24,7 @@ public struct Illustration: View {
             case .pendingApproval: CGSize(width: 216, height: 60)
             case .statsEmptyExpensesMini, .statsEmptyTripsMini:
                 CGSize(width: Tokens.Component.EmptyCard.mini[0], height: Tokens.Component.EmptyCard.mini[1])
+            case .noDatesOwner, .noDatesMember: CGSize(width: 44, height: 44)
             default: CGSize(width: 136, height: 116)
             }
         }
@@ -30,7 +33,8 @@ public struct Illustration: View {
     private let asset: Asset
     private let scale: CGFloat
 
-    /// `scale`: 0.7 for the inline invite empty state of the Members tab (`empty-members`, "thu .7").
+    /// `scale`: 0.7 for the inline invite empty state of the Members tab (`empty-members`, "thu .7"); smaller frames
+    /// on screens with a FAB (SCR-005).
     public init(_ asset: Asset, scale: CGFloat = 1) {
         self.asset = asset
         self.scale = scale
@@ -232,32 +236,6 @@ public struct OfflineNote: View {
     }
 }
 
-/// Inline E3 box above the only button of a screen (sign-in, guest start): error-container, 12pt, 16pt padding.
-public struct InlineErrorBox: View {
-    private let title: String
-    private let message: String
-
-    public init(title: String, message: String) {
-        self.title = title
-        self.message = message
-    }
-
-    public var body: some View {
-        HStack(alignment: .top, spacing: Spacing.md) {
-            Image(systemName: Icon.alert).font(.system(size: ComponentSize.icon)).foregroundStyle(AppColor.error)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).typeStyle(.titleSmall)
-                Text(message).typeStyle(.bodySmall)
-            }
-            .foregroundStyle(AppColor.onErrorContainer)
-            Spacer(minLength: 0)
-        }
-        .padding(Spacing.lg)
-        .background(AppColor.errorContainer, in: RoundedRectangle(cornerRadius: Radius.md))
-        .accessibilityElement(children: .combine)
-    }
-}
-
 #Preview("States") {
     ScrollView {
         VStack(spacing: Spacing.lg) {
@@ -275,7 +253,6 @@ public struct InlineErrorBox: View {
             ErrorState(title: "Không tải được chuyến đi", message: "Có lỗi khi tải. Thử lại sau ít phút.") {}
             BlockError(title: "Không tải được lịch sử sửa", message: "Có lỗi khi tải, các phần khác vẫn dùng được") {}
             OfflineNote("Cần mạng để chốt sổ")
-            InlineErrorBox(title: "Đăng nhập không thành công", message: "Google chưa xác nhận được tài khoản.")
             LoadingState()
         }
         .padding()

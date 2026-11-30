@@ -1,8 +1,7 @@
-import AVFoundation
 import CoreImage
 import CoreModel
-import DesignSystem
 import Foundation
+import Presentation
 import TripDomain
 
 @MainActor
@@ -11,11 +10,13 @@ final class JoinScanViewModel: ObservableObject {
     let effects = EffectQueue<JoinScanUiEffect>()
     private let connectivity: any Connectivity
     private let inviteLinks: InviteLinkParser
+    private let camera: CameraDevice
     private var lastRejected: (text: String, at: Date)?
 
-    init(connectivity: any Connectivity, inviteLinks: InviteLinkParser) {
+    init(connectivity: any Connectivity, inviteLinks: InviteLinkParser, camera: CameraDevice) {
         self.connectivity = connectivity
         self.inviteLinks = inviteLinks
+        self.camera = camera
     }
 
     func observe() async {
@@ -41,25 +42,19 @@ final class JoinScanViewModel: ObservableObject {
     }
 
     private func checkCamera() async {
-        guard let device = AVCaptureDevice.default(for: .video) else {
-            state.camera = .noCamera
-            return
-        }
-        state.hasTorch = device.hasTorch
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized: state.camera = .ready
-        case .notDetermined:
-            state.camera = await AVCaptureDevice.requestAccess(for: .video) ? .ready : .permissionDenied
-        default: state.camera = .permissionDenied
+        switch await camera.requestAccess() {
+        case .granted(let hasTorch):
+            state.hasTorch = hasTorch
+            state.camera = .ready
+        case .denied: state.camera = .permissionDenied
+        case .noCamera: state.camera = .noCamera
         }
     }
 
     private func toggleTorch() {
-        guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else { return }
+        guard state.hasTorch else { return }
         do {
-            try device.lockForConfiguration()
-            device.torchMode = state.torchOn ? .off : .on
-            device.unlockForConfiguration()
+            try camera.setTorch(!state.torchOn)
             state.torchOn.toggle()
         } catch {
             effects.send(.toast(tr("jsc_err_torch")))

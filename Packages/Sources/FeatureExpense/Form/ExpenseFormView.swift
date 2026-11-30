@@ -59,7 +59,7 @@ struct ExpenseFormScreen: View {
         }
         .sheet(isPresented: sheet(.currency)) {
             CurrencyPickerSheet(
-                title: tr("exf_field_amount"), selected: state.currency,
+                title: tr("exf_field_amount"), selected: state.currency, frequent: state.frequentCurrencies,
                 onSelect: { onIntent(.setCurrency($0)) }, onClose: { onIntent(.dismissSheet) }
             )
             .fullHeightSheet()
@@ -73,14 +73,14 @@ struct ExpenseFormScreen: View {
         }
         .sheet(isPresented: sheet(.payer)) {
             MemberPickerSheet(
-                title: tr(state.kind == .expense ? "exf_payers" : "exf_transfer_from"), members: state.members,
+                title: tr(state.kind == .expense ? "exf_payers" : "exf_transfer_from"), members: state.activeMembers,
                 selected: state.payer, onSelect: { onIntent(.setPayer($0)) }, onClose: { onIntent(.dismissSheet) }
             )
             .fullHeightSheet()
         }
         .sheet(isPresented: sheet(.receiver)) {
             MemberPickerSheet(
-                title: tr("exf_transfer_to"), members: state.members, selected: state.receiver,
+                title: tr("exf_transfer_to"), members: state.activeMembers, selected: state.receiver,
                 onSelect: { onIntent(.setReceiver($0)) }, onClose: { onIntent(.dismissSheet) }
             )
             .fullHeightSheet()

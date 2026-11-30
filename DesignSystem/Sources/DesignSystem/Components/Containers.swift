@@ -108,21 +108,28 @@ public struct SectionHeader<Trailing: View>: View {
 public struct ScreenBody<Content: View>: View {
     private let content: Content
     private let clearsFab: Bool
+    private let fillsViewport: Bool
     @Environment(\.rootBarScroll) private var onScroll
     @State private var viewportHeight: CGFloat = 0
 
-    public init(clearsFab: Bool = false, @ViewBuilder content: () -> Content) {
+    /// `fillsViewport`: the column is at least as tall as the visible tray, so a child with
+    /// `.frame(maxHeight: .infinity)` (an empty state) centres in what is left; still scrolls when taller.
+    public init(clearsFab: Bool = false, fillsViewport: Bool = false, @ViewBuilder content: () -> Content) {
         self.clearsFab = clearsFab
+        self.fillsViewport = fillsViewport
         self.content = content()
     }
+
+    private var bottomPadding: CGFloat { clearsFab ? Spacing.lg + ComponentSize.fab + Spacing.xl : Spacing.lg }
 
     public var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.sm) { content }
+                    .frame(minHeight: fillsViewport ? max(0, viewportHeight - Spacing.lg - bottomPadding) : nil, alignment: .top)
                     .padding(.horizontal, Spacing.lg)
                     .padding(.top, Spacing.lg)
-                    .padding(.bottom, clearsFab ? Spacing.lg + ComponentSize.fab + Spacing.xl : Spacing.lg)
+                    .padding(.bottom, bottomPadding)
                     .background(alignment: .bottom) { Color.clear.frame(height: 1).id(Self.endID) }
                     // iOS 16 scroll tracking: the content's frame in the scroll view's space (minY = −offset).
                     .background {
@@ -167,7 +174,7 @@ public struct ScreenBody<Content: View>: View {
 
 extension View {
     /// Puts the view in the content tray over the header band (for screens that lay out their own scroll view).
-    /// Inside another tray (`.nestedInContentTray()`, e.g. SCR-028 tab bodies) it only paints the tray colour.
+    /// Inside another tray (`.nestedInContentTray()`, e.g. SCR-028 tab bodies) it adds nothing: the outer tray shows through.
     public func contentTray() -> some View { modifier(ContentTrayModifier()) }
 
     /// Marks content already sitting in a content tray: nested `ScreenBody` / `.contentTray()` draw no second tray.
@@ -180,7 +187,7 @@ private struct ContentTrayModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         if isNested {
-            content.background(AppColor.contentTray.ignoresSafeArea(edges: .bottom))
+            content // the outer tray paints the ground (and any pattern on it, e.g. trip detail)
         } else {
             content
                 .background(AppColor.contentTray.ignoresSafeArea(edges: .bottom))

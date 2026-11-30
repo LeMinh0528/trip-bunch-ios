@@ -1,7 +1,7 @@
 import CoreModel
-import DesignSystem
 import Foundation
 import ItineraryDomain
+import Presentation
 
 @MainActor
 final class PlaceDetailViewModel: ObservableObject {
@@ -9,16 +9,28 @@ final class PlaceDetailViewModel: ObservableObject {
     let effects = EffectQueue<PlaceDetailUiEffect>()
 
     private let tripId: TripID
-    private let dependencies: ItineraryDependencies
+    private let observeItinerary: ObserveItineraryUseCase
+    private let deletePlace: DeletePlaceUseCase
+    private let movePlace: MovePlaceUseCase
+    private let scheduleWishlist: ScheduleWishlistItemsUseCase
+    private let toggleVote: TogglePlaceVoteUseCase
 
-    init(tripId: TripID, placeId: PlaceID, dependencies: ItineraryDependencies) {
+    init(
+        tripId: TripID, placeId: PlaceID, observeItinerary: ObserveItineraryUseCase, deletePlace: DeletePlaceUseCase,
+        movePlace: MovePlaceUseCase, scheduleWishlist: ScheduleWishlistItemsUseCase,
+        toggleVote: TogglePlaceVoteUseCase
+    ) {
         self.tripId = tripId
-        self.dependencies = dependencies
+        self.observeItinerary = observeItinerary
+        self.deletePlace = deletePlace
+        self.movePlace = movePlace
+        self.scheduleWishlist = scheduleWishlist
+        self.toggleVote = toggleVote
         state = PlaceDetailUiState(placeId: placeId)
     }
 
     func observe() async {
-        for await snapshot in ItinerarySnapshot.observe(tripId, dependencies: dependencies) {
+        for await snapshot in ItinerarySnapshot.observe(tripId, using: observeItinerary) {
             state.snapshot = snapshot
             state.phase = state.place == nil ? .missing : .content
         }
@@ -32,7 +44,7 @@ final class PlaceDetailViewModel: ObservableObject {
         case .confirmDelete:
             state.isConfirmingDelete = false
             guard let trip = state.trip, let place = state.place else { return }
-            let useCase = dependencies.deletePlace
+            let useCase = deletePlace
             perform(what: place.name, closeOnSuccess: true) { try await useCase(trip: trip, place: place) }
         case .requestMoveDay: state.dayPicker = .move
         case .requestSchedule: state.dayPicker = .schedule
@@ -48,7 +60,7 @@ final class PlaceDetailViewModel: ObservableObject {
         case .pickDay(let day): pick(day)
         case .toggleVote:
             guard let trip = state.trip, let place = state.place, let me = state.snapshot?.me else { return }
-            let useCase = dependencies.toggleVote
+            let useCase = toggleVote
             perform(what: place.name) { try await useCase(trip: trip, place: place, me: me) }
         case .openMap:
             if let address = state.place?.address, let url = Self.mapsURL(address) { effects.send(.openURL(url, isMap: true)) }
@@ -66,10 +78,10 @@ final class PlaceDetailViewModel: ObservableObject {
         state.dayPicker = nil
         switch purpose {
         case .move:
-            let useCase = dependencies.movePlace
+            let useCase = movePlace
             perform(what: place.name) { try await useCase(trip: trip, place: place.id, to: day, startMinute: place.startMinute) }
         case .schedule:
-            let useCase = dependencies.scheduleWishlist
+            let useCase = scheduleWishlist
             perform(what: place.name) { try await useCase(trip: trip, places: [place.id], to: day) }
         }
     }

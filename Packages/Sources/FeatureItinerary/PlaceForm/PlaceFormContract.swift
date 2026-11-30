@@ -62,6 +62,8 @@ struct PlaceFormUiState: Equatable {
     var isBudgetItem: Bool { kind == .budgetItem }
     var isWishlistTarget: Bool { target == nil }
     var baseCurrency: CurrencyCode { trip?.baseCurrency ?? .vnd }
+    /// "Thường dùng" of the cost-line currency picker.
+    var frequentCurrencies: [CurrencyCode] { CoreModel.frequentCurrencies(default: nil, tripCurrencies: []) }
     /// Owner may switch to "Mục ngân sách" on create when the trip has days (FR-MAP-22).
     var canChooseKind: Bool { isOwner && !isEdit && !days.isEmpty }
     var isLocked: Bool {

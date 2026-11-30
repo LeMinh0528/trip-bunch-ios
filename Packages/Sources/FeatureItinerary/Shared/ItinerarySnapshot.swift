@@ -2,14 +2,14 @@ import CoreModel
 import ItineraryDomain
 import TripDomain
 
-/// Everything the itinerary screens read, combined into one snapshot per emission.
+/// Everything the itinerary screens read (one `ItineraryOverview` per emission) plus the lookups they share.
 struct ItinerarySnapshot: Sendable, Equatable {
     let overview: ItineraryOverview
-    /// Every place of the trip incl. budget items (not in `overview.days` timelines).
-    let places: [Place]
-    let members: [TripMember]
-    let rates: [FxRate]
 
+    /// Every place of the trip incl. budget items (not in `overview.days` timelines).
+    var places: [Place] { overview.places }
+    var members: [TripMember] { overview.members }
+    var rates: [FxRate] { overview.rates }
     var trip: Trip { overview.trip }
     var me: TripMember? { members.first(where: \.isMe) }
 
@@ -21,14 +21,13 @@ struct ItinerarySnapshot: Sendable, Equatable {
         BudgetCalculator.placeTotalBase(place, base: trip.baseCurrency, rates: rates, activeMembers: overview.activeMemberCount)
     }
 
-    static func observe(_ tripId: TripID, dependencies: ItineraryDependencies) -> AsyncStream<ItinerarySnapshot?> {
-        combineLatest(
-            dependencies.observeItinerary(tripId),
-            dependencies.itinerary.observePlaces(tripId),
-            dependencies.members.observeMembers(tripId),
-            dependencies.trips.observeFxRates(tripId)
-        ).mapStream { overview, places, members, rates in
-            overview.map { ItinerarySnapshot(overview: $0, places: places, members: members, rates: rates) }
+    func costSummary(of place: Place) -> PlaceCostSummary {
+        BudgetCalculator.costSummary(place, base: trip.baseCurrency, rates: rates, activeMembers: overview.activeMemberCount)
+    }
+
+    static func observe(_ tripId: TripID, using observeItinerary: ObserveItineraryUseCase) -> AsyncStream<ItinerarySnapshot?> {
+        observeItinerary(tripId).mapStream { overview in
+            overview.map(ItinerarySnapshot.init)
         }
     }
 }

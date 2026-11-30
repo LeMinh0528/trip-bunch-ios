@@ -56,7 +56,7 @@ struct ExpenseStatsScreen: View {
         case .loaded(let stats) where stats.expenseCount == 0:
             EmptyState(illustration: Illustration(.emptyExpenses), title: tr("sta_empty"))
         case .loaded(let stats):
-            StatsCharts(stats: stats, tripStart: state.trip?.startDate, tripEnd: state.trip?.endDate)
+            if let daily = state.dailySpending { StatsCharts(stats: stats, daily: daily) }
         }
     }
 }

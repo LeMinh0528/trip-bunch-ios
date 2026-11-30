@@ -1,7 +1,7 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import Foundation
+import Presentation
 import Sync
 import TripDomain
 
@@ -9,11 +9,20 @@ import TripDomain
 final class SyncStatusViewModel: ObservableObject {
     @Published private(set) var state: SyncStatusUiState
     let effects = EffectQueue<SyncStatusUiEffect>()
-    private let deps: SyncDependencies
+    private let observeState: ObserveSyncStateUseCase
+    private let discard: DiscardSyncItemUseCase
+    private let trips: any TripRepository
+    private let connectivity: any Connectivity
 
-    init(focusTrip: TripID?, dependencies: SyncDependencies) {
+    init(
+        focusTrip: TripID?, observeState: ObserveSyncStateUseCase, discard: DiscardSyncItemUseCase,
+        trips: any TripRepository, connectivity: any Connectivity
+    ) {
         state = SyncStatusUiState(focusTrip: focusTrip)
-        deps = dependencies
+        self.observeState = observeState
+        self.discard = discard
+        self.trips = trips
+        self.connectivity = connectivity
     }
 
     func observe() async {
@@ -24,11 +33,11 @@ final class SyncStatusViewModel: ObservableObject {
     }
 
     private func observeConnectivity() async {
-        for await online in deps.connectivity.observeIsOnline() { state.isOnline = online }
+        for await online in connectivity.observeIsOnline() { state.isOnline = online }
     }
 
     private func observeBlocks() async {
-        for await (sync, trips) in combineLatest(deps.observeState(), deps.trips.observeTrips()) {
+        for await (sync, trips) in combineLatest(observeState(), trips.observeTrips()) {
             state.blocks = sync.trips.map { block in
                 let trip = trips.first { $0.id == block.tripId }
                 return .init(sync: block, title: trip?.title, icon: trip?.icon ?? .plane, color: trip?.color ?? .slate)
@@ -42,15 +51,15 @@ final class SyncStatusViewModel: ObservableObject {
         case .editTapped(let item): effects.send(.edit(item))
         case .discardTapped(let item): state.pendingDiscard = item
         case .discardCancelled: state.pendingDiscard = nil
-        case .discardConfirmed: discard()
+        case .discardConfirmed: discardPending()
         }
     }
 
-    private func discard() {
+    private func discardPending() {
         guard let item = state.pendingDiscard, state.discardingId == nil, state.isOnline else { return }
         state.pendingDiscard = nil
         state.discardingId = item.id
-        let discard = deps.discard
+        let discard = self.discard
         Task {
             do {
                 try await discard(item.id)

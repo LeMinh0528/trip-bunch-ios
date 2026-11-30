@@ -1,0 +1,8 @@
+# swift-openapi-generator config for Packages/Sources/NetworkClient (ADR-004, MOBILE §2).
+# openapi.yaml here is a copy of the spec repo's api/openapi.yaml (ADR-014 §2.1): never edit it by hand, re-copy it.
+# Source commit: none yet (spec repo had no commits at copy time, 2026-11-29). CI must fail when the copy drifts.
+generate:
+  - types
+  - client
+accessModifier: package
+namingStrategy: idiomatic

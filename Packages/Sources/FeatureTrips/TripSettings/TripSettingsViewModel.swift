@@ -1,7 +1,7 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import Foundation
+import Presentation
 import Sync
 import TripDomain
 
@@ -11,7 +11,7 @@ final class TripSettingsViewModel: ObservableObject {
     let effects = EffectQueue<TripSettingsUiEffect>()
 
     private let trips: any TripRepository
-    private let membersRepository: any MembersRepository
+    private let members: any MembersRepository
     private let observeSync: ObserveSyncStateUseCase
     private let connectivity: any Connectivity
     private let changeStatus: ChangeTripStatusUseCase
@@ -21,17 +21,22 @@ final class TripSettingsViewModel: ObservableObject {
     private let transferOwner: TransferOwnerUseCase
     private let setFxRate: SetFxRateUseCase
 
-    init(tripId: TripID, dependencies: TripsDependencies) {
-        trips = dependencies.trips
-        membersRepository = dependencies.members
-        observeSync = dependencies.observeSync
-        connectivity = dependencies.connectivity
-        changeStatus = ChangeTripStatusUseCase(trips: trips)
-        setArchived = SetTripArchivedUseCase(trips: trips)
-        deleteTrip = DeleteTripUseCase(trips: trips)
-        leaveTrip = LeaveTripUseCase(trips: trips)
-        transferOwner = TransferOwnerUseCase(trips: trips)
-        setFxRate = SetFxRateUseCase(trips: trips)
+    init(
+        tripId: TripID, trips: any TripRepository, members: any MembersRepository,
+        observeSync: ObserveSyncStateUseCase, connectivity: any Connectivity, changeStatus: ChangeTripStatusUseCase,
+        setArchived: SetTripArchivedUseCase, deleteTrip: DeleteTripUseCase, leaveTrip: LeaveTripUseCase,
+        transferOwner: TransferOwnerUseCase, setFxRate: SetFxRateUseCase
+    ) {
+        self.trips = trips
+        self.members = members
+        self.observeSync = observeSync
+        self.connectivity = connectivity
+        self.changeStatus = changeStatus
+        self.setArchived = setArchived
+        self.deleteTrip = deleteTrip
+        self.leaveTrip = leaveTrip
+        self.transferOwner = transferOwner
+        self.setFxRate = setFxRate
         state = TripSettingsUiState(tripId: tripId)
     }
 
@@ -43,7 +48,7 @@ final class TripSettingsViewModel: ObservableObject {
     }
 
     func observeMembers() async {
-        for await members in membersRepository.observeMembers(state.tripId) { state.members = members }
+        for await list in members.observeMembers(state.tripId) { state.members = list }
     }
 
     func observeRates() async {
@@ -70,7 +75,7 @@ final class TripSettingsViewModel: ObservableObject {
         case .unarchiveTapped: state.confirm = .unarchive
         case .leaveTapped:
             if state.isOwner {
-                state.explain = TripSettingsExplain(title: tr("tse_leave"), message: tr("tse_leave_owner_first"))
+                effects.send(.explain(TripSettingsExplain(title: tr("tse_leave"), message: tr("tse_leave_owner_first"))))
             } else {
                 state.confirm = .leave
             }
@@ -89,9 +94,7 @@ final class TripSettingsViewModel: ObservableObject {
         case .confirm: runConfirmed()
         case .cancelConfirm: state.confirm = nil
         case .dismissSheet: state.sheet = nil
-        case .dismissExplain: state.explain = nil
         case .viewMyBalance:
-            state.explain = nil
             if let me = state.trip?.myMemberId { effects.send(.myBalance(me)) }
         }
     }
@@ -163,16 +166,18 @@ final class TripSettingsViewModel: ObservableObject {
                 try await work()
                 onSuccess(self)
             } catch let error as AppError where error.code == .invalidTransition {
-                state.explain = TripSettingsExplain(title: tr("err_trip_changed_title"), message: tr("err_trip_changed_unknown"), art: "dialog-trip-changed")
+                effects.send(.explain(TripSettingsExplain(
+                    title: tr("err_trip_changed_title"), message: tr("err_trip_changed_unknown"), tripChanged: true
+                )))
             } catch let error as AppError where error.code == .memberHasBalance {
                 let amount = error.details["amount"] ?? ""
                 let owed = error.details["direction"] == "owed"
-                state.explain = TripSettingsExplain(
+                effects.send(.explain(TripSettingsExplain(
                     title: tr("tse_leave"), message: tr(owed ? "tse_err_leave_owed" : "tse_err_leave_owes", ["amount": amount]),
-                    showsBalanceAction: true, art: "dialog-balance"
-                )
+                    showsBalanceAction: true
+                )))
             } catch let error as AppError where error.code == .forbidden {
-                state.explain = TripSettingsExplain(title: tr("err_not_owner_title"), message: tr("err_not_owner_body"))
+                effects.send(.explain(TripSettingsExplain(title: tr("err_not_owner_title"), message: tr("err_not_owner_body"))))
             } catch {
                 effects.send(.error(ErrorText.e3(tr(errorKey, args), error: error)))
             }

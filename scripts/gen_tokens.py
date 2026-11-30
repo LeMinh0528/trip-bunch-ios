@@ -89,6 +89,11 @@ def colors(tokens):
     for key in rh["light"]:
         name = "onRootHeader" if key == "onHeader" else "rootHeader" + key[0].upper() + key[1:]
         lines.append(f"    public static let {name} = dynamic(0x{hex_int(rh['light'][key]):06X}, 0x{hex_int(rh['dark'][key]):06X})")
+    sb = color["snackbar"]
+    lines.append("    // `color.snackbar`: TripBunch snackbar (teal bar, white text, aqua action pill).")
+    for key in sb["light"]:
+        name = "onSnackbarAction" if key == "onAction" else "snackbar" + key[0].upper() + key[1:]
+        lines.append(f"    public static let {name} = dynamic(0x{hex_int(sb['light'][key]):06X}, 0x{hex_int(sb['dark'][key]):06X})")
     lines += ["}", "", "/// `color.hue.*`: identity hues of people (avatars) and expense categories; never money or status.",
               "/// Dark = the light pair inverted (`hue.*.dark`).",
               "public enum Hue: String, Sendable, CaseIterable {"]

@@ -6,8 +6,9 @@ public enum HistoryCategory: String, Sendable, CaseIterable {
     case expense, settlement, trip, member, itinerary, wishlist
 }
 
-/// One `history_entries` row. `type` matches the sentence keys of SCR-020 (`his_<type>`), `data` holds the
-/// placeholders (title, amount, old, new, place, n…) already formatted by the server for the viewer.
+/// One `history_entries` row mapped for SCR-020 (BACKEND_CONTRACTS §12.6.1): `type` is the sentence key suffix
+/// (`his_<type>`), `data` the text placeholders (title, place, member, to, n…), `amounts` / `dates` the placeholders the
+/// UI formats itself (money in the viewer's language, dd/MM dates).
 public struct HistoryEntry: Identifiable, Sendable, Equatable {
     public let id: HistoryEventID
     public let tripId: TripID
@@ -17,13 +18,16 @@ public struct HistoryEntry: Identifiable, Sendable, Equatable {
     /// nil ⇒ system.
     public let actorName: String?
     public let data: [String: String]
+    public let amounts: [String: Money]
+    public let dates: [String: LocalDate]
     public let occurredAt: Date
     public let targetId: String?
     public let isOpenable: Bool
 
     public init(
         id: HistoryEventID, tripId: TripID, category: HistoryCategory, type: String, actorMemberId: MemberID?,
-        actorName: String?, data: [String: String], occurredAt: Date, targetId: String?, isOpenable: Bool
+        actorName: String?, data: [String: String], amounts: [String: Money] = [:], dates: [String: LocalDate] = [:],
+        occurredAt: Date, targetId: String?, isOpenable: Bool
     ) {
         self.id = id
         self.tripId = tripId
@@ -32,6 +36,8 @@ public struct HistoryEntry: Identifiable, Sendable, Equatable {
         self.actorMemberId = actorMemberId
         self.actorName = actorName
         self.data = data
+        self.amounts = amounts
+        self.dates = dates
         self.occurredAt = occurredAt
         self.targetId = targetId
         self.isOpenable = isOpenable

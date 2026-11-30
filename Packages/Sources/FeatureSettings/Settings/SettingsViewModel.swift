@@ -1,22 +1,47 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import Foundation
-import UIKit
+import Presentation
+import Sync
 import UserDomain
 
 @MainActor
 final class SettingsViewModel: ObservableObject {
     @Published private(set) var state: SettingsUiState
     let effects = EffectQueue<SettingsUiEffect>()
-    private let deps: SettingsDependencies
+    private let auth: any AuthRepository
+    private let user: any UserRepository
+    private let connectivity: any Connectivity
+    private let observeSyncState: ObserveSyncStateUseCase
+    private let updateDisplayName: UpdateDisplayNameUseCase
+    private let updateDefaultCurrency: UpdateDefaultCurrencyUseCase
+    private let logout: LogoutUseCase
+    private let deleteAccount: DeleteAccountUseCase
+    private let deleteGuestData: DeleteGuestDataUseCase
+    private let requestExport: RequestDataExportUseCase
+    private let setTheme: SetThemeUseCase
+    private let appInfo: AppInfo
 
-    init(dependencies: SettingsDependencies) {
-        deps = dependencies
-        state = SettingsUiState(
-            appVersion: dependencies.appVersion, buildNumber: dependencies.buildNumber,
-            supportEmail: dependencies.supportEmail
-        )
+    init(
+        auth: any AuthRepository, user: any UserRepository, connectivity: any Connectivity,
+        observeSyncState: ObserveSyncStateUseCase, updateDisplayName: UpdateDisplayNameUseCase,
+        updateDefaultCurrency: UpdateDefaultCurrencyUseCase, logout: LogoutUseCase,
+        deleteAccount: DeleteAccountUseCase, deleteGuestData: DeleteGuestDataUseCase,
+        requestExport: RequestDataExportUseCase, setTheme: SetThemeUseCase, appInfo: AppInfo
+    ) {
+        self.auth = auth
+        self.user = user
+        self.connectivity = connectivity
+        self.observeSyncState = observeSyncState
+        self.updateDisplayName = updateDisplayName
+        self.updateDefaultCurrency = updateDefaultCurrency
+        self.logout = logout
+        self.deleteAccount = deleteAccount
+        self.deleteGuestData = deleteGuestData
+        self.requestExport = requestExport
+        self.setTheme = setTheme
+        self.appInfo = appInfo
+        state = SettingsUiState(appVersion: appInfo.version, buildNumber: appInfo.build, supportEmail: appInfo.supportEmail)
     }
 
     func observe() async {
@@ -30,23 +55,23 @@ final class SettingsViewModel: ObservableObject {
     }
 
     private func observeSession() async {
-        for await user in deps.auth.observeSession() { state.user = user }
+        for await user in auth.observeSession() { state.user = user }
     }
 
     private func observeConnectivity() async {
-        for await online in deps.connectivity.observeIsOnline() { state.isOnline = online }
+        for await online in connectivity.observeIsOnline() { state.isOnline = online }
     }
 
     private func observeTheme() async {
-        for await theme in deps.user.observeTheme() { state.theme = theme }
+        for await theme in user.observeTheme() { state.theme = theme }
     }
 
     private func observeExport() async {
-        for await export in deps.user.observeExport() { state.export = export }
+        for await export in user.observeExport() { state.export = export }
     }
 
     private func observeSyncState() async {
-        for await sync in deps.observeSyncState() { state.pendingSyncCount = sync.totalUnsynced }
+        for await sync in observeSyncState() { state.pendingSyncCount = sync.totalUnsynced }
     }
 
     func send(_ intent: SettingsIntent) {
@@ -65,9 +90,9 @@ final class SettingsViewModel: ObservableObject {
             if let code, code != state.user?.defaultCurrency { saveCurrency(code) }
         case .themePicked(let theme):
             state.theme = theme
-            let setTheme = deps.setTheme
+            let setTheme = self.setTheme
             Task { await setTheme(theme) }
-        case .exportTapped: requestExport()
+        case .exportTapped: startExport()
         case .downloadTapped:
             // TODO(api): an expired signed URL is refreshed with getMyExport before opening (FR-17).
             if let url = state.export.downloadURL { effects.send(.openURL(url)) }
@@ -75,13 +100,13 @@ final class SettingsViewModel: ObservableObject {
         case .dismissLogoutChoice: state.isLogoutChoiceShown = false
         case .logoutConfirmed:
             state.isLogoutChoiceShown = false
-            logout()
+            signOut()
         case .deleteAccountTapped: state.isDeleteConfirmShown = true
         case .dismissDeleteConfirm: state.isDeleteConfirmShown = false
         case .deleteAccountConfirmed:
             state.isDeleteConfirmShown = false
             state.isReauthFailedShown = false
-            deleteAccount()
+            removeAccount()
         case .dismissReauthFailed: state.isReauthFailedShown = false
         case .guestDeleteTapped: state.guestDeleteTyped = ""
         case .guestDeleteTyped(let text): state.guestDeleteTyped = text
@@ -106,7 +131,7 @@ final class SettingsViewModel: ObservableObject {
 
     private func saveName() {
         guard let editor = state.nameEditor, editor.canSave else { return }
-        let update = deps.updateDisplayName
+        let update = updateDisplayName
         run(.saveName, { [weak self] in
             try await update(editor.text.trimmingCharacters(in: .whitespaces))
             self?.state.nameEditor = nil
@@ -115,29 +140,29 @@ final class SettingsViewModel: ObservableObject {
     }
 
     private func saveCurrency(_ code: CurrencyCode) {
-        let update = deps.updateDefaultCurrency
+        let update = updateDefaultCurrency
         run(.currency, { try await update(code) }, onError: { [weak self] in
             self?.effects.send(.error(ErrorText.e3(tr("prf_err_save"), error: $0), retry: .currencyPicked(code)))
         })
     }
 
-    private func requestExport() {
-        let request = deps.requestExport
+    private func startExport() {
+        let request = requestExport
         run(.export, { try await request() }, onError: { [weak self] in
             self?.effects.send(.error(ErrorText.e3(tr("prf_err_export"), error: $0), retry: .exportTapped))
         })
     }
 
     /// SCR-024 (2026-11-23): logout only asks for confirmation and signs out this device.
-    private func logout() {
-        let useCase = deps.logout
+    private func signOut() {
+        let useCase = logout
         run(.logout, { try await useCase(allDevices: false) }, onError: { [weak self] in
             self?.effects.send(.error(ErrorText.e3(tr("prf_err_logout"), error: $0), retry: .logoutConfirmed))
         })
     }
 
-    private func deleteAccount() {
-        let delete = deps.deleteAccount
+    private func removeAccount() {
+        let delete = deleteAccount
         run(.delete, { try await delete() }, onError: { [weak self] error in
             if error is CancellationError { return } // Google sheet cancelled: nothing deleted (AC-16).
             switch (error as? AppError)?.code {
@@ -149,7 +174,7 @@ final class SettingsViewModel: ObservableObject {
 
     private func deleteGuest() {
         guard let typed = state.guestDeleteTyped else { return }
-        let delete = deps.deleteGuestData
+        let delete = deleteGuestData
         run(.delete, { [weak self] in
             try await delete(typed: typed, confirmWord: tr("prf_delete_confirm_word"))
             self?.state.guestDeleteTyped = nil
@@ -159,10 +184,8 @@ final class SettingsViewModel: ObservableObject {
     }
 
     private func composeSupportMail() {
-        let device = UIDevice.current
         let body = tr("prf_support_body", [
-            "version": state.appVersion, "build": state.buildNumber,
-            "os": "\(device.systemName) \(device.systemVersion)", "device": device.model,
+            "version": state.appVersion, "build": state.buildNumber, "os": appInfo.osVersion, "device": appInfo.deviceModel,
             "userId": state.user?.id.rawValue ?? "",
         ])
         var components = URLComponents()

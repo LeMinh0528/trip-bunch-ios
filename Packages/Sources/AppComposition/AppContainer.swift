@@ -1,4 +1,5 @@
 import CoreModel
+import Database
 import Foundation
 import ExpenseData
 import ExpenseDomain
@@ -6,16 +7,19 @@ import HistoryData
 import HistoryDomain
 import ItineraryData
 import ItineraryDomain
+import NetworkClient
 import SettlementData
 import SettlementDomain
 import Sync
 import TripData
 import TripDomain
+import UIKit
 import UserData
 import UserDomain
 
-/// Composition root (ADR-014 §2.4): data builders → repositories → use cases, by constructor injection.
-/// The only module that sees the Data modules; the app target hands these values to the feature dependency structs.
+/// Composition root (ADR-014 §2.4): data builders → repositories (here) → use cases (`AppContainer+UseCases`), by
+/// constructor injection. The only module that sees the Data modules, and the only place that builds a use case;
+/// the app target hands these values to the feature dependency structs.
 /// ponytail: hand-written graph; move to a container when it gets hard to read.
 @MainActor
 public final class AppContainer {
@@ -23,7 +27,10 @@ public final class AppContainer {
     public let inviteLinks: InviteLinkParser
     public let connectivity: any Connectivity
     public let identity: any IdentityProvider
-    public let outbox: PlaceholderOutbox
+    /// Outbox + delta pull (MOBILE §2.1); `SyncRepository` for SCR-025.
+    let outbox: SyncEngine
+    private let database: AppDatabase
+    private let realtime: RealtimeClient
 
     public let auth: any AuthRepository
     public let user: any UserRepository
@@ -41,34 +48,81 @@ public final class AppContainer {
         self.environment = environment
         inviteLinks = InviteLinkParser(webBaseURL: environment.webBaseURL)
         connectivity = NetworkConnectivity()
-        identity = PlaceholderIdentityProvider()
-        outbox = PlaceholderOutbox()
-        let userData = makeUserData()
+        identity = GoogleIdentityProvider()
+        // One API client (generated from openapi.yaml) and one Keychain session for every Data module that talks to the backend.
+        let api = APIClient(
+            baseURL: environment.apiBaseURL,
+            appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+        )
+        // One GRDB file; every Data module with synced tables registers its SyncHandler.
+        database = AppDatabase.openDefault()
+        outbox = SyncEngine(database: database, api: api, handlers: [
+            makeTripSyncHandler(), makeItinerarySyncHandler(), makeExpenseSyncHandler(), makeSettlementSyncHandler(),
+        ])
+        realtime = RealtimeClient(api: api, database: database, engine: outbox)
+        let userData = makeUserData(api: api)
         auth = userData.auth
         user = userData.user
-        let tripData = makeTripData(outbox: outbox, webBaseURL: environment.webBaseURL)
+        let tripData = makeTripData(api: api, database: database, sync: outbox)
         trips = tripData.trips
         members = tripData.members
         join = tripData.join
-        let itineraryStore = makeItineraryRepository(outbox: outbox)
+        let itineraryStore = makeItineraryRepository(api: api, database: database, sync: outbox)
         itinerary = itineraryStore
         tripDays = itineraryStore
-        expenses = makeExpenseRepository(outbox: outbox)
-        settlements = makeSettlementRepository()
-        history = makeHistoryRepository()
+        expenses = makeExpenseRepository(api: api, database: database, sync: outbox)
+        settlements = makeSettlementRepository(api: api, database: database, sync: outbox)
+        history = makeHistoryRepository(api: api, database: database)
     }
 
-    // MARK: Cross-feature use cases
+    // MARK: Sync triggers (MOBILE §2.1 "Kích hoạt")
 
-    public lazy var observeSyncState = ObserveSyncStateUseCase(repository: outbox)
-    public lazy var observeBalances = ObserveBalancesUseCase(
-        trips: trips, members: members, expenses: expenses, settlements: settlements
-    )
+    /// Runs for the app's lifetime: keeps the local DB owned by the signed-in user, and syncs on sign-in, when the
+    /// network comes back and when the app returns to the foreground. Writes kick their own queue.
+    public func runSync() async {
+        async let session: Void = {
+            var last: String??
+            for await user in self.auth.observeSession() where user?.id.rawValue != last {
+                last = user?.id.rawValue
+                try? self.database.resetIfOwnerChanged(userId: user?.id.rawValue)
+                await self.realtime.setSignedIn(user != nil)
+                if user != nil { await self.syncNow() }
+            }
+        }()
+        async let network: Void = {
+            var wasOnline = true
+            for await online in self.connectivity.observeIsOnline() {
+                if online && !wasOnline { await self.syncNow() }
+                wasOnline = online
+            }
+        }()
+        async let foreground: Void = {
+            for await _ in NotificationCenter.default.notifications(named: UIApplication.willEnterForegroundNotification) {
+                await self.realtime.setForeground(true)
+                await self.syncNow()
+            }
+        }()
+        // The socket only lives in the foreground (FR-SYNC-07); background sync is the BGTask.
+        async let background: Void = {
+            for await _ in NotificationCenter.default.notifications(named: UIApplication.didEnterBackgroundNotification) {
+                await self.realtime.setForeground(false)
+            }
+        }()
+        _ = await (session, network, foreground, background)
+    }
+
+    /// Trip list from the server, then every queue sent and every trip pulled (also the background task).
+    public func syncNow() async {
+        try? await trips.refresh()
+        await outbox.syncAll()
+    }
 
     // MARK: Build info
 
     public var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
     public var buildNumber: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "" }
+    public var osVersion: String { "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)" }
+    public var deviceModel: String { UIDevice.current.model }
     /// TODO(setup): real App Store id once the app record exists.
     public let appStoreURL = URL(string: "itms-apps://apps.apple.com/app/id0000000000") ?? URL(fileURLWithPath: "/")
     public let supportEmail = "capybanana.dev@gmail.com"

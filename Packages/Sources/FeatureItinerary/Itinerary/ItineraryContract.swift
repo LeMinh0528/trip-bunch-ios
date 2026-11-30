@@ -43,8 +43,8 @@ struct ItineraryUiState: Equatable {
     var daySheetPlan: ItineraryOverview.DayPlan? { daySheet.flatMap { id in overview?.days.first { $0.id == id } } }
     var hasDates: Bool { overview?.trip.startDate != nil && overview?.days.isEmpty == false }
     var wishlistCount: Int { overview?.wishlist.filter { $0.kind == .place }.count ?? 0 }
-    /// FAB / CTA visibility: Owner adds to the day, others to the Wishlist.
-    var canAdd: Bool { permissions?.canEditItinerary == true || permissions?.canAddToWishlist == true }
+    /// FAB "+ Thêm": Owner only, empty states and no-dates trips included (Participants add via the Muốn đi card).
+    var canAdd: Bool { permissions?.canEditItinerary == true }
     var canAddDay: Bool { overview?.canAddDay == true }
 }
 
@@ -54,7 +54,7 @@ enum ItineraryIntent {
     case openWishlist
     case openPlace(PlaceID)
     case openDayBudget
-    /// FAB, "+ Thêm địa điểm", "Thêm hoạt động".
+    /// FAB "+ Thêm" (no dates: dayId nil → Muốn đi).
     case addItem
     case setDate
     case addDay

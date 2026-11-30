@@ -135,7 +135,7 @@ struct MonthGrid: View {
     }
 
     private func dayButton(_ day: LocalDate, week: CalendarWeek, column: Int) -> some View {
-        let names = week.segments.filter { $0.startColumn <= column && column <= $0.endColumn }.map(\.trip.title)
+        let names = week.tripTitles(at: column)
         return Button { onIntent(.selectDate(day)) } label: {
             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }

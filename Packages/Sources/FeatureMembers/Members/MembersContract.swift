@@ -26,6 +26,13 @@ struct MembersUiState: Equatable {
     var isAlone: Bool { isOwner && members.count == 1 && requests.isEmpty }
     var canWrite: Bool { isOnline && trip?.isArchived == false }
     var showsRequests: Bool { isOwner && isOnline && !isAlone }
+    var canAddPlaceholder: Bool { isOwner && !isAlone }
+    /// Owner manages everyone but themself.
+    func canManage(_ member: TripMember) -> Bool { isOwner && !member.isMe }
+    /// A claimed placeholder can be unassigned until the trip is settled.
+    func canUnassign(_ member: TripMember) -> Bool { member.isClaimed && trip?.status != .settled }
+    /// "Gộp vào thành viên…": real members only.
+    var mergeCandidates: [TripMember] { members.filter { !$0.isPlaceholder } }
 }
 
 enum MembersSheet: Equatable, Identifiable {
@@ -55,10 +62,6 @@ enum MembersDialog: Equatable {
     case confirmRemove(TripMember)
     case confirmUnassign(TripMember)
     case confirmMerge(placeholder: TripMember, into: TripMember)
-    /// E4 MEMBER_HAS_BALANCE. `owed` = the member is owed money.
-    case hasBalance(TripMember, amount: String, owed: Bool)
-    case unassignSettled(TripMember)
-    case approveNameTaken(String)
 }
 
 enum MembersIntent: Sendable {
@@ -87,6 +90,9 @@ enum MembersIntent: Sendable {
 
 enum MembersUiEffect: Sendable {
     case snackbar(String, isError: Bool, retry: MembersIntent?)
+    /// E4: a trip rule refused the action — rule snackbar with ✕. `balanceOf`: MEMBER_HAS_BALANCE, the way out is
+    /// "Xem số dư của {name}" (then it stays until closed).
+    case rule(title: String, message: String, balanceOf: TripMember?)
     case showQr(InviteQrPayload)
     case openBalance(TripID, MemberID)
 }

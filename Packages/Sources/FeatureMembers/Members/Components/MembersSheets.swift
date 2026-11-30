@@ -1,3 +1,4 @@
+import CoreModelUI
 import DesignSystem
 import SwiftUI
 import TripDomain
@@ -36,21 +37,7 @@ struct MergeTargetSheet: View {
 
     var body: some View {
         SheetScaffold(tr("mem_merge_pick_title", ["name": placeholder.displayName]), onClose: onClose) {
-            GroupedSection(isFlat: true) {
-                ForEach(candidates) { member in
-                    Button { onPick(member) } label: {
-                        HStack(spacing: Spacing.md) {
-                            MemberAvatar(name: member.displayName, seed: member.id.rawValue)
-                            Text(member.displayName).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
-                            Spacer()
-                        }
-                        .frame(minHeight: TouchTarget.row)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if member.id != candidates.last?.id { RowDivider() }
-                }
-            }
+            MemberPickerList(members: candidates, onSelect: { if let member = $0 { onPick(member) } }) { MemberPickerLabel($0) }
         }
         .fullHeightSheet()
     }

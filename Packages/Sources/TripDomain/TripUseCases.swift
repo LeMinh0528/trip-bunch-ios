@@ -14,6 +14,32 @@ public struct TripList: Sendable, Equatable {
     public var hasAnyTrip: Bool { !ongoing.isEmpty || !upcoming.isEmpty || !past.isEmpty || !archived.isEmpty }
 }
 
+/// A trip with its members (nil trip: deleted or no longer a member).
+public struct TripMembers: Sendable, Equatable {
+    public let trip: Trip?
+    public let members: [TripMember]
+
+    public init(trip: Trip?, members: [TripMember]) {
+        self.trip = trip
+        self.members = members
+    }
+}
+
+/// Trip + members in one stream: the read most trip screens start from.
+public struct ObserveTripMembersUseCase: Sendable {
+    private let trips: any TripRepository
+    private let members: any MembersRepository
+
+    public init(trips: any TripRepository, members: any MembersRepository) {
+        self.trips = trips
+        self.members = members
+    }
+
+    public func callAsFunction(_ tripId: TripID) -> AsyncStream<TripMembers> {
+        combineLatest(trips.observeTrip(tripId), members.observeMembers(tripId)).mapStream { TripMembers(trip: $0, members: $1) }
+    }
+}
+
 public struct ObserveTripListUseCase: Sendable {
     private let trips: any TripRepository
     public init(trips: any TripRepository) { self.trips = trips }
@@ -65,7 +91,7 @@ public struct CreateTripUseCase: Sendable {
     public func callAsFunction(_ draft: TripDraft, ownerName: String) async throws -> Trip {
         guard TripRules.validate(draft, ownerName: ownerName).isEmpty else { throw AppError(.validation) }
         let trip = try await trips.createTrip(draft)
-        // TODO(api): createTrip creates the days server-side.
+        // The server creates the days; this pulls them.
         _ = try await days.applyDates(trip.id, start: draft.startDate, end: draft.endDate)
         return trip
     }
@@ -85,9 +111,15 @@ public struct UpdateTripUseCase: Sendable {
         editable.placeholderNames = []
         guard TripRules.validate(editable, ownerName: nil).isEmpty else { throw AppError(.validation) }
         let moved = try await trips.updateTrip(id, editable)
-        // TODO(api): updateTrip re-dates the days server-side and lists the moved places; drop this call then.
+        // The server re-dates the days; this pulls them and names the places moved to the Wishlist.
         return try await moved + days.applyDates(id, start: editable.startDate, end: editable.endDate)
     }
+}
+
+/// SCR-004 edit: what saving new dates would do to the itinerary, asked before `UpdateTripUseCase` runs.
+public struct PreviewDateChangeUseCase: Sendable {
+    private let days: any TripDaysRepository
+    public init(days: any TripDaysRepository) { self.days = days }
 
     /// What saving new dates would drop (SCR-004 "Chuyến đi còn n ngày" / "Bỏ ngày của chuyến đi?").
     public struct Shrink: Sendable, Equatable {
@@ -104,7 +136,7 @@ public struct UpdateTripUseCase: Sendable {
     }
 
     /// nil when no place would move to the Wishlist (longer, same length, or only empty days dropped).
-    public func shrink(_ id: TripID, start: LocalDate?, end: LocalDate?) async -> Shrink? {
+    public func callAsFunction(_ id: TripID, start: LocalDate?, end: LocalDate?) async -> Shrink? {
         let counts = await days.placeCountsByDay(id)
         let count = TripRules.dayCount(start: start, end: end, current: counts.count)
         let moving = counts.dropFirst(count).reduce(0, +)
@@ -126,12 +158,7 @@ public struct ChangeTripStatusUseCase: Sendable {
     public init(trips: any TripRepository) { self.trips = trips }
 
     public static func available(for trip: Trip) -> [TripTransition] {
-        guard trip.isOwner, !trip.isArchived else { return [] }
-        switch trip.status {
-        case .planning: return [.start, .end]
-        case .ongoing: return [.end]
-        case .settling, .settled: return [.reopen]
-        }
+        [(TripTransition.start, trip.canStart), (.end, trip.canEnd), (.reopen, trip.canReopen)].filter(\.1).map(\.0)
     }
 
     public func callAsFunction(_ trip: Trip, _ transition: TripTransition) async throws {

@@ -11,7 +11,10 @@ struct TripDetailView: View {
     let navigation: TripsNavigation
     @State private var snackbar: SnackbarMessage?
 
-    init(viewModel: @autoclosure @escaping () -> TripDetailViewModel, tabs: TripTabsContent, navigation: TripsNavigation) {
+    init(
+        viewModel: @autoclosure @escaping () -> TripDetailViewModel, tabs: TripTabsContent,
+        navigation: TripsNavigation
+    ) {
         _viewModel = StateObject(wrappedValue: viewModel())
         self.tabs = tabs
         self.navigation = navigation
@@ -46,6 +49,7 @@ struct TripDetailView: View {
         case .navigate(.syncStatus): navigation.openSyncStatus(id)
         case .navigate(.removed): navigation.tripRemoved()
         case .message(let text, let isError): snackbar = SnackbarMessage(text, style: isError ? .error : .info)
+        case .rule(let title, let message): snackbar = SnackbarMessage(message, kind: .rule, title: title, icon: Icon.sync)
         }
     }
 }
@@ -68,6 +72,8 @@ struct TripDetailScreen<TabContent: View>: View {
                             .environment(\.tripPastEndPromptVisible, state.showsPastEndPrompt)
                             .nestedInContentTray()
                     }
+                    // Contour pattern behind every tab; the tab bodies leave the tray ground transparent.
+                    .background(alignment: .bottomTrailing) { TrayTopoPattern() }
                     .contentTray()
                 }
                 .background(AppColor.headerBand.ignoresSafeArea())

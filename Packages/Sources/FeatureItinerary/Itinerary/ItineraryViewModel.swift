@@ -1,7 +1,7 @@
 import CoreModel
-import DesignSystem
 import Foundation
 import ItineraryDomain
+import Presentation
 
 @MainActor
 final class ItineraryViewModel: ObservableObject {
@@ -10,19 +10,28 @@ final class ItineraryViewModel: ObservableObject {
 
     private let tripId: TripID
     private let initialDay: DayID?
-    private let dependencies: ItineraryDependencies
+    private let observeItinerary: ObserveItineraryUseCase
+    private let connectivity: any Connectivity
+    private let addDay: AddTripDayUseCase
+    private let movePlace: MovePlaceUseCase
     private var isWriting = false
 
-    init(tripId: TripID, initialDay: DayID?, dependencies: ItineraryDependencies) {
+    init(
+        tripId: TripID, initialDay: DayID?, observeItinerary: ObserveItineraryUseCase, connectivity: any Connectivity,
+        addDay: AddTripDayUseCase, movePlace: MovePlaceUseCase
+    ) {
         self.tripId = tripId
         self.initialDay = initialDay
-        self.dependencies = dependencies
+        self.observeItinerary = observeItinerary
+        self.connectivity = connectivity
+        self.addDay = addDay
+        self.movePlace = movePlace
     }
 
     /// Called from the View's `.task`; ends when the view disappears.
     func observe() async {
         let stream = combineLatest(
-            ItinerarySnapshot.observe(tripId, dependencies: dependencies), dependencies.connectivity.observeIsOnline()
+            ItinerarySnapshot.observe(tripId, using: observeItinerary), connectivity.observeIsOnline()
         )
         for await (snapshot, isOnline) in stream {
             state.isOnline = isOnline
@@ -56,7 +65,7 @@ final class ItineraryViewModel: ObservableObject {
             let toDay = state.permissions?.canEditItinerary == true && state.hasDates
             effects.send(.navigate(.addItem(tripId, dayId: toDay ? state.selectedDay?.id : nil)))
         case .setDate: effects.send(.openTripEdit(tripId))
-        case .addDay: addDay()
+        case .addDay: appendDay()
         case .tapSlot(let minute):
             if state.permissions?.canEditItinerary == true { state.slotPromptMinute = minute / 5 * 5 }
         case .slotAddNew:
@@ -126,14 +135,14 @@ final class ItineraryViewModel: ObservableObject {
 
     private func move(_ id: PlaceID, to day: DayID?, startMinute: Int?) {
         guard let trip = state.overview?.trip else { return }
-        let useCase = dependencies.movePlace
+        let useCase = movePlace
         let name = findPlace(id)?.name ?? ""
         perform(what: name) { try await useCase(trip: trip, place: id, to: day, startMinute: startMinute) }
     }
 
-    private func addDay() {
+    private func appendDay() {
         guard let trip = state.overview?.trip, state.isOnline, !state.isAddingDay else { return }
-        let useCase = dependencies.addDay
+        let useCase = addDay
         state.isAddingDay = true
         perform(what: tr("iti_err_day_add")) { try await useCase(trip: trip) }
     }

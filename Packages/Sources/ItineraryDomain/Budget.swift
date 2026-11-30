@@ -38,6 +38,36 @@ public struct PlannedBudget: Sendable, Equatable {
     public var isEmpty: Bool { lineCount == 0 }
 
     public func total(for day: DayID) -> Int64 { days.first { $0.id == day }?.totalBase ?? 0 }
+
+    /// How far `spent` (base) goes over the plan; nil when within it.
+    public func overBy(spent: Int64) -> Int64? { spent > totalBase ? spent - totalBase : nil }
+
+    /// What the "Khoản dự kiến" sheet lists: days that have lines (only `day` when given) and, trip-wide only, the
+    /// undated budget items; `totalBase` / `lineCount` cover exactly those lines.
+    public func scoped(to day: DayID?) -> PlannedBudget {
+        let shownDays = days.filter { (day == nil || $0.id == day) && !$0.lines.isEmpty }
+        let shownUndated = day == nil ? undated : []
+        let total = shownDays.reduce(Int64(0)) { $0 + $1.totalBase }
+            + shownUndated.reduce(Int64(0)) { $0 + ($1.lineTotalBase ?? 0) }
+        let shownLines = shownDays.flatMap(\.lines) + shownUndated
+        let missing = Set(shownLines.filter { $0.lineTotalBase == nil }.map(\.cost.amount.currency))
+        return PlannedBudget(
+            baseCurrency: baseCurrency, days: shownDays, undated: shownUndated, totalBase: total,
+            missingFxCurrencies: missing.sorted()
+        )
+    }
+}
+
+/// Header and footer figures of a place's estimated costs (SCR-006 "Chi phí dự kiến").
+public struct PlaceCostSummary: Sendable, Equatable {
+    /// "Cả nhóm …" in base; nil when a line's currency has no trip rate.
+    public let totalBase: Int64?
+    public let baseCurrency: CurrencyCode
+    /// "75.000đ / người": only when every line is per person in one currency.
+    public let perPerson: Money?
+    /// Line currencies without a trip rate (the warning tag).
+    public let missingFxCurrencies: [CurrencyCode]
+    public let memberCount: Int
 }
 
 public enum BudgetCalculator {
@@ -60,6 +90,22 @@ public enum BudgetCalculator {
             total += value
         }
         return total
+    }
+
+    /// "Chi phí dự kiến" of one place (SCR-006).
+    public static func costSummary(_ place: Place, base: CurrencyCode, rates: [FxRate], activeMembers: Int) -> PlaceCostSummary {
+        let costs = place.estimatedCosts
+        var perPerson: Money?
+        if let currency = costs.first?.amount.currency,
+           costs.allSatisfy({ $0.type == .perPerson && $0.amount.currency == currency }) {
+            perPerson = Money(costs.reduce(0) { $0 + $1.amount.amount }, currency)
+        }
+        let rated = Set(rates.map(\.currency))
+        let missing = Set(costs.map(\.amount.currency)).filter { $0 != base && !rated.contains($0) }
+        return PlaceCostSummary(
+            totalBase: placeTotalBase(place, base: base, rates: rates, activeMembers: activeMembers), baseCurrency: base,
+            perPerson: perPerson, missingFxCurrencies: missing.sorted(), memberCount: activeMembers
+        )
     }
 
     public static func plan(

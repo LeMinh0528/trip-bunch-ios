@@ -57,6 +57,31 @@ public struct ExpenseStats: Sendable, Equatable {
         self.byDay = byDay
         self.byMember = byMember
     }
+
+    /// Whole percent of `totalSpent`, rounded down; 0 when nothing was spent.
+    public func percent(of amount: Int64) -> Int64 { totalSpent > 0 ? amount * 100 / totalSpent : 0 }
+}
+
+/// "Theo ngày" (SCR-013): every day from the first to the last of trip dates ∪ expense days (0 where nothing was
+/// spent), and the daily average: total / days, rounded half up to the minor unit.
+public struct DailySpending: Sendable, Equatable {
+    public let days: [ExpenseStats.DayTotal]
+    public let average: Int64
+
+    public init(stats: ExpenseStats, tripStart: LocalDate?, tripEnd: LocalDate?) {
+        let spent = Dictionary(stats.byDay.map { ($0.date, $0.amountBase) }, uniquingKeysWith: +)
+        let dates = stats.byDay.map(\.date) + [tripStart, tripEnd].compactMap { $0 }
+        if let first = dates.min(), let last = dates.max() {
+            days = (0...first.days(until: last)).map { offset in
+                let date = first.adding(days: offset)
+                return ExpenseStats.DayTotal(date: date, amountBase: spent[date] ?? 0)
+            }
+        } else {
+            days = []
+        }
+        let count = Int64(days.count)
+        average = count > 0 ? (stats.totalSpent * 2 + count) / (count * 2) : 0
+    }
 }
 
 /// PDF report job (SCR-013): poll until ready, link valid 24h.
@@ -186,4 +211,18 @@ public struct SpendingOverview: Sendable, Equatable {
     }
 
     public var isEmpty: Bool { trips.isEmpty }
+
+    /// "Theo danh mục" of one currency: my shares with their total (the meters' denominator).
+    public func categories(in currency: CurrencyCode) -> CategoryBreakdown {
+        let shares = byCategory.filter { $0.currency == currency }
+        return CategoryBreakdown(shares: shares, total: shares.reduce(Int64(0)) { $0 + $1.myShare })
+    }
+
+    public struct CategoryBreakdown: Sendable, Equatable {
+        public let shares: [CategoryShare]
+        public let total: Int64
+
+        /// Whole percent of `total`, rounded down; 0 when there is nothing.
+        public func percent(of share: CategoryShare) -> Int64 { total > 0 ? share.myShare * 100 / total : 0 }
+    }
 }

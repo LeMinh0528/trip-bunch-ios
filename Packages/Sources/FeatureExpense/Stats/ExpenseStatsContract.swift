@@ -12,6 +12,12 @@ struct ExpenseStatsUiState: Equatable {
     var pdf: Pdf = .idle
     var isOnline = true
     var csv: CsvFile?
+
+    /// "Theo ngày" bars + average of the loaded stats over the trip dates.
+    var dailySpending: DailySpending? {
+        guard case .loaded(let stats) = chart else { return nil }
+        return DailySpending(stats: stats, tripStart: trip?.startDate, tripEnd: trip?.endDate)
+    }
 }
 
 enum ExpenseStatsIntent {

@@ -134,9 +134,8 @@ struct PlaceDetailScreen: View {
                     AddressRow(address: address) { onIntent(.openMap) }
                 }
             }
-            if !place.estimatedCosts.isEmpty {
-                PlaceCostsCard(place: place, totalBase: snapshot.totalBase(of: place), baseCurrency: snapshot.trip.baseCurrency,
-                               memberCount: snapshot.overview.activeMemberCount)
+            if let summary = state.costSummary {
+                PlaceCostsCard(place: place, summary: summary)
             }
             if place.note != nil || place.url != nil {
                 Card {

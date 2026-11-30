@@ -13,7 +13,7 @@ struct TripBunchApp: App {
         _app = StateObject(wrappedValue: model)
         navigator = AppNavigator(container: container, app: model)
         CrashReporting.start()
-        BackgroundSync.register()
+        BackgroundSync.register(container)
         TapOutsideEndsEditing.install()
     }
 
@@ -30,14 +30,17 @@ private final class TapOutsideEndsEditing: NSObject, UIGestureRecognizerDelegate
     private static let shared = TapOutsideEndsEditing()
 
     static func install() {
+        // `queue: .main` runs the block on the main thread; assumeIsolated tells the compiler so.
         NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
-            guard let window = note.object as? UIWindow,
-                  window.gestureRecognizers?.contains(where: { $0.delegate === shared }) != true else { return }
-            let tap = UITapGestureRecognizer(target: shared, action: #selector(endEditing))
-            tap.cancelsTouchesInView = false
-            tap.delaysTouchesEnded = false
-            tap.delegate = shared
-            window.addGestureRecognizer(tap)
+            let window = note.object as? UIWindow
+            MainActor.assumeIsolated {
+                guard let window, window.gestureRecognizers?.contains(where: { $0.delegate === shared }) != true else { return }
+                let tap = UITapGestureRecognizer(target: shared, action: #selector(endEditing))
+                tap.cancelsTouchesInView = false
+                tap.delaysTouchesEnded = false
+                tap.delegate = shared
+                window.addGestureRecognizer(tap)
+            }
         }
     }
 

@@ -4,7 +4,7 @@ import Foundation
 enum TripCalendarPreviewData {
     private static let base = TripCalendarUiState(
         isLoading: false, month: CalendarMonth(containing: PreviewSamples.today), trips: PreviewSamples.all,
-        today: PreviewSamples.today, firstWeekday: 2
+        today: PreviewSamples.today
     )
 
     static let content = base
@@ -18,5 +18,5 @@ enum TripCalendarPreviewData {
         state.trips = [PreviewSamples.sapa]
         return state
     }()
-    static let loading = TripCalendarUiState(month: base.month, today: base.today, firstWeekday: 2)
+    static let loading = TripCalendarUiState(month: base.month, today: base.today)
 }

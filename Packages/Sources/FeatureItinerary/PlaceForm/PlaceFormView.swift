@@ -63,6 +63,7 @@ struct PlaceFormScreen: View {
             CurrencyPickerSheet(
                 title: tr("psr_field_cost"),
                 selected: state.costs.first { $0.id == state.currencyPickerLine }?.currency ?? state.baseCurrency,
+                frequent: state.frequentCurrencies,
                 onSelect: { onIntent(.pickCurrency($0)) }, onClose: { onIntent(.closeCurrency) }
             )
             .fullHeightSheet()

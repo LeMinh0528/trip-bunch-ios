@@ -24,11 +24,11 @@ struct TripFormUiState: Equatable {
     var sheet: TripFormSheet?
     var isDiscardConfirmVisible = false
     /// Edit: new dates drop days that hold places → "Chuyến đi còn n ngày" / "Bỏ ngày của chuyến đi?" before saving.
-    var shrink: UpdateTripUseCase.Shrink?
+    var shrink: PreviewDateChangeUseCase.Shrink?
     /// The 8 icons of the form row: picked-from-sheet icons move to the front (SCR-004 `iconRow`).
     var iconRow: [TripIconKey] = TripIconKey.quickPicks
     /// "Thường dùng" of the currency sheet (max 5).
-    var frequentCurrencies: [CurrencyCode] = ["VND", "USD", "EUR", "THB", "JPY"]
+    var frequentCurrencies = CoreModel.frequentCurrencies(default: nil, tripCurrencies: [])
     /// Earliest date of the dates sheet: today − 2 months, or the saved start when earlier (edit).
     var savedStartDate: LocalDate?
 

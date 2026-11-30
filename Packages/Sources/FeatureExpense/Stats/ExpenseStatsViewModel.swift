@@ -1,8 +1,9 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import ExpenseDomain
 import Foundation
+import Presentation
+import SettlementDomain
 import TripDomain
 
 @MainActor
@@ -10,11 +11,22 @@ final class ExpenseStatsViewModel: ObservableObject {
     @Published private(set) var state = ExpenseStatsUiState()
     let effects = EffectQueue<ExpenseStatsUiEffect>()
     private let tripId: TripID
-    private let deps: ExpenseDependencies
+    private let observeTripExpenses: ObserveTripExpensesUseCase
+    private let connectivity: any Connectivity
+    private let stats: GetExpenseStatsUseCase
+    private let requestReport: RequestTripReportUseCase
+    private let exportCsv: ExportTripCsvUseCase
 
-    init(tripId: TripID, dependencies: ExpenseDependencies) {
+    init(
+        tripId: TripID, observeTripExpenses: ObserveTripExpensesUseCase, connectivity: any Connectivity,
+        stats: GetExpenseStatsUseCase, requestReport: RequestTripReportUseCase, exportCsv: ExportTripCsvUseCase
+    ) {
         self.tripId = tripId
-        deps = dependencies
+        self.observeTripExpenses = observeTripExpenses
+        self.connectivity = connectivity
+        self.stats = stats
+        self.requestReport = requestReport
+        self.exportCsv = exportCsv
     }
 
     func observe() async {
@@ -25,20 +37,18 @@ final class ExpenseStatsViewModel: ObservableObject {
 
     /// Local data for the CSV (works offline).
     private func observeData() async {
-        let stream = combineLatest(
-            deps.trips.observeTrip(tripId), deps.members.observeMembers(tripId),
-            deps.expenses.observeExpenses(tripId), deps.observeBalances(tripId)
-        )
-        for await (trip, members, expenses, balances) in stream {
-            state.trip = trip
-            if let trip, let balances {
-                state.csv = CsvExport.make(trip: trip, members: members, expenses: expenses, balances: balances)
+        for await data in observeTripExpenses(tripId) {
+            state.trip = data.trip
+            if let trip = data.trip, let balances = data.balances {
+                state.csv = CsvExport.make(
+                    trip: trip, members: data.members, expenses: data.expenses, balances: balances, using: exportCsv
+                )
             }
         }
     }
 
     private func observeOnline() async {
-        for await online in deps.connectivity.observeIsOnline() {
+        for await online in connectivity.observeIsOnline() {
             state.isOnline = online
             switch state.chart {
             case .loaded, .failed: break
@@ -51,7 +61,9 @@ final class ExpenseStatsViewModel: ObservableObject {
     private func loadChart() async {
         state.chart = .loading
         do {
-            state.chart = .loaded(try await deps.stats(tripId))
+            state.chart = .loaded(try await stats(tripId))
+        } catch is CancellationError {
+            return  // screen closed (`.task` cancelled)
         } catch {
             state.chart = ErrorText.isOffline(error) ? .offline : .failed
         }
@@ -70,7 +82,7 @@ final class ExpenseStatsViewModel: ObservableObject {
         state.pdf = .generating
         Task {
             do {
-                let job = try await deps.requestReport(tripId)
+                let job = try await requestReport(tripId)
                 if case .ready(let url) = job.status {
                     state.pdf = .ready(url)
                     effects.send(.openURL(url))

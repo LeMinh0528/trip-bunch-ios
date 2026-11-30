@@ -4,6 +4,32 @@ import Foundation
 import Money
 import TripDomain
 
+/// Everything the expense tab and the stats screen read about one trip (SCR-010 / SCR-013).
+public struct TripExpenses: Sendable, Equatable {
+    public let trip: Trip?
+    public let members: [TripMember]
+    public let expenses: [Expense]
+    public let balances: TripBalances?
+}
+
+public struct ObserveTripExpensesUseCase: Sendable {
+    private let tripMembers: ObserveTripMembersUseCase
+    private let expenses: any ExpenseRepository
+    private let balances: ObserveBalancesUseCase
+
+    public init(tripMembers: ObserveTripMembersUseCase, expenses: any ExpenseRepository, balances: ObserveBalancesUseCase) {
+        self.tripMembers = tripMembers
+        self.expenses = expenses
+        self.balances = balances
+    }
+
+    public func callAsFunction(_ tripId: TripID) -> AsyncStream<TripExpenses> {
+        combineLatest(tripMembers(tripId), expenses.observeExpenses(tripId), balances(tripId)).mapStream { first, expenses, balances in
+            TripExpenses(trip: first.trip, members: first.members, expenses: expenses, balances: balances)
+        }
+    }
+}
+
 public struct ObserveBalancesUseCase: Sendable {
     private let trips: any TripRepository
     private let members: any MembersRepository

@@ -1,6 +1,6 @@
 import CoreModel
-import DesignSystem
 import Foundation
+import Presentation
 import TripDomain
 
 @MainActor

@@ -3,10 +3,19 @@ import CoreModelUI
 import DesignSystem
 import ExpenseDomain
 import Foundation
+import ItineraryDomain
 import TripDomain
 
 /// Presentation strings shared by the expense screens (formatting only, no business rules).
 enum ExpenseText {
+    /// Day header of the expense list: "Hôm nay · 13/12", "Hôm qua · 12/12", else "T6 11/12".
+    static func dayTitle(_ date: LocalDate, today: LocalDate) -> String {
+        let dayMonth = DateText.dayMonth(date)
+        if date == today { return tr("ext_group_today", ["date": dayMonth]) }
+        if date == today.adding(days: -1) { return tr("ext_group_yesterday", ["date": dayMonth]) }
+        return tr("ext_group_day", ["weekday": DateText.weekdayShort(date), "date": dayMonth])
+    }
+
     static func name(_ id: MemberID, in members: [TripMember]) -> String {
         members.first { $0.id == id }?.displayName ?? ""
     }
@@ -48,5 +57,17 @@ enum ExpenseText {
     /// Display name with "(bạn)" for the current user.
     static func displayName(_ member: TripMember) -> String {
         member.isMe ? "\(member.displayName) \(tr("common_you_suffix"))" : member.displayName
+    }
+}
+
+enum PlannedBudgetText {
+    /// "Ghi chi" prefill: "{place} · {label}" or the budget item name; line total in its currency (FR-MAP-23).
+    static func prefill(_ line: PlannedBudget.Line) -> ExpensePrefill {
+        let title = line.kind == .budgetItem || line.cost.label == nil
+            ? line.placeName
+            : tr("common_dot_join", ["a": line.placeName, "b": line.cost.label ?? ""])
+        return ExpensePrefill(
+            title: title, amount: line.lineTotal, category: line.kind == .budgetItem ? .other : line.category
+        )
     }
 }

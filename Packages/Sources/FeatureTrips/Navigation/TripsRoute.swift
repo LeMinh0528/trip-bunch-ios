@@ -44,25 +44,53 @@ public struct TripTabsContent {
     }
 }
 
+/// What the trip screens read and write; built by the App from `AppContainer` (use cases are built there).
 public struct TripsDependencies {
     let trips: any TripRepository
-    let tripDays: any TripDaysRepository
     let members: any MembersRepository
     let auth: any AuthRepository
-    let observeSync: ObserveSyncStateUseCase
     let connectivity: any Connectivity
+    let observeSync: ObserveSyncStateUseCase
+    let observeList: ObserveTripListUseCase
+    let createTrip: CreateTripUseCase
+    let updateTrip: UpdateTripUseCase
+    let previewDateChange: PreviewDateChangeUseCase
+    let toggleFavorite: ToggleFavoriteUseCase
+    let changeStatus: ChangeTripStatusUseCase
+    let setArchived: SetTripArchivedUseCase
+    let deleteTrip: DeleteTripUseCase
+    let leaveTrip: LeaveTripUseCase
+    let transferOwner: TransferOwnerUseCase
+    let setFxRate: SetFxRateUseCase
+    let getJoinLink: GetJoinLinkUseCase
     let tabs: TripTabsContent
 
     public init(
-        trips: any TripRepository, tripDays: any TripDaysRepository, members: any MembersRepository, auth: any AuthRepository,
-        observeSync: ObserveSyncStateUseCase, connectivity: any Connectivity, tabs: TripTabsContent
+        trips: any TripRepository, members: any MembersRepository, auth: any AuthRepository, connectivity: any Connectivity,
+        observeSync: ObserveSyncStateUseCase, observeList: ObserveTripListUseCase, createTrip: CreateTripUseCase,
+        updateTrip: UpdateTripUseCase, previewDateChange: PreviewDateChangeUseCase, toggleFavorite: ToggleFavoriteUseCase,
+        changeStatus: ChangeTripStatusUseCase,
+        setArchived: SetTripArchivedUseCase, deleteTrip: DeleteTripUseCase, leaveTrip: LeaveTripUseCase,
+        transferOwner: TransferOwnerUseCase, setFxRate: SetFxRateUseCase, getJoinLink: GetJoinLinkUseCase,
+        tabs: TripTabsContent
     ) {
         self.trips = trips
-        self.tripDays = tripDays
         self.members = members
         self.auth = auth
-        self.observeSync = observeSync
         self.connectivity = connectivity
+        self.observeSync = observeSync
+        self.observeList = observeList
+        self.createTrip = createTrip
+        self.updateTrip = updateTrip
+        self.previewDateChange = previewDateChange
+        self.toggleFavorite = toggleFavorite
+        self.changeStatus = changeStatus
+        self.setArchived = setArchived
+        self.deleteTrip = deleteTrip
+        self.leaveTrip = leaveTrip
+        self.transferOwner = transferOwner
+        self.setFxRate = setFxRate
+        self.getJoinLink = getJoinLink
         self.tabs = tabs
     }
 }
@@ -125,20 +153,40 @@ public struct TripsNavigation {
 }
 
 @MainActor @ViewBuilder
-public func tripsView(_ route: TripsRoute, dependencies: TripsDependencies, navigation: TripsNavigation) -> some View {
+public func tripsView(_ route: TripsRoute, dependencies d: TripsDependencies, navigation: TripsNavigation) -> some View {
     switch route {
     case .list:
-        TripListView(viewModel: TripListViewModel(dependencies: dependencies), navigation: navigation)
+        TripListView(
+            viewModel: TripListViewModel(observeList: d.observeList, toggleFavorite: d.toggleFavorite, trips: d.trips, auth: d.auth),
+            navigation: navigation
+        )
     case .calendar:
-        TripCalendarView(viewModel: TripCalendarViewModel(trips: dependencies.trips), navigation: navigation)
+        TripCalendarView(viewModel: TripCalendarViewModel(trips: d.trips), navigation: navigation)
     case .form(let mode):
-        TripFormView(viewModel: TripFormViewModel(mode: mode, dependencies: dependencies), navigation: navigation)
+        TripFormView(
+            viewModel: TripFormViewModel(
+                mode: mode, trips: d.trips, auth: d.auth, connectivity: d.connectivity, createTrip: d.createTrip,
+                updateTrip: d.updateTrip, previewDateChange: d.previewDateChange
+            ),
+            navigation: navigation
+        )
     case .detail(let id, let tab, let showCreatedDialog):
         TripDetailView(
-            viewModel: TripDetailViewModel(tripId: id, tab: tab, showCreatedDialog: showCreatedDialog, dependencies: dependencies),
-            tabs: dependencies.tabs, navigation: navigation
+            viewModel: TripDetailViewModel(
+                tripId: id, tab: tab, showCreatedDialog: showCreatedDialog, trips: d.trips, members: d.members,
+                observeSync: d.observeSync, connectivity: d.connectivity, toggleFavorite: d.toggleFavorite,
+                changeStatus: d.changeStatus, getJoinLink: d.getJoinLink
+            ),
+            tabs: d.tabs, navigation: navigation
         )
     case .settings(let id):
-        TripSettingsView(viewModel: TripSettingsViewModel(tripId: id, dependencies: dependencies), navigation: navigation)
+        TripSettingsView(
+            viewModel: TripSettingsViewModel(
+                tripId: id, trips: d.trips, members: d.members, observeSync: d.observeSync, connectivity: d.connectivity,
+                changeStatus: d.changeStatus, setArchived: d.setArchived, deleteTrip: d.deleteTrip, leaveTrip: d.leaveTrip,
+                transferOwner: d.transferOwner, setFxRate: d.setFxRate
+            ),
+            navigation: navigation
+        )
     }
 }

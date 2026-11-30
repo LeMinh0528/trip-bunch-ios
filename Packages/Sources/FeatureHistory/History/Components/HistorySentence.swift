@@ -1,3 +1,4 @@
+import CoreModelUI
 import DesignSystem
 import HistoryDomain
 
@@ -6,7 +7,7 @@ enum HistorySentence {
     static func text(for row: HistoryRow) -> String {
         let head = row.head
         if row.isGroup, let group = groupKey(head.type) {
-            var args = head.data
+            var args = arguments(head)
             args["actor"] = actor(head)
             args["count"] = String(row.entries.count)
             if head.type == "place_created" { args["n"] = String(row.entries.count) }
@@ -16,11 +17,19 @@ enum HistorySentence {
     }
 
     static func text(for entry: HistoryEntry) -> String {
-        var args = entry.data
+        var args = arguments(entry)
         args["actor"] = actor(entry)
         let sentence = tr("his_\(entry.type)", args)
         // System events have no actor in the sentence: "Hệ thống · Chuyến đi đã bắt đầu".
         return entry.actorName == nil ? tr("common_dot_join", ["a": tr("his_actor_system"), "b": sentence]) : sentence
+    }
+
+    /// Text placeholders plus the money / dates formatted here (CODING_RULES §6.1: formatting only in the UI).
+    private static func arguments(_ entry: HistoryEntry) -> [String: String] {
+        var args = entry.data
+        for (key, money) in entry.amounts { args[key] = MoneyFormat.string(money) }
+        for (key, date) in entry.dates { args[key] = DateText.dayMonth(date) }
+        return args
     }
 
     static func actor(_ entry: HistoryEntry) -> String {

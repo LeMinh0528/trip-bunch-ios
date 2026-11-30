@@ -42,6 +42,9 @@ struct SettingsUiState: Equatable {
     }
 
     var isGuest: Bool { user?.isGuest ?? false }
+    /// "Thường dùng" of the default-currency picker.
+    /// ponytail: Settings has no trip list; trips' base currencies join "Thường dùng" when it gets one.
+    var frequentCurrencies: [CurrencyCode] { CoreModel.frequentCurrencies(default: user?.defaultCurrency, tripCurrencies: []) }
 }
 
 enum SettingsIntent: Sendable {

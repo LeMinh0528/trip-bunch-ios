@@ -37,8 +37,10 @@ public enum Tokens {
         public enum SnackbarTimeout {
             public static let `default`: Double = 4
             public static let withAction: Double = 8
+            public static let error: Double = 10
             // screenReader: không tự đóng
-            // note: withAction = SRS-ERR-FR-03 (E3 tự ẩn sau 8 giây)
+            // rule: E4 có nút: không tự đóng, có nút ✕
+            // note: default = info / E2; withAction = thành công + Hoàn tác; error = E3 + Thử lại (10 giây, 09-errors.html)
         }
         public enum Easing {
             public static let standard = CubicBezier(x1: 0.2, y1: 0, x2: 0, y2: 1)

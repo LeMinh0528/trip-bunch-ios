@@ -1,7 +1,7 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import Foundation
+import Presentation
 import TripDomain
 
 @MainActor
@@ -13,7 +13,7 @@ final class TripCalendarViewModel: ObservableObject {
     init(trips: any TripRepository) {
         self.trips = trips
         let today = LocalDate(Date(), in: .current)
-        state = TripCalendarUiState(month: CalendarMonth(containing: today), today: today, firstWeekday: Calendar.current.firstWeekday)
+        state = TripCalendarUiState(month: CalendarMonth(containing: today), today: today)
     }
 
     func observe() async {
@@ -27,6 +27,7 @@ final class TripCalendarViewModel: ObservableObject {
 
     func send(_ intent: TripCalendarIntent) {
         switch intent {
+        case .localeChanged(let firstWeekday): state.firstWeekday = firstWeekday
         case .previousMonth: state.month = state.month.shifted(by: -1)
         case .nextMonth: state.month = state.month.shifted(by: 1)
         case .today:

@@ -1,7 +1,7 @@
 import CoreModel
 import CoreModelUI
-import DesignSystem
 import Foundation
+import Presentation
 import TripDomain
 import UserDomain
 
@@ -15,14 +15,19 @@ final class TripListViewModel: ObservableObject {
     private let trips: any TripRepository
     private let auth: any AuthRepository
 
-    init(dependencies: TripsDependencies) {
-        trips = dependencies.trips
-        auth = dependencies.auth
-        observeList = ObserveTripListUseCase(trips: dependencies.trips)
-        toggleFavorite = ToggleFavoriteUseCase(trips: dependencies.trips)
+    init(
+        observeList: ObserveTripListUseCase, toggleFavorite: ToggleFavoriteUseCase, trips: any TripRepository,
+        auth: any AuthRepository
+    ) {
+        self.observeList = observeList
+        self.toggleFavorite = toggleFavorite
+        self.trips = trips
+        self.auth = auth
     }
 
+    /// The list arrives after the first load from the server; a failed first load shows the error state (E7).
     func observeTrips() async {
+        refresh()
         for await list in observeList() {
             state.list = list
             state.isLoading = false

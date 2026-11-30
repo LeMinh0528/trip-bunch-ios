@@ -20,6 +20,10 @@ public struct ItineraryOverview: Sendable, Equatable {
     /// "+ Thêm ngày": no end date and Owner (FR-MAP-01).
     public let canAddDay: Bool
     public let activeMemberCount: Int
+    /// Every place of the trip incl. budget items and the Wishlist, the members and the fx rates the plan used.
+    public let places: [Place]
+    public let members: [TripMember]
+    public let rates: [FxRate]
 }
 
 public struct ObserveItineraryUseCase: Sendable {
@@ -64,7 +68,7 @@ public struct ObserveItineraryUseCase: Sendable {
                 isToday: isToday
             )
         }
-        let permissions = ItineraryPermissions(isOwner: trip.isOwner, status: trip.status, isArchived: trip.isArchived)
+        let permissions = ItineraryPermissions(trip: trip)
         return ItineraryOverview(
             trip: trip,
             days: plans,
@@ -72,7 +76,8 @@ public struct ObserveItineraryUseCase: Sendable {
             budget: budget,
             permissions: permissions,
             canAddDay: permissions.canEditItinerary && trip.endDate == nil && trip.startDate != nil,
-            activeMemberCount: active
+            activeMemberCount: active,
+            places: places, members: members, rates: rates
         )
     }
 }
@@ -144,7 +149,7 @@ public struct SavePlaceUseCase: Sendable {
     public func callAsFunction(
         trip: Trip, editing place: Place?, draft: PlaceDraft
     ) async throws -> Place {
-        let permissions = ItineraryPermissions(isOwner: trip.isOwner, status: trip.status, isArchived: trip.isArchived)
+        let permissions = ItineraryPermissions(trip: trip)
         if let place {
             guard permissions.canEdit(place, me: trip.myMemberId) else { throw AppError(.forbidden) }
         } else if draft.dayId != nil || draft.kind == .budgetItem {
@@ -164,7 +169,7 @@ public struct DeletePlaceUseCase: Sendable {
     private let itinerary: any ItineraryRepository
     public init(itinerary: any ItineraryRepository) { self.itinerary = itinerary }
     public func callAsFunction(trip: Trip, place: Place) async throws {
-        let permissions = ItineraryPermissions(isOwner: trip.isOwner, status: trip.status, isArchived: trip.isArchived)
+        let permissions = ItineraryPermissions(trip: trip)
         guard permissions.canEdit(place, me: trip.myMemberId) else { throw AppError(.forbidden) }
         try await itinerary.deletePlace(place.id)
     }
@@ -175,7 +180,7 @@ public struct MovePlaceUseCase: Sendable {
     private let itinerary: any ItineraryRepository
     public init(itinerary: any ItineraryRepository) { self.itinerary = itinerary }
     public func callAsFunction(trip: Trip, place: PlaceID, to dayId: DayID?, startMinute: Int?) async throws {
-        guard ItineraryPermissions(isOwner: trip.isOwner, status: trip.status, isArchived: trip.isArchived).canEditItinerary
+        guard ItineraryPermissions(trip: trip).canEditItinerary
         else { throw AppError(.forbidden) }
         if let startMinute, !(0..<1440).contains(startMinute) { throw AppError(.validation) }
         // Wishlist items may keep a planned start time (kept when they move into a day).
@@ -187,7 +192,7 @@ public struct ScheduleWishlistItemsUseCase: Sendable {
     private let itinerary: any ItineraryRepository
     public init(itinerary: any ItineraryRepository) { self.itinerary = itinerary }
     public func callAsFunction(trip: Trip, places: [PlaceID], to dayId: DayID) async throws {
-        guard ItineraryPermissions(isOwner: trip.isOwner, status: trip.status, isArchived: trip.isArchived).canSchedule
+        guard ItineraryPermissions(trip: trip).canSchedule
         else { throw AppError(.forbidden) }
         guard !places.isEmpty else { return }
         try await itinerary.schedule(places, to: dayId)
@@ -199,7 +204,7 @@ public struct TogglePlaceVoteUseCase: Sendable {
     public init(itinerary: any ItineraryRepository) { self.itinerary = itinerary }
     public func callAsFunction(trip: Trip, place: Place, me: TripMember) async throws {
         guard place.isWishlist, !me.isPlaceholder,
-              ItineraryPermissions(isOwner: trip.isOwner, status: trip.status, isArchived: trip.isArchived).canVote
+              ItineraryPermissions(trip: trip).canVote
         else { throw AppError(.forbidden) }
         try await itinerary.setVote(place.id, member: me.id, isOn: !place.voterIds.contains(me.id))
     }
@@ -210,7 +215,7 @@ public struct AddTripDayUseCase: Sendable {
     public init(itinerary: any ItineraryRepository) { self.itinerary = itinerary }
     public func callAsFunction(trip: Trip) async throws {
         guard trip.endDate == nil,
-              ItineraryPermissions(isOwner: trip.isOwner, status: trip.status, isArchived: trip.isArchived).canEditItinerary
+              ItineraryPermissions(trip: trip).canEditItinerary
         else { throw AppError(.forbidden) }
         try await itinerary.addDay(trip.id)
     }

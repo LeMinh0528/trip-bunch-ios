@@ -1,5 +1,5 @@
-import DesignSystem
 import Foundation
+import Presentation
 
 @MainActor
 final class ForceUpdateViewModel: ObservableObject {

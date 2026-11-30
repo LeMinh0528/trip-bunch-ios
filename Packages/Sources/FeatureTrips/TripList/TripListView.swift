@@ -37,7 +37,7 @@ struct TripListView: View {
             case .upgrade: navigation.openUpgrade()
             }
         case .unfavorited(let id):
-            snackbar = SnackbarMessage(tr("trl_unfavorite_snackbar"), actionTitle: tr("trl_undo")) { [viewModel] in
+            snackbar = SnackbarMessage(tr("trl_unfavorite_snackbar"), kind: .success, actionTitle: tr("trl_undo")) { [viewModel] in
                 viewModel.send(.undoUnfavorite(id))
             }
         case .error(let text):
@@ -72,7 +72,7 @@ struct TripListScreen: View {
 
     @ViewBuilder private var content: some View {
         if let list = state.list {
-            ScreenBody(clearsFab: true) {
+            ScreenBody(clearsFab: true, fillsViewport: list.isEmpty(for: state.filter)) {
                 if state.isGuest { GuestBanner { onIntent(.guestBannerTapped) } }
                 TripListContent(list: list, filter: state.filter, onIntent: onIntent)
             }
