@@ -20,12 +20,10 @@ actor UserStore: AuthRepository, UserRepository {
 
     private static let themeKey = "theme_preference"
 
-    /// Session expiry from the refresh middleware, then a fresh profile if signed in.
+    /// Session replaced by the refresh middleware (new guest / signed out), then a fresh profile if signed in.
     func start() async {
         Task { [api, session] in
-            // ponytail: straight back to SCR-001; the non-dismissable "Phiên đăng nhập đã hết hạn" dialog
-            // (error-states §4.1) needs an app-level hook.
-            for await _ in api.session.expired { session.send(nil) }
+            for await next in api.session.replaced { session.send(next.map { Self.user($0.user) }) }
         }
         guard session.current != nil,
               let me = try? await api.call({ try await $0.getMe().ok.body.json }) else { return }
@@ -47,20 +45,13 @@ actor UserStore: AuthRepository, UserRepository {
     }
 
     func signIn(googleIdToken: String) async throws -> User {
-        let new = try await api.call {
-            try await $0.authOAuth(path: .init(provider: .google), body: .json(.init(
-                idToken: googleIdToken, deviceId: SessionStore.deviceID(), locale: .init(rawValue: Self.locale)
-            ))).ok.body.json
-        }
-        return await signedIn(new)
+        await signedIn(try await oauth(googleIdToken))
     }
 
-    /// 409 IDENTITY_IN_USE comes out as `AppError(.identityInUse)` with `display_name` / `email` in details.
-    func upgradeGuest(googleIdToken: String, transferGuestData: Bool) async throws -> User {
+    /// 409 IDENTITY_IN_USE comes out as `AppError(.identityInUse)`; the guest session is untouched.
+    func upgradeGuest(googleIdToken: String) async throws -> User {
         let new = try await api.call {
-            try await $0.authUpgrade(body: .json(.init(
-                provider: .google, idToken: googleIdToken, transferGuestData: transferGuestData
-            ))).ok.body.json
+            try await $0.authUpgrade(body: .json(.init(provider: .google, idToken: googleIdToken))).ok.body.json
         }
         return await signedIn(new)
     }
@@ -82,6 +73,26 @@ actor UserStore: AuthRepository, UserRepository {
         await simulatedLatency()
         await signedOut()
     }
+
+    nonisolated func observeSessionAlert() -> AsyncStream<SessionAlert?> {
+        let store = api.session
+        return AsyncStream { continuation in
+            let task = Task {
+                await withTaskGroup(of: Void.self) { group in
+                    group.addTask { for await _ in store.expired.stream() { continuation.yield(Self.alert(store)) } }
+                    group.addTask { for await _ in store.guestReset.stream() { continuation.yield(Self.alert(store)) } }
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private static func alert(_ store: SessionStore) -> SessionAlert? {
+        store.expired.current ? .expired : store.guestReset.current ? .guestReset : nil
+    }
+
+    nonisolated func dismissGuestReset() { api.session.guestReset.send(false) }
 
     // MARK: UserRepository
 
@@ -119,10 +130,21 @@ actor UserStore: AuthRepository, UserRepository {
     // MARK: Helpers
 
     private func signedIn(_ new: SessionStore.Stored) async -> User {
-        await api.session.save(new)
         let user = Self.user(new.user)
+        // Expired (error-states §4.1): the DB still holds the last user's data and outbox. Publish the new user before
+        // `save` lifts the expiry, so the App's owner check wipes them (another user) before requests resume.
+        if api.session.expired.current { session.send(user) }
+        await api.session.save(new)
         session.send(user)
         return user
+    }
+
+    private func oauth(_ googleIdToken: String) async throws -> SessionStore.Stored {
+        try await api.call {
+            try await $0.authOAuth(path: .init(provider: .google), body: .json(.init(
+                idToken: googleIdToken, deviceId: SessionStore.deviceID(), locale: .init(rawValue: Self.locale)
+            ))).ok.body.json
+        }
     }
 
     private func signedOut() async {

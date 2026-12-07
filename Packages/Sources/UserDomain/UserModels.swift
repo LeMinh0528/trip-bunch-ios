@@ -40,17 +40,6 @@ public struct DataExport: Sendable, Equatable {
     public static let none = DataExport(status: .none)
 }
 
-/// Account that already owns a Google identity when a guest tries to upgrade (409 IDENTITY_IN_USE).
-public struct IdentityConflict: Sendable, Equatable {
-    public let displayName: String
-    public let email: String?
-
-    public init(displayName: String, email: String?) {
-        self.displayName = displayName
-        self.email = email
-    }
-}
-
 public enum UserRules {
     /// Display name: 1–50 characters after trimming (FR-USER-04). Returns the trimmed value or nil.
     public static func validDisplayName(_ raw: String) -> String? {

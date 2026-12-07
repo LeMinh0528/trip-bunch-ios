@@ -90,45 +90,42 @@ struct ItineraryScreen: View {
     }
 
     private func content(_ overview: ItineraryOverview) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.sm) {
-                // No dates: no Theo ngày / Toàn chuyến switch, day strip or time axis (wireframe 04 "chưa có ngày").
-                if state.hasDates {
-                    SegmentedControl(
-                        options: [tr("iti_view_day"), tr("iti_view_trip")],
-                        selection: Binding(get: { state.viewMode.rawValue },
-                                           set: { onIntent(.selectMode(ItineraryViewMode(rawValue: $0) ?? .day)) })
-                    )
-                }
-                if state.viewMode == .trip || !state.hasDates {
-                    BudgetLine(budget: overview.budget)
-                    WishlistEntryCard(count: state.wishlistCount, tripTotal: nil) { onIntent(.openWishlist) }
-                } else {
-                    // Day view: the trip total rides on the Muốn đi card (wireframe 04 "Theo ngày").
-                    WishlistEntryCard(
-                        count: state.wishlistCount,
-                        tripTotal: MoneyFormat.string(Money(overview.budget.totalBase, overview.budget.baseCurrency))
-                    ) { onIntent(.openWishlist) }
-                    MissingFxNote(budget: overview.budget)
-                }
-                if !state.hasDates {
-                    let isOwner = overview.permissions.canEditItinerary
-                    NoDatesCard(isOwner: isOwner) { onIntent(.setDate) }
-                    // Still "Chưa có hoạt động nào": without days nothing is on the itinerary yet.
-                    EmptyDay(isOwner: isOwner, illustrationScale: isOwner ? 80.0 / 136 : 104.0 / 136)
-                } else if state.viewMode == .trip {
-                    TripOverviewList(
-                        days: overview.days, currency: overview.trip.baseCurrency, canAddDay: state.canAddDay,
-                        isOnline: state.isOnline, onIntent: onIntent
-                    )
-                } else {
-                    dayContent(overview)
-                }
-                if state.canAddDay && !state.isOnline { OfflineNote(tr("iti_error_offline")) }
+        // An empty day fills the viewport so "Chưa có hoạt động nào" centres under the day strip, clear of the FAB.
+        let emptyDay = state.hasDates && state.viewMode == .day && state.selectedDay?.timeline.placeCount == 0
+        return ScreenBody(clearsFab: true, fillsViewport: emptyDay) {
+            // No dates: no Theo ngày / Toàn chuyến switch, day strip or time axis (wireframe 04 "chưa có ngày").
+            if state.hasDates {
+                SegmentedControl(
+                    options: [tr("iti_view_day"), tr("iti_view_trip")],
+                    selection: Binding(get: { state.viewMode.rawValue },
+                                       set: { onIntent(.selectMode(ItineraryViewMode(rawValue: $0) ?? .day)) })
+                )
             }
-            .padding(.horizontal, Spacing.lg)
-            .padding(.top, Spacing.lg)
-            .padding(.bottom, Spacing.lg + ComponentSize.fab + Spacing.xl)  // clear of the FAB
+            if state.viewMode == .trip || !state.hasDates {
+                BudgetLine(budget: overview.budget)
+                WishlistEntryCard(count: state.wishlistCount, tripTotal: nil) { onIntent(.openWishlist) }
+            } else {
+                // Day view: the trip total rides on the Muốn đi card (wireframe 04 "Theo ngày").
+                WishlistEntryCard(
+                    count: state.wishlistCount,
+                    tripTotal: MoneyFormat.string(Money(overview.budget.totalBase, overview.budget.baseCurrency))
+                ) { onIntent(.openWishlist) }
+                MissingFxNote(budget: overview.budget)
+            }
+            if !state.hasDates {
+                let isOwner = overview.permissions.canEditItinerary
+                NoDatesCard(isOwner: isOwner) { onIntent(.setDate) }
+                // Still "Chưa có hoạt động nào": without days nothing is on the itinerary yet.
+                EmptyDay(isOwner: isOwner, illustrationScale: isOwner ? 80.0 / 136 : 104.0 / 136)
+            } else if state.viewMode == .trip {
+                TripOverviewList(
+                    days: overview.days, currency: overview.trip.baseCurrency, canAddDay: state.canAddDay,
+                    isOnline: state.isOnline, onIntent: onIntent
+                )
+            } else {
+                dayContent(overview)
+            }
+            if state.canAddDay && !state.isOnline { OfflineNote(tr("iti_error_offline")) }
         }
     }
 
@@ -143,6 +140,7 @@ struct ItineraryScreen: View {
             DayHeader(plan: plan, currency: overview.trip.baseCurrency, canEdit: canEdit, onIntent: onIntent)
             if plan.timeline.placeCount == 0 {
                 EmptyDay(isOwner: canEdit, illustrationScale: canEdit ? 104.0 / 136 : 1)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 if !plan.timeline.untimed.isEmpty {
                     UntimedTray(places: plan.timeline.untimed, canEdit: canEdit, onIntent: onIntent)

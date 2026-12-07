@@ -68,7 +68,7 @@ extension AppModel {
         case "signedOut", "signIn", "guest":
             Task {
                 try? await container.auth.logout(allDevices: false)
-                if key == "signIn" { onboardingRouter.push(.auth(.signIn(.signIn))) }
+                if key == "signIn" { markOnboardingSeen() }
                 if key == "guest" { _ = try? await container.auth.startGuest(displayName: "Khách") }
             }
         case "calendar": home.push(.trips(.calendar))

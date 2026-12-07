@@ -29,7 +29,8 @@ public struct CategoryQuickRow: View {
             }
             HStack(spacing: Spacing.sm) {
                 ForEach(items, id: \.self) { category in
-                    CategoryCell(category: category, isSelected: category == selected) { onSelect(category) }
+                    // One line in the form row ("Accommod…"); detail screens show the full name.
+                    CategoryCell(category: category, isSelected: category == selected, lineLimit: 1) { onSelect(category) }
                 }
             }
         }
@@ -80,6 +81,7 @@ public struct CategoryPickerSheet: View {
 private struct CategoryCell: View {
     let category: ExpenseCategory
     let isSelected: Bool
+    var lineLimit = 3
     let action: () -> Void
 
     var body: some View {
@@ -91,7 +93,7 @@ private struct CategoryCell: View {
                     .symbolVariant(isSelected ? .fill : .none)
                     .frame(height: ComponentSize.icon)  // SF Symbols differ in height: keep every tile the same
                 // `.cats > span`: 11–12px labels wrapping up to 3 lines (sheet), tiles top-aligned.
-                Text(category.label).typeStyle(.labelSmall).lineLimit(3).multilineTextAlignment(.center)
+                Text(category.label).typeStyle(.labelSmall).lineLimit(lineLimit).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // wireframe `.cats.one > span` / `.sheet .cats.all > span`: 9/4 padding, ≥ 60 tall (62 with one line).

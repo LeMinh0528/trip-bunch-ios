@@ -4,10 +4,9 @@ import UserDomain
 struct OnboardingUiState: Equatable {
     enum Step: Equatable { case welcome, guestName }
 
+    /// Fixed per screen: `.welcome` = SCR-001 carousel, `.guestName` = the step pushed from SCR-002.
     var step: Step = .welcome
-    /// Opened from a join link without a session: invite card (no trip name, the preview API needs a session).
-    var hasInvite = false
-    /// Welcome carousel page 0..<pageCount (SCR-001 FR-13); kept when coming back from the guest step / SCR-002.
+    /// Welcome carousel page 0..<pageCount (SCR-001 FR-13).
     var page = 0
     static let pageCount = 3
     var displayName = ""
@@ -24,9 +23,7 @@ enum OnboardingIntent {
     case pageChanged(Int)
     case nextTapped
     case skipTapped
-    case signInTapped
-    case tryGuestTapped
-    case backToWelcome
+    case getStartedTapped
     case nameChanged(String)
     case continueTapped
 }

@@ -52,31 +52,41 @@ public struct Banner: View {
     }
 }
 
-/// Permanent guest banner (FR-USER-12, `component.guestBanner`): info icon, "Chỉ lưu trên máy này" (wraps, never cut)
-/// and a primary "Đăng nhập" pill → upgrade (SCR-002); only the pill is tappable.
+/// Permanent guest banner (FR-USER-12, FR-USER-15, `component.guestBanner`): row = info icon, "Chỉ lưu trên máy này",
+/// primary "Đăng nhập" pill → upgrade (SCR-002, only the pill is tappable); under it the 90-day line, full width.
 public struct GuestBanner: View {
     private typealias G = Tokens.Component.GuestBanner
     private let action: () -> Void
     public init(action: @escaping () -> Void) { self.action = action }
 
     public var body: some View {
-        HStack(spacing: G.gap) {
-            Image(systemName: Icon.info)
-                .font(.system(size: 20))
-                .foregroundStyle(AppColor.onSurfaceVariant)
-                .accessibilityHidden(true)
-            Text(tr("trl_guest_banner"))
-                .typeFace(.bodyLarge, size: 15, lineHeight: 20)
-                .foregroundStyle(AppColor.onSurface)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: action) {
-                Text(tr("trl_guest_sign_in")).typeFace(.labelLarge, size: 14, lineHeight: 20).lineLimit(1)
-                    .padding(.horizontal, G.buttonPaddingX)
-                    .frame(minHeight: G.buttonHeight)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: G.gap) {
+                Image(systemName: Icon.info)
+                    .font(.system(size: 20))
+                    .foregroundStyle(AppColor.onSurfaceVariant)
+                    .frame(width: 20)
+                    .accessibilityHidden(true)
+                Text(tr("trl_guest_banner"))
+                    .typeFace(.bodyLarge, size: 15, lineHeight: 20)
+                    .foregroundStyle(AppColor.onSurface)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(action: action) {
+                    Text(tr("trl_guest_sign_in")).typeFace(.labelLarge, size: 14, lineHeight: 20).lineLimit(1)
+                        .padding(.horizontal, G.buttonPaddingX)
+                        .frame(minHeight: G.buttonHeight)
+                }
+                .buttonStyle(PillButtonStyle(background: AppColor.primary, foreground: AppColor.onPrimary))
+                .fixedSize()
             }
-            .buttonStyle(PillButtonStyle(background: AppColor.primary, foreground: AppColor.onPrimary))
-            .fixedSize()
+            // Why it matters, full width under the row, indented to the title (wireframe 02-home): a guest is
+            // deleted after 90 days without opening the app (FR-USER-15).
+            Text(tr("trl_guest_banner_body"))
+                .typeStyle(.bodySmall)
+                .foregroundStyle(AppColor.onSurfaceVariant)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 20 + G.gap)
+                .padding(.trailing, G.paddingEnd)
         }
         .padding(.leading, G.paddingStart)
         .padding(.trailing, G.paddingEnd)

@@ -6,7 +6,7 @@ import SwiftUI
 enum OnboardingMetrics {
     /// `assets.onboarding.spacing.contentX`.
     static let contentX: CGFloat = 24
-    /// Pages 2 / 3 and the invite page: image width = 112% of the screen (transparent sides spill off-screen).
+    /// Pages 2 / 3: image width = 112% of the screen (transparent sides spill off-screen).
     static let insetScale: CGFloat = 1.12
     /// Pulled up under the logo / trimmed off the transparent bottom of the inset images.
     static let insetPullUp: CGFloat = 34
@@ -35,7 +35,7 @@ struct OnboardingText: ViewModifier {
 }
 
 extension View {
-    /// Title 32/36 700 −0.02em (`assets.onboarding.typography.title`); the invite page uses 28/34.
+    /// Title 32/36 700 −0.02em (`assets.onboarding.typography.title`).
     func onboardingTitle(size: CGFloat = 32, lineHeight: CGFloat = 36) -> some View {
         modifier(OnboardingText(face: .displaySmall, size: size, lineHeight: lineHeight, tracking: -0.02 * size, relativeTo: .largeTitle))
             .foregroundStyle(AppColor.onOnboarding)
@@ -67,7 +67,7 @@ struct OnboardingLogo: View {
     }
 }
 
-/// Inset artwork of pages 2 / 3 and the invite page; `width` = screen width.
+/// Inset artwork of pages 2 / 3; `width` = screen width.
 struct OnboardingInsetImage: View {
     let name: String
     let width: CGFloat

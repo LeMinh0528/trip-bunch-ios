@@ -108,13 +108,35 @@ public final class AppContainer {
                 await self.realtime.setForeground(false)
             }
         }()
-        _ = await (session, network, foreground, background)
+        // Expired session (error-states §4.1): socket off, outbox paused; back on and synced once signed in again
+        // (another user: the old data is wiped before the socket can flush its outbox).
+        async let restored: Void = {
+            var wasExpired = false
+            for await alert in self.auth.observeSessionAlert() where (alert == .expired) != wasExpired {
+                wasExpired = alert == .expired
+                if !wasExpired { await self.resetIfOwnerChanged() }
+                await self.realtime.setSignedIn(!wasExpired)
+                if !wasExpired { await self.syncNow() }
+            }
+        }()
+        _ = await (session, network, foreground, background, restored)
     }
 
     /// Trip list from the server, then every queue sent and every trip pulled (also the background task).
     public func syncNow() async {
+        // Every trigger (sign-in, expiry lifted, network, foreground, BGTask) first makes the local data belong to the
+        // session user: after an account switch the old outbox must never be sent with the new account's tokens.
+        await resetIfOwnerChanged()
         try? await trips.refresh()
         await outbox.syncAll()
+    }
+
+    /// Wipes the local data (outbox included) when it belongs to another user than the session's.
+    private func resetIfOwnerChanged() async {
+        for await user in auth.observeSession() {
+            try? database.resetIfOwnerChanged(userId: user?.id.rawValue)
+            break
+        }
     }
 
     // MARK: Build info

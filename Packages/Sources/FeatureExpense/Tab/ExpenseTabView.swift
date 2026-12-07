@@ -92,7 +92,8 @@ struct ExpenseTabScreen: View {
     }
 
     private func content(_ trip: Trip) -> some View {
-        ScreenBody(clearsFab: true) {
+        // No expenses: no FAB (the empty state has the button); the empty state centres under the cards.
+        ScreenBody(clearsFab: !state.isEmpty, fillsViewport: state.isEmpty) {
             TripStatusCards(state: state, onIntent: onIntent)
             SummaryCard(trip: trip, balances: state.balances, hasExpenses: !state.isEmpty)
             if let budget = state.plannedBudget {
@@ -107,6 +108,7 @@ struct ExpenseTabScreen: View {
                 ) {
                     if state.canAddExpense { PrimaryButton(tr("ext_empty_add"), icon: Icon.add) { onIntent(.addExpense) } }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 if let balances = state.balances, let me = state.me {
                     MyBalanceCard(balance: balances.balance(of: me)?.balance ?? 0, currency: trip.baseCurrency) {

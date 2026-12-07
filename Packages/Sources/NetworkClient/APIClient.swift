@@ -22,9 +22,16 @@ package final class APIClient: Sendable {
         let configuration = Configuration(dateTranscoder: GoDateTranscoder())
         // Refresh uses a client without AuthMiddleware: no bearer, and a 401 there cannot loop into another refresh.
         let bare = Client(serverURL: baseURL, configuration: configuration, transport: transport, middlewares: [common])
-        let session = SessionStore { refreshToken in
-            try await bare.authRefresh(body: .json(.init(refreshToken: refreshToken))).ok.body.json
-        }
+        let session = SessionStore(
+            refresh: { refreshToken in
+                try await bare.authRefresh(body: .json(.init(refreshToken: refreshToken))).ok.body.json
+            },
+            guestAgain: { user in
+                try await bare.authGuest(body: .json(.init(
+                    deviceId: SessionStore.deviceID(), displayName: user.displayName, locale: .init(rawValue: user.locale.rawValue)
+                ))).ok.body.json
+            }
+        )
         upgradeRequired = upgrade
         self.session = session
         self.baseURL = baseURL
@@ -61,28 +68,45 @@ package actor SessionStore {
     package typealias Stored = Components.Schemas.AuthSession
 
     private static let key = "session"
+    private static let expiredKey = "session_expired"
     /// What the Keychain held at launch: lets the app show its session before any request (ONB-01, offline too).
     package nonisolated let initial: Stored?
     private var stored: Stored?
     private var refreshing: Task<String?, any Error>?
     private let refresh: @Sendable (String) async throws -> Stored
-    /// Yields when the server rejected the refresh token (logged out elsewhere, reuse detected, 30 days unused).
-    package nonisolated let expired: AsyncStream<Void>
-    private let expiredContinuation: AsyncStream<Void>.Continuation
+    private let guestAgain: @Sendable (Components.Schemas.User) async throws -> Stored
+    /// The server rejected the refresh token of a Google account (error-states §4.1): the session, local data and
+    /// outbox are kept, but `current` is nil until the user signs in again, so sync, realtime and refresh pause.
+    package nonisolated let expired: Broadcast<Bool>
+    /// The 90-day cleanup deleted this device's guest (FR-USER-15) and a new guest was started; cleared by the app.
+    package nonisolated let guestReset = Broadcast(false)
+    /// Yields the session that replaced the stored one during a refresh (a new guest), or nil when it is gone.
+    package nonisolated let replaced: AsyncStream<Stored?>
+    private let replacedContinuation: AsyncStream<Stored?>.Continuation
 
-    init(refresh: @escaping @Sendable (String) async throws -> Stored) {
+    init(
+        refresh: @escaping @Sendable (String) async throws -> Stored,
+        guestAgain: @escaping @Sendable (Components.Schemas.User) async throws -> Stored
+    ) {
         self.refresh = refresh
+        self.guestAgain = guestAgain
         initial = Keychain.read(Self.key).flatMap { try? JSONDecoder().decode(Stored.self, from: $0) }
         stored = initial
-        (expired, expiredContinuation) = AsyncStream.makeStream()
+        expired = Broadcast(initial != nil && Keychain.read(Self.expiredKey) != nil)
+        (replaced, replacedContinuation) = AsyncStream.makeStream()
     }
 
-    package var current: Stored? { stored }
+    /// nil while signed out or expired: every caller (AuthMiddleware, SyncEngine, RealtimeClient) then stands still.
+    package var current: Stored? { expired.current ? nil : stored }
 
-    /// nil = signed out (tokens deleted from the Keychain).
+    /// nil = signed out (tokens deleted from the Keychain). Any save ends the expired state.
     package func save(_ session: Stored?) {
         stored = session
         Keychain.write(Self.key, session.flatMap { try? JSONEncoder().encode($0) })
+        if expired.current {
+            Keychain.write(Self.expiredKey, nil)
+            expired.send(false)
+        }
     }
 
     package func saveUser(_ user: Components.Schemas.User) {
@@ -101,6 +125,7 @@ package actor SessionStore {
 
     /// Access token to retry with after `rejected` got a 401; nil = the session is gone.
     package func freshAccessToken(after rejected: String) async throws -> String? {
+        guard !expired.current else { return nil }
         if let stored, stored.accessToken != rejected { return stored.accessToken } // another request already refreshed
         if let refreshing { return try await refreshing.value }
         guard let refreshToken = stored?.refreshToken else { return nil }
@@ -116,13 +141,38 @@ package actor SessionStore {
             save(next)
             return next.accessToken
         } catch {
-            guard ((error as? ClientError)?.underlyingError as? HTTPFailure)?.status == 401 else {
+            guard Self.status(error) == 401 else {
                 throw APIClient.appError(error) // network / server: keep the session, try again later
             }
-            save(nil)
-            expiredContinuation.yield()
+            guard let old = stored else { return nil }
+            if old.user.isGuest { return try await reenterGuest(old) }
+            Keychain.write(Self.expiredKey, Data("1".utf8))
+            expired.send(true)
             return nil
         }
+    }
+
+    /// POST /auth/guest with this device_id: the same guest comes back while it exists (refresh token unused 30+ days),
+    /// nothing shown. Another user = the old guest was deleted (FR-USER-15): keep the new one, raise `guestReset`; the
+    /// failed request is not retried. A 4xx (name no longer accepted) signs out → SCR-001.
+    private func reenterGuest(_ old: Stored) async throws -> String? {
+        do {
+            let next = try await guestAgain(old.user)
+            save(next)
+            if next.user.id == old.user.id { return next.accessToken }
+            guestReset.send(true)
+            replacedContinuation.yield(next)
+            return nil
+        } catch {
+            guard let status = Self.status(error), (400..<500).contains(status) else { throw APIClient.appError(error) }
+            save(nil)
+            replacedContinuation.yield(nil)
+            return nil
+        }
+    }
+
+    private static func status(_ error: any Error) -> Int? {
+        ((error as? ClientError)?.underlyingError as? HTTPFailure)?.status
     }
 }
 

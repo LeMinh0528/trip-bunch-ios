@@ -108,12 +108,18 @@ struct WishlistScreen: View {
     }
 
     private func list(_ snapshot: ItinerarySnapshot) -> some View {
-        ScreenBody(clearsFab: true) {
+        // Nothing to list: the empty state centres under the chips.
+        ScreenBody(clearsFab: true, fillsViewport: state.pending.isEmpty && state.scheduled.isEmpty) {
             if !state.isSelecting { WishlistFilters(state: state, onIntent: onIntent) }
             if state.allPending.isEmpty {
                 EmptyState(illustration: Illustration(.emptyFavorites), title: tr("wsh_empty")) {
                     if state.canAdd { PrimaryButton(tr("wsh_add")) { onIntent(.add) } }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if state.pending.isEmpty {
+                // "Của tôi" / category left nothing: say so instead of a lone "Chờ Trưởng nhóm chọn" header.
+                EmptyState(illustration: Illustration(.emptyFavorites), title: tr("wsh_filter_empty"))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 SectionHeader(tr("wsh_section_pending"))
                 ForEach(state.pending) { place in

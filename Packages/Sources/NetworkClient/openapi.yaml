@@ -91,14 +91,11 @@ paths:
     post:
       tags: [auth]
       operationId: authUpgrade
-      summary: Guest gắn tài khoản Google, giữ nguyên dữ liệu (FR-USER-13, FR-USER-14)
+      summary: Guest gắn tài khoản Google, giữ nguyên dữ liệu (FR-USER-13)
       description: |
         Identity chưa thuộc ai → thêm vào **cùng** `user_id`, `is_guest = false`, phát `user.user.upgraded`; `200` là phiên của chính user đó.
-        Identity đã thuộc tài khoản khác → `409 IDENTITY_IN_USE`, `error.details` = `IdentityInUseDetails`.
-        App hỏi "Chuyển dữ liệu guest sang tài khoản đó?"; đồng ý → gửi lại cùng body với `transfer_guest_data: true`:
-        một transaction chuyển mọi membership của Guest sang tài khoản đích (trip có cả hai → member của Guest thành placeholder),
-        phát `user.user.merged {from_user_id, to_user_id}`, xoá Guest; `200` là phiên của **tài khoản đích** (`user.id` khác Guest).
-        App thay tokens, xoá dữ liệu local và delta pull lại.
+        Identity đã thuộc tài khoản khác → `409 IDENTITY_IN_USE`, không đổi gì (Guest và dữ liệu giữ nguyên); app báo lỗi, người dùng chọn tài khoản Google khác.
+        Không có chuyển dữ liệu Guest sang tài khoản đã có (bỏ 2026-12-07, trước là `transfer_guest_data`).
       requestBody:
         required: true
         content:
@@ -1526,17 +1523,9 @@ components:
             code: { $ref: '#/components/schemas/ErrorCode' }
             message: { type: string }
             details:
-              description: 'VERSION_CONFLICT → { current: <entity> }; VALIDATION_FAILED → { fields: { <field>: <lý do> } }; IDENTITY_IN_USE → IdentityInUseDetails; MEMBER_HAS_BALANCE → MemberHasBalanceDetails; INVALID_TRANSITION của trip (start / end / reopen / archive / unarchive) → InvalidTransitionDetails. CURSOR_EXPIRED (410, delta pull cursor > 30 ngày hoặc lớn hơn seq hiện tại sau khi server khôi phục backup, FR-SYNC-24) → không có details, client tải lại toàn trip'
+              description: 'VERSION_CONFLICT → { current: <entity> }; VALIDATION_FAILED → { fields: { <field>: <lý do> } }; IDENTITY_IN_USE → không có details; MEMBER_HAS_BALANCE → MemberHasBalanceDetails; INVALID_TRANSITION của trip (start / end / reopen / archive / unarchive) → InvalidTransitionDetails. CURSOR_EXPIRED (410, delta pull cursor > 30 ngày hoặc lớn hơn seq hiện tại sau khi server khôi phục backup, FR-SYNC-24) → không có details, client tải lại toàn trip'
               type: object
               additionalProperties: true
-    IdentityInUseDetails:
-      description: '`error.details` của `409 IDENTITY_IN_USE` (FR-USER-14): tài khoản đích đang giữ identity, để app hỏi "Chuyển dữ liệu guest sang tài khoản đó?"'
-      type: object
-      required: [provider, display_name]
-      properties:
-        provider: { $ref: '#/components/schemas/OAuthProvider' }
-        display_name: { type: string, description: Tên hồ sơ của tài khoản đích }
-        email: { type: string, format: email, nullable: true, description: Email Google của tài khoản đích }
     MemberHasBalanceDetails:
       description: '`error.details` của `409 MEMBER_HAS_BALANCE` (FR-MEM-06, FR-MEM-07): để dialog nêu tên + số tiền (SCR-015 FR-18, SCR-022 FR-23)'
       type: object
@@ -1581,10 +1570,6 @@ components:
       properties:
         provider: { $ref: '#/components/schemas/OAuthProvider' }
         id_token: { type: string }
-        transfer_guest_data:
-          type: boolean
-          default: false
-          description: '`true` sau khi người dùng đồng ý chuyển dữ liệu Guest sang tài khoản đang giữ identity (`409 IDENTITY_IN_USE`, FR-USER-14); bị bỏ qua nếu identity chưa thuộc ai'
     RefreshRequest:
       type: object
       required: [refresh_token]

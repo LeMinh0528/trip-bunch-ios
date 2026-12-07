@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Design QA: every named preview state of FeatureAuth, opened with `-debugScreen preview:<File>.<Preview>`.
 public enum FeatureAuthDebugCatalog {
-    public static let names: [String] = ["Onboarding.Welcome", "Onboarding.Welcome · split", "Onboarding.Welcome · last", "Onboarding.Welcome · invite", "Onboarding.Guest name", "Onboarding.Guest · offline", "Onboarding.Guest · error", "SignIn.Sign in", "SignIn.Upgrade", "SignIn.Authenticating", "SignIn.Offline", "SignIn.Error", "SignIn.Transfer dialog"]
+    public static let names: [String] = ["Onboarding.Welcome", "Onboarding.Welcome · split", "Onboarding.Welcome · last", "Onboarding.Guest name", "Onboarding.Guest · offline", "Onboarding.Guest · error", "SignIn.Sign in", "SignIn.Invite", "SignIn.Upgrade", "SignIn.Authenticating", "SignIn.Offline", "SignIn.Error"]
 
     @MainActor public static func view(_ name: String) -> AnyView? {
         switch name {
@@ -23,11 +23,6 @@ OnboardingScreen(state: OnboardingPreviewData.welcomeSplit, onIntent: { _ in })
         case "Onboarding.Welcome · last": AnyView(DebugBox {
 NavigationStack {
 OnboardingScreen(state: OnboardingPreviewData.welcomeLast, onIntent: { _ in })
-}
-        })
-        case "Onboarding.Welcome · invite": AnyView(DebugBox {
-NavigationStack {
-OnboardingScreen(state: OnboardingPreviewData.welcomeInvite, onIntent: { _ in })
 }
         })
         case "Onboarding.Guest name": AnyView(DebugBox {
@@ -53,6 +48,11 @@ NavigationStack {
 SignInScreen(state: SignInPreviewData.signIn, onIntent: { _ in })
 }
         })
+        case "SignIn.Invite": AnyView(DebugBox {
+NavigationStack {
+SignInScreen(state: SignInPreviewData.invite, onIntent: { _ in })
+}
+        })
         case "SignIn.Upgrade": AnyView(DebugBox {
 NavigationStack {
 SignInScreen(state: SignInPreviewData.upgrade, onIntent: { _ in })
@@ -74,11 +74,6 @@ SignInScreen(
         state: SignInPreviewData.error, onIntent: { _ in },
         snackbar: .constant(SignInScreen.failureSnackbar(SignInPreviewData.error.failure!) {})
     )
-}
-        })
-        case "SignIn.Transfer dialog": AnyView(DebugBox {
-NavigationStack {
-SignInScreen(state: SignInPreviewData.transfer, onIntent: { _ in })
 }
         })
         default: nil

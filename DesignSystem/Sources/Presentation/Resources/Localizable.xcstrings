@@ -290,6 +290,23 @@
         }
       }
     },
+    "auth_err_identity_in_use": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Google account already has TripBunch data. Choose another Google account to keep your trial data."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tài khoản Google này đã có dữ liệu TripBunch. Chọn tài khoản Google khác để giữ dữ liệu dùng thử."
+          }
+        }
+      }
+    },
     "auth_err_network": {
       "extractionState": "manual",
       "localizations": {
@@ -337,23 +354,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Có lỗi ở máy chủ. Thử lại sau ít phút."
-          }
-        }
-      }
-    },
-    "auth_err_transfer_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't move your trial data"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chưa chuyển được dữ liệu dùng thử"
           }
         }
       }
@@ -558,91 +558,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tạo tài khoản"
-          }
-        }
-      }
-    },
-    "auth_transfer_guest_account": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{provider} · {email}"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{provider} · {email}"
-          }
-        }
-      }
-    },
-    "auth_transfer_guest_body": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{account} already has an account. Your trips will move to it and you'll be signed in to it."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{account} đã có tài khoản. Các chuyến đi của bạn sẽ chuyển sang tài khoản này và bạn sẽ đăng nhập vào đó."
-          }
-        }
-      }
-    },
-    "auth_transfer_guest_confirm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move data"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chuyển dữ liệu"
-          }
-        }
-      }
-    },
-    "auth_transfer_guest_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Move your Guest data to that account?"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chuyển dữ liệu phiên Khách sang tài khoản đó?"
-          }
-        }
-      }
-    },
-    "auth_transfer_pending": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Syncing, try again later"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đang đồng bộ, thử lại sau"
           }
         }
       }
@@ -2358,13 +2273,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your trial session can't continue on this device. Start over to keep using the app; trial data on this device will be deleted."
+            "value": "The previous trial on this device was deleted after 90 days without opening the app. You're now on a new trial; sign in to keep your data."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Không tiếp tục được phiên dùng thử trên máy này. Bắt đầu lại để dùng tiếp; dữ liệu dùng thử trên máy sẽ được xoá."
+            "value": "Phiên dùng thử cũ trên máy này đã bị xoá vì 90 ngày không mở app. Bạn đang dùng phiên dùng thử mới; đăng nhập để lưu lâu dài."
           }
         }
       }
@@ -2375,13 +2290,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start over"
+            "value": "Sign in"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bắt đầu lại"
+            "value": "Đăng nhập"
           }
         }
       }
@@ -2392,13 +2307,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your trial session is no longer valid"
+            "value": "Your trial data was deleted"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Phiên dùng thử không còn hiệu lực"
+            "value": "Dữ liệu dùng thử đã bị xoá"
           }
         }
       }
@@ -2624,23 +2539,6 @@
         }
       }
     },
-    "err_session_expired_body": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{count, plural, =0 {Sign in with Google again to continue.} one {Sign in with Google again to continue. # unsynced change on this device is kept and will be sent after you sign in.} other {Sign in with Google again to continue. # unsynced changes on this device are kept and will be sent after you sign in.}}"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{count, plural, =0 {Đăng nhập lại bằng Google để tiếp tục.} other {Đăng nhập lại bằng Google để tiếp tục. # thay đổi chưa đồng bộ trên máy vẫn được giữ và sẽ gửi sau khi đăng nhập.}}"
-          }
-        }
-      }
-    },
     "err_session_expired_cta": {
       "extractionState": "manual",
       "localizations": {
@@ -2654,74 +2552,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Đăng nhập lại"
-          }
-        }
-      }
-    },
-    "err_session_expired_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your session has expired"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Phiên đăng nhập đã hết hạn"
-          }
-        }
-      }
-    },
-    "err_session_other_account_body": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{count, plural, =0 {The previous account's data on this device will be deleted.} one {# unsynced change from the previous account will be discarded, and that account's data on this device will be deleted.} other {# unsynced changes from the previous account will be discarded, and that account's data on this device will be deleted.}}"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{count, plural, =0 {Dữ liệu của tài khoản trước trên máy này sẽ được xoá.} other {# thay đổi chưa đồng bộ của tài khoản trước sẽ bị bỏ và dữ liệu của tài khoản đó trên máy này sẽ được xoá.}}"
-          }
-        }
-      }
-    },
-    "err_session_other_account_confirm": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continue"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiếp tục"
-          }
-        }
-      }
-    },
-    "err_session_other_account_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in with a different account?"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đăng nhập bằng tài khoản khác?"
           }
         }
       }
@@ -7574,6 +7404,23 @@
         }
       }
     },
+    "iti_day_card_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No activities yet"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa có hoạt động"
+          }
+        }
+      }
+    },
     "iti_day_cell": {
       "extractionState": "manual",
       "localizations": {
@@ -7587,6 +7434,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "{weekday} {date}"
+          }
+        }
+      }
+    },
+    "iti_day_empty_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a stop so everyone knows where you're headed"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thêm điểm đến để cả nhóm biết hôm đó đi đâu"
+          }
+        }
+      }
+    },
+    "iti_day_empty_participant_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The organizer hasn't added anything for this day yet"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trưởng nhóm chưa thêm hoạt động nào cho ngày này"
+          }
+        }
+      }
+    },
+    "iti_day_empty_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing planned for this day yet"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ngày này chưa có hoạt động"
           }
         }
       }
@@ -11244,19 +11142,36 @@
         }
       }
     },
+    "onb_get_started": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get started"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu"
+          }
+        }
+      }
+    },
     "onb_guest_note": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Data stays on this device only — create an account to keep it"
+            "value": "Data stays on this device and is deleted after 90 days without opening the app. Sign in to keep it."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dữ liệu chỉ gắn với máy này — tạo tài khoản để không mất"
+            "value": "Dữ liệu chỉ lưu trên máy này và bị xoá nếu 90 ngày không mở app. Đăng nhập để lưu lâu dài."
           }
         }
       }
@@ -11291,40 +11206,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Đăng nhập hoặc dùng thử để chọn tên và gửi yêu cầu."
-          }
-        }
-      }
-    },
-    "onb_invite_page_body": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Plan, split costs and keep the journey, together."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lên lịch, chia tiền và giữ lại hành trình, cùng nhau."
-          }
-        }
-      }
-    },
-    "onb_invite_page_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Join your group's trip"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vào chuyến đi cùng nhóm"
           }
         }
       }
@@ -11478,23 +11359,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Thử lại"
-          }
-        }
-      }
-    },
-    "onb_sign_in": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đăng nhập"
           }
         }
       }
@@ -11700,6 +11564,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Xoá địa điểm này?"
+          }
+        }
+      }
+    },
+    "plc_delete_confirm_day": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It will be removed from everyone's Day {day} itinerary, along with its estimated costs. This can't be undone."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mục sẽ biến mất khỏi lịch trình Ngày {day} của cả nhóm, kèm chi phí dự kiến. Không hoàn tác được."
+          }
+        }
+      }
+    },
+    "plc_delete_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete “{name}”?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xoá “{name}”?"
+          }
+        }
+      }
+    },
+    "plc_delete_confirm_wishlist": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{n, plural, =0 {It will be removed from everyone's Wishlist, along with its estimated costs. This can't be undone.} one {It will be removed from everyone's Wishlist, along with its estimated costs and # want-to-go. This can't be undone.} other {It will be removed from everyone's Wishlist, along with its estimated costs and # want-to-gos. This can't be undone.}}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{n, plural, =0 {Mục sẽ biến mất khỏi Muốn đi của cả nhóm, kèm chi phí dự kiến. Không hoàn tác được.} other {Mục sẽ biến mất khỏi Muốn đi của cả nhóm, kèm chi phí dự kiến và # lượt muốn đi. Không hoàn tác được.}}"
           }
         }
       }
@@ -19347,6 +19262,23 @@
         }
       }
     },
+    "trl_guest_banner_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data is deleted after 90 days without opening the app. Sign in to keep it."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không mở app 90 ngày, dữ liệu sẽ bị xoá. Đăng nhập để lưu lâu dài."
+          }
+        }
+      }
+    },
     "trl_guest_sign_in": {
       "extractionState": "manual",
       "localizations": {
@@ -20710,6 +20642,23 @@
         }
       }
     },
+    "wsh_empty_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add places and food spots you like. Everyone taps ♥ so the organizer knows where to go."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thêm quán ăn, điểm tham quan bạn thích. Cả nhóm bấm ♥ để Trưởng nhóm biết nên đi đâu."
+          }
+        }
+      }
+    },
     "wsh_exit_selection": {
       "extractionState": "manual",
       "localizations": {
@@ -20723,6 +20672,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Thoát chế độ chọn"
+          }
+        }
+      }
+    },
+    "wsh_filter_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No places match the filter"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không có nơi nào khớp bộ lọc"
+          }
+        }
+      }
+    },
+    "wsh_filter_empty_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off “Mine” or pick another category to see more."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tắt “Của tôi” hoặc chọn danh mục khác để xem thêm."
           }
         }
       }

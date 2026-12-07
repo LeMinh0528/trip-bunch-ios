@@ -10,8 +10,8 @@ final class OnboardingViewModel: ObservableObject {
     private let startGuest: StartGuestSessionUseCase
     private let connectivity: any Connectivity
 
-    init(hasInvite: Bool, startGuest: StartGuestSessionUseCase, connectivity: any Connectivity) {
-        state = OnboardingUiState(hasInvite: hasInvite)
+    init(step: OnboardingUiState.Step, startGuest: StartGuestSessionUseCase, connectivity: any Connectivity) {
+        state = OnboardingUiState(step: step)
         self.startGuest = startGuest
         self.connectivity = connectivity
     }
@@ -25,11 +25,7 @@ final class OnboardingViewModel: ObservableObject {
         case .pageChanged(let page): state.page = min(max(page, 0), OnboardingUiState.pageCount - 1)
         case .nextTapped: state.page = min(state.page + 1, OnboardingUiState.pageCount - 1)
         case .skipTapped: state.page = OnboardingUiState.pageCount - 1
-        case .signInTapped: effects.send(.openSignIn)
-        case .tryGuestTapped: state.step = .guestName
-        case .backToWelcome:
-            state.step = .welcome
-            state.failure = nil
+        case .getStartedTapped: effects.send(.openSignIn)
         case .nameChanged(let name):
             state.displayName = name
         case .continueTapped: submit()

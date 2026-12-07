@@ -17,7 +17,9 @@ extension AppNavigator {
 
     private func authNavigation(_ router: Router) -> AuthNavigation {
         AuthNavigation(
-            openSignIn: { router.push(.auth(.signIn(.signIn))) },
+            // The signed-out root swaps SCR-001 for SCR-002 (no way back to onboarding).
+            openSignIn: { app.markOnboardingSeen() },
+            openGuest: { router.push(.auth(.guestName)) },
             // The root switches to the main UI when the session appears; an upgrade sheet just closes.
             finished: { router.parent?.dismissModal() },
             close: { router.close() }

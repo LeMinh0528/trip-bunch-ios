@@ -1,9 +1,11 @@
 import AppComposition
 import DesignSystem
+import FeatureAuth
 import SwiftUI
 import UIKit
 
-/// Switches the whole navigation: SCR-030 gate › onboarding (no session) › main tabs.
+/// Switches the whole navigation: SCR-030 gate › SCR-001 onboarding (first run) / SCR-002 sign-in (no session or an
+/// expired Google session) › main tabs.
 struct RootView: View {
     @ObservedObject var app: AppModel
     let navigator: AppNavigator
@@ -29,12 +31,21 @@ struct RootView: View {
                 switch app.session {
                 case .loading: LoadingState().frame(maxWidth: .infinity, maxHeight: .infinity).background(AppColor.contentTray)
                 case .signedOut:
+                    let route: AuthRoute = app.onboardingSeen
+                        ? .signIn(.signIn, inviteToken: app.pendingInviteToken) : .onboarding
                     RouterStack(
-                        router: app.onboardingRouter,
-                        root: navigator.view(.auth(.onboarding(inviteToken: app.pendingInviteToken)), router: app.onboardingRouter),
+                        router: app.onboardingRouter, root: navigator.view(.auth(route), router: app.onboardingRouter),
                         navigator: navigator
                     )
-                case .signedIn: MainTabView(app: app, navigator: navigator)
+                case .signedIn:
+                    MainTabView(app: app, navigator: navigator)
+                        .sessionAlerts(
+                            auth: app.container.auth,
+                            onGuestReset: { signIn in
+                                app.goHome()
+                                if signIn { app.homeRouter.present(.auth(.signIn(.upgrade))) }
+                            }
+                        )
                 }
             }
         }

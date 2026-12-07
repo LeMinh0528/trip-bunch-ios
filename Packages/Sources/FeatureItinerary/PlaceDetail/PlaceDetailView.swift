@@ -137,16 +137,15 @@ struct PlaceDetailScreen: View {
             if let summary = state.costSummary {
                 PlaceCostsCard(place: place, summary: summary)
             }
-            if place.note != nil || place.url != nil {
+            // Note and link are separate cards.
+            if let note = place.note { Card { Text(note).typeStyle(.bodyMedium) } }
+            if let url = place.url {
                 Card {
-                    if let note = place.note { Text(note).typeStyle(.bodyMedium) }
-                    if let url = place.url {
-                        Button { onIntent(.openLink) } label: {
-                            Label(url.host ?? url.absoluteString, systemImage: Icon.link).typeStyle(.labelLarge).foregroundStyle(AppColor.primary)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(tr("psr_field_url"))
+                    Button { onIntent(.openLink) } label: {
+                        Label(url.host ?? url.absoluteString, systemImage: Icon.link).typeStyle(.labelLarge).foregroundStyle(AppColor.primary)
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(tr("psr_field_url"))
                 }
             }
             if place.isWishlist { WishlistActions(state: state, place: place, snapshot: snapshot, onIntent: onIntent) }

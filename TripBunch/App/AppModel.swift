@@ -6,11 +6,14 @@ import UserDomain
 @MainActor
 final class AppModel: ObservableObject {
     enum Tab: Hashable { case home, stats, settings }
+    /// An expired Google session counts as `signedOut` (error-states §4.1); its local data stays until the next sign-in.
     enum Session: Equatable { case loading, signedOut, signedIn }
 
     @Published private(set) var session: Session = .loading
     @Published private(set) var forceUpdate = false
     @Published private(set) var colorScheme: ColorScheme?
+    /// SCR-001 shows once per install (device-only); then the signed-out root is SCR-002.
+    @Published private(set) var onboardingSeen = UserDefaults.standard.bool(forKey: AppModel.onboardingSeenKey)
     @Published var selectedTab: Tab = .home
     /// Token from a Universal Link / QR scanned with the system camera (`/i/{token}`).
     @Published var pendingInviteToken: String?
@@ -21,6 +24,11 @@ final class AppModel: ObservableObject {
     let onboardingRouter = Router()
 
     let container: AppContainer
+    /// nil until each stream's first value: a cold start with an expired session never flashes Home.
+    private var hasUser: Bool?
+    private var isExpired: Bool?
+
+    private static let onboardingSeenKey = "onboarding_seen"
 
     init(container: AppContainer) { self.container = container }
 
@@ -29,29 +37,56 @@ final class AppModel: ObservableObject {
         async let gate: Void = observeForceUpdate()
         async let theme: Void = observeTheme()
         async let sync: Void = container.runSync()
-        _ = await (session, gate, theme, sync)
+        async let alert: Void = observeSessionAlert()
+        _ = await (session, gate, theme, sync, alert)
+    }
+
+    /// Onboarding "Bắt đầu", or a join link opened without a session: the signed-out root becomes SCR-002.
+    func markOnboardingSeen() {
+        UserDefaults.standard.set(true, forKey: Self.onboardingSeenKey)
+        onboardingSeen = true
+    }
+
+    /// Clean stacks on the Home tab: a new session (SCR-024 logout / SCR-001 → Home), an account switch or a new guest
+    /// after the 90-day cleanup (error-states §4.1).
+    func goHome() {
+        [homeRouter, statsRouter, settingsRouter, onboardingRouter].forEach {
+            $0.dismissModal()
+            $0.path.removeAll()
+        }
+        selectedTab = .home
     }
 
     func handle(url: URL) {
-        if let token = container.inviteLinks.token(in: url.absoluteString) { pendingInviteToken = token }
+        guard let token = container.inviteLinks.token(in: url.absoluteString) else { return }
+        pendingInviteToken = token
+        if session != .signedIn { markOnboardingSeen() }
     }
 
     private func observeSession() async {
         for await user in container.auth.observeSession() {
-            let next: Session = user == nil ? .signedOut : .signedIn
-            if next != session {
-                // A new session starts from clean stacks (SCR-024 logout / SCR-001 → Home).
-                [homeRouter, statsRouter, settingsRouter, onboardingRouter].forEach {
-                    $0.dismissModal()
-                    $0.path.removeAll()
-                }
-                selectedTab = .home
-            }
-            session = next
+            hasUser = user != nil
+            updateSession()
             #if DEBUG
             openDebugScreen()
             #endif
         }
+    }
+
+    private func observeSessionAlert() async {
+        for await alert in container.auth.observeSessionAlert() {
+            isExpired = alert == .expired
+            updateSession()
+        }
+    }
+
+    private func updateSession() {
+        guard let hasUser, let isExpired else { return }
+        let next: Session = !hasUser || isExpired ? .signedOut : .signedIn
+        if next != session { goHome() }
+        session = next
+        // Had a session = past onboarding (also installs from before the flag): signing out lands on SCR-002.
+        if hasUser && !onboardingSeen { markOnboardingSeen() }
     }
 
     private func observeForceUpdate() async {

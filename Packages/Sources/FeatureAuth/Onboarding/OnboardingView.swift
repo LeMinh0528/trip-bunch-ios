@@ -41,11 +41,7 @@ struct OnboardingScreen: View {
         case .welcome:
             GeometryReader { proxy in
                 let frame = ScreenFrame(width: proxy.size.width, safeTop: proxy.safeAreaInsets.top)
-                if state.hasInvite {
-                    InvitePage(frame: frame, onIntent: onIntent)
-                } else {
-                    WelcomeCarousel(page: state.page, frame: frame, onIntent: onIntent)
-                }
+                WelcomeCarousel(page: state.page, frame: frame, onIntent: onIntent)
             }
             .background(AppColor.onboardingBackground.ignoresSafeArea())
         case .guestName:
@@ -75,7 +71,8 @@ private let welcomePages = [
     WelcomePage(image: "OnboardingMemories", title: "onb_p3_title", body: "onb_p3_body"),
 ]
 
-/// 3 pages, no wrap-around; "Bỏ qua" jumps to the last page (SCR-001 FR-13). The ViewModel owns the page.
+/// 3 pages, no wrap-around; "Bỏ qua" jumps to the last page (SCR-001 FR-13), whose only button is "Bắt đầu" (→ SCR-002).
+/// The ViewModel owns the page.
 private struct WelcomeCarousel: View {
     let page: Int
     let frame: ScreenFrame
@@ -96,13 +93,15 @@ private struct WelcomeCarousel: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 8)
                     .padding(.bottom, 16)
-                PrimaryButton(tr(last ? "onb_sign_in" : "onb_continue")) {
-                    if last { onIntent(.signInTapped) } else { withAnimation { onIntent(.nextTapped) } }
-                }
-                OnboardingTextButton(
-                    title: tr(last ? "onb_try_guest" : "onb_skip"), color: last ? AppColor.primary : AppColor.onOnboarding
-                ) {
-                    if last { onIntent(.tryGuestTapped) } else { withAnimation { onIntent(.skipTapped) } }
+                if last {
+                    PrimaryButton(tr("onb_get_started")) { onIntent(.getStartedTapped) }
+                    // Keep the "Bỏ qua" slot so the button does not jump on the last page.
+                    Color.clear.frame(height: 48).accessibilityHidden(true)
+                } else {
+                    PrimaryButton(tr("onb_continue")) { withAnimation { onIntent(.nextTapped) } }
+                    OnboardingTextButton(title: tr("onb_skip"), color: AppColor.onOnboarding) {
+                        withAnimation { onIntent(.skipTapped) }
+                    }
                 }
             }
         }
@@ -174,74 +173,18 @@ private struct ComingSoonChip: View {
     }
 }
 
-/// Opened from a join link without a session: one page, no dots, invite card over the photo (FR-09, FR-14).
-private struct InvitePage: View {
-    let frame: ScreenFrame
-    let onIntent: (OnboardingIntent) -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    OnboardingLogo(onPhoto: false)
-                        .padding(.horizontal, OnboardingMetrics.contentX)
-                        .padding(.top, frame.safeTop + 8)
-                        .padding(.bottom, 6)
-                    OnboardingInsetImage(name: "OnboardingMemories", width: frame.width)
-                    InviteCard()
-                        .padding(.horizontal, 20)
-                        .padding(.top, -28)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(tr("onb_invite_page_title")).onboardingTitle(size: 28, lineHeight: 34)
-                        Text(tr("onb_invite_page_body")).onboardingBody()
-                    }
-                    .padding(.horizontal, OnboardingMetrics.contentX)
-                    .padding(.top, 14)
-                }
-            }
-            .ignoresSafeArea(edges: .top)
-            OnboardingFooter {
-                PrimaryButton(tr("onb_sign_in")) { onIntent(.signInTapped) }
-                OnboardingTextButton(title: tr("onb_try_guest"), color: AppColor.primary) { onIntent(.tryGuestTapped) }
-            }
-        }
-    }
-}
-
-/// "Bạn có một lời mời tham gia chuyến đi" — not tappable, no trip name (SCR-001 FR-09); onboarding card, card shadow.
-private struct InviteCard: View {
-    var body: some View {
-        HStack(alignment: .top, spacing: Spacing.md) {
-            Image(systemName: Icon.mailOpen)
-                .font(.system(size: 18))
-                .foregroundStyle(AppColor.onTertiaryContainer)
-                .frame(width: 40, height: 40)
-                .background(AppColor.tertiaryContainer, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tr("onb_invite_title"))
-                    .modifier(OnboardingText(face: .titleMedium, size: 15, lineHeight: 20, relativeTo: .subheadline))
-                    .foregroundStyle(AppColor.onOnboarding)
-                Text(tr("onb_invite_body")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppColor.onboardingCard, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .elevation(.card, cornerRadius: Radius.lg)
-        .accessibilityElement(children: .combine)
-    }
-}
-
+/// Pushed from SCR-002: back returns there.
 struct GuestNameStep: View {
     let state: OnboardingUiState
     let onIntent: (OnboardingIntent) -> Void
     let snackbar: Binding<SnackbarMessage?>
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                TopBarIconButton(Icon.back, accessibilityLabel: tr("action_back")) { onIntent(.backToWelcome) }
+                TopBarIconButton(Icon.back, accessibilityLabel: tr("action_back")) { dismiss() }
                 Spacer()
             }
             .padding(.horizontal, Spacing.xs)
@@ -288,7 +231,6 @@ struct GuestNameStep: View {
 #Preview("Welcome") { OnboardingScreen(state: OnboardingPreviewData.welcome, onIntent: { _ in }) }
 #Preview("Welcome · split") { OnboardingScreen(state: OnboardingPreviewData.welcomeSplit, onIntent: { _ in }) }
 #Preview("Welcome · last") { OnboardingScreen(state: OnboardingPreviewData.welcomeLast, onIntent: { _ in }) }
-#Preview("Welcome · invite") { OnboardingScreen(state: OnboardingPreviewData.welcomeInvite, onIntent: { _ in }) }
 #Preview("Guest name") { OnboardingScreen(state: OnboardingPreviewData.guestName, onIntent: { _ in }) }
 #Preview("Guest · offline") { OnboardingScreen(state: OnboardingPreviewData.guestOffline, onIntent: { _ in }) }
 #Preview("Guest · error") {

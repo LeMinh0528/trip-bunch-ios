@@ -23,11 +23,9 @@ public struct SignInWithGoogleUseCase: Sendable {
     }
 }
 
-/// Guest → account keeping local data (FR-USER-13/14). Pass the token again with `transferGuestData`
-/// after the user confirmed the transfer dialog, so Google is not asked twice.
+/// Guest → account keeping local data (FR-USER-13). A Google account that already exists → `AppError(.identityInUse)`,
+/// the guest is kept (FR-USER-14).
 public struct UpgradeGuestUseCase: Sendable {
-    /// `AppError.details` key holding the id_token when the upgrade fails with `identityInUse`.
-    public static let tokenKey = "id_token"
     private let auth: any AuthRepository
     private let identity: any IdentityProvider
     public init(auth: any AuthRepository, identity: any IdentityProvider) {
@@ -35,15 +33,8 @@ public struct UpgradeGuestUseCase: Sendable {
         self.identity = identity
     }
 
-    public func callAsFunction(existingToken: String? = nil, transferGuestData: Bool = false) async throws -> (User, String) {
-        let token: String
-        if let existingToken { token = existingToken } else { token = try await identity.googleIdToken() }
-        do {
-            return (try await auth.upgradeGuest(googleIdToken: token, transferGuestData: transferGuestData), token)
-        } catch let error as AppError where error.code == .identityInUse {
-            // Keep the token so the transfer confirmation resends it without asking Google again.
-            throw AppError(.identityInUse, details: error.details.merging([Self.tokenKey: token]) { current, _ in current })
-        }
+    public func callAsFunction() async throws -> User {
+        try await auth.upgradeGuest(googleIdToken: identity.googleIdToken())
     }
 }
 
