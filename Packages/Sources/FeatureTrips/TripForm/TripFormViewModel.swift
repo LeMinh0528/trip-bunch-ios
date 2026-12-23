@@ -137,6 +137,10 @@ final class TripFormViewModel: ObservableObject {
             state.shrink = nil
             save(confirmed: true)
         case .cancelShrink: state.shrink = nil
+        case .movedToWishlistSeen:
+            guard !state.movedToWishlist.isEmpty else { return }  // button + binding both report the close
+            state.movedToWishlist = []
+            effects.send(.close)
         }
     }
 
@@ -164,10 +168,8 @@ final class TripFormViewModel: ObservableObject {
                         state.shrink = shrink
                         return
                     }
-                    // ponytail: names of places moved to the Wishlist (trf_moved_to_wishlist) are not surfaced yet:
-                    // the form closes on save and no screen behind it shows a cross-feature snackbar.
-                    _ = try await updateTrip(id, draft)
-                    effects.send(.close)
+                    let moved = try await updateTrip(id, draft)
+                    if moved.isEmpty { effects.send(.close) } else { state.movedToWishlist = moved }
                 }
             } catch {
                 let key = mode == .create ? "trf_err_create" : "trf_err_update"

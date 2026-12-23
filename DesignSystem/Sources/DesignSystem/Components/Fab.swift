@@ -1,10 +1,16 @@
 import SwiftUI
 
-/// Extended FAB (DESIGN "fab"): 56pt pill, primary / on-primary, 24pt icon + Label Large word, primary-tinted shadow.
+/// Extended FAB (DESIGN "fab", `component.fab`): 56pt primary pill (dark #3B5BB0), white 24pt icon + 700 word, 2pt
+/// surface ring, primary-tinted shadow. Collapses to the 56pt round icon-only FAB (the word becomes its accessibility
+/// label) at accessibility text sizes (11-adapt) and while a snackbar is up, so it never covers the balance figure.
 public struct ExtendedFab: View {
     private let title: String
     private let icon: String
     private let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.isSnackbarVisible) private var isSnackbarVisible
+    @Environment(\.snackbarClearance) private var snackbarClearance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(_ title: String, icon: String = Icon.add, action: @escaping () -> Void) {
         self.title = title
@@ -13,19 +19,23 @@ public struct ExtendedFab: View {
     }
 
     public var body: some View {
+        let collapsed = typeSize.isAccessibilitySize || isSnackbarVisible
         Button(action: action) {
             HStack(spacing: Spacing.sm) {
                 Image(systemName: icon).font(.system(size: ComponentSize.icon, weight: .medium))
-                Text(title).typeStyle(.labelLarge)
+                if !collapsed { Text(title).typeFace(.figureMedium, size: 15, lineHeight: 20).lineLimit(1) }
             }
-            .padding(.leading, Spacing.lg)
-            .padding(.trailing, 20)
-            .frame(height: ComponentSize.fab)
-            .foregroundStyle(AppColor.onPrimary)
-            .background(AppColor.primary, in: Capsule())
-            .fabShadow()
+            .padding(.leading, collapsed ? 0 : Spacing.lg)
+            .padding(.trailing, collapsed ? 0 : 20)
+            .frame(minWidth: ComponentSize.fab, minHeight: ComponentSize.fab, maxHeight: ComponentSize.fab)
+            .foregroundStyle(AppColor.onFab)
+            .background(AppColor.fab, in: Capsule())
+            .fabShadow(ring: Capsule())
         }
         .buttonStyle(.plain)
+        .padding(.bottom, snackbarClearance)  // rises above the snackbar instead of hiding under it
+        .animation(Motion.standard(reduceMotion: reduceMotion), value: collapsed)
+        .accessibilityLabel(title)
     }
 }
 
@@ -48,9 +58,9 @@ public struct IconFab: View {
                 .font(.system(size: ComponentSize.icon, weight: .medium))
                 .rotationEffect(.degrees(isOpen && !reduceMotion ? 45 : 0))
                 .frame(width: ComponentSize.fab, height: ComponentSize.fab)
-                .foregroundStyle(AppColor.onPrimary)
-                .background(AppColor.primary, in: Circle())
-                .fabShadow()
+                .foregroundStyle(AppColor.onFab)
+                .background(AppColor.fab, in: Circle())
+                .fabShadow(ring: Circle())
         }
         .buttonStyle(.plain)
         // "+" turns 45° into "×" on the spring (`medium3`); the colour stays primary.

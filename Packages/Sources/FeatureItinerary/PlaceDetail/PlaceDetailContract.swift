@@ -72,5 +72,7 @@ enum PlaceDetailUiEffect: Sendable {
     case openSyncStatus(TripID)
     case openTripEdit(TripID)
     case close
+    /// "Đã đưa vào Ngày k" with "Xem" → that day.
+    case moved(String, TripID, DayID)
     case snackbar(String)
 }

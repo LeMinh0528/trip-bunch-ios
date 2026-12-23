@@ -134,12 +134,20 @@ enum ExpenseFormMapping {
             let sum = ids.reduce(Int64(0)) { $0 + (Currency.minorUnits(from: state.customInputs[$1] ?? "", currency: state.currency) ?? 0) }
             let left = Money(amount - sum, state.currency)
             if sum == amount { return .complete(tr("exf_split_done")) }
-            return sum < amount
-                ? .incomplete(tr("exf_split_remaining_amount", ["amount": MoneyFormat.string(left)]))
-                : .incomplete(tr("exf_split_over_amount", ["amount": MoneyFormat.string(left.negated)]))
+            // "Đã chia 1.000.000đ · Còn lại 200.000đ" (wireframe SCR-011).
+            let rest = sum < amount
+                ? tr("exf_split_remaining_amount", ["amount": MoneyFormat.string(left)])
+                : tr("exf_split_over_amount", ["amount": MoneyFormat.string(left.negated)])
+            return .incomplete(tr("common_dot_join", [
+                "a": tr("exf_split_allocated", ["amount": MoneyFormat.string(Money(sum, state.currency))]), "b": rest,
+            ]))
         case .percent:
             let sum = ids.reduce(Int64(0)) { $0 + (DecimalNumber(string: state.customInputs[$1] ?? "")?.mantissa(atScale: 2) ?? 0) }
-            if sum == 10_000 { return .complete(tr("exf_split_done_percent")) }
+            if sum == 10_000 {
+                return .complete(tr("common_dot_join", [
+                    "a": tr("exf_split_done_percent"), "b": MoneyFormat.string(Money(amount, state.currency)),
+                ]))
+            }
             let left = DecimalNumber(mantissa: abs(10_000 - sum), scale: 2).description
             return .incomplete(tr(sum < 10_000 ? "exf_split_remaining_percent" : "exf_split_over_percent", ["percent": left]))
         case .shares:

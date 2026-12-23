@@ -18,9 +18,11 @@ struct WishlistCard: View {
     let mode: Mode
     let onTap: () -> Void
     let onVote: () -> Void
+    /// Avatar row / "+n" → "Ai muốn đi".
+    let onVoters: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.md)
+        let shape = RoundedRectangle(cornerRadius: Radius.card)
         Button(action: onTap) {
             HStack(alignment: .top, spacing: Spacing.md) {
                 if case .selecting(let isSelected) = mode { CheckboxIndicator(isOn: isSelected, isRound: true).padding(.top, 2) }
@@ -40,8 +42,7 @@ struct WishlistCard: View {
             .padding(Spacing.lg)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(isSelected ? AppColor.secondaryContainer : AppColor.card, in: shape)
-            .overlay { if isSelected { shape.strokeBorder(AppColor.primary, lineWidth: 2) } }
-            .panelShadow()
+            .overlay { shape.strokeBorder(isSelected ? AppColor.primary : AppColor.outlineVariant, lineWidth: isSelected ? 2 : 1) }
             .opacity(isScheduled ? 0.7 : 1)
         }
         .buttonStyle(.plain)
@@ -61,7 +62,13 @@ struct WishlistCard: View {
                     .disabled(!canVote)
                     .accessibilityAddTraits(mine ? .isSelected : [])
                 if !place.voterIds.isEmpty {
-                    AvatarStack(place.voterIds.map { (name: snapshot.name(of: $0), seed: $0.rawValue) })
+                    Button(action: onVoters) {
+                        AvatarStack(place.voterIds.map { (name: snapshot.name(of: $0), seed: $0.rawValue) })
+                            .frame(minHeight: TouchTarget.minimum)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tr("wsh_voters_title"))
                 }
                 Spacer(minLength: 0)
                 if place.syncStatus != .synced { SyncBadge(place.syncStatus) }
@@ -121,9 +128,9 @@ struct WishlistCard: View {
     let snapshot = PreviewData.snapshot()
     ScrollView {
         VStack(spacing: Spacing.sm) {
-            WishlistCard(place: PreviewData.places[11], snapshot: snapshot, mode: .normal(canVote: true), onTap: {}, onVote: {})
-            WishlistCard(place: PreviewData.places[11], snapshot: snapshot, mode: .selecting(isSelected: true), onTap: {}, onVote: {})
-            WishlistCard(place: PreviewData.places[1], snapshot: snapshot, mode: .scheduled(PreviewData.days[1]), onTap: {}, onVote: {})
+            WishlistCard(place: PreviewData.places[11], snapshot: snapshot, mode: .normal(canVote: true), onTap: {}, onVote: {}, onVoters: {})
+            WishlistCard(place: PreviewData.places[11], snapshot: snapshot, mode: .selecting(isSelected: true), onTap: {}, onVote: {}, onVoters: {})
+            WishlistCard(place: PreviewData.places[1], snapshot: snapshot, mode: .scheduled(PreviewData.days[1]), onTap: {}, onVote: {}, onVoters: {})
         }
         .padding()
     }

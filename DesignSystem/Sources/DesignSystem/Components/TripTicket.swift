@@ -11,8 +11,8 @@ public struct TicketStub: Sendable {
     }
 }
 
-/// "Chuyến đã đi" boarding-pass ticket (DESIGN signature, SCR-026): 20pt corners, 118° wash
-/// (primary-container × secondary-container → secondary-container → success-container 38 %), card shadow.
+/// "Chuyến đã đi" boarding-pass ticket (DESIGN signature, SCR-026, design-01): flat primary-container (light blue
+/// 20.000 note), on-primary-container text, 16pt corners (`shape.custom.ticket`), no gradient or shadow.
 /// Main part: 48pt primary circle with a plane, the 36/40 700 count, a one-line label, optional trailing accessory
 /// (favourite mark). Stub: two halves (22/700 figure + 13pt text) split by a faint rule, under a dashed perforation
 /// with two 22pt notches in the tray colour.
@@ -39,7 +39,7 @@ public struct TripTicket<Accessory: View>: View {
                     .background(AppColor.primary, in: Circle())
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(count).typeStyle(.displaySmall).foregroundStyle(AppColor.onSurface).lineLimit(1)
+                    Text(count).typeStyle(.displaySmall).lineLimit(1)
                     Text(label).typeStyle(.bodyMedium).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -51,7 +51,7 @@ public struct TripTicket<Accessory: View>: View {
             Perforation()
             HStack(spacing: 0) {
                 stub(stubs.0)
-                Rectangle().fill(AppColor.onSecondaryContainer.opacity(Tokens.Component.Ticket.dividerAlpha)).frame(width: 1)
+                Rectangle().fill(AppColor.onPrimaryContainer.opacity(Tokens.Component.Ticket.dividerAlpha)).frame(width: 1)
                     .padding(.trailing, Tokens.Component.Ticket.stubGap)
                 stub(stubs.1)
             }
@@ -60,27 +60,15 @@ public struct TripTicket<Accessory: View>: View {
             .padding(.top, Spacing.md)
             .padding(.bottom, Tokens.Component.Ticket.stubBottom)
         }
-        .foregroundStyle(AppColor.onSecondaryContainer)
-        .background {
-            LinearGradient(stops: [
-                .init(color: AppColor.primaryContainer.opacity(Tokens.Component.Ticket.startMix), location: 0),
-                .init(color: AppColor.secondaryContainer, location: Tokens.Component.Ticket.mid),
-                .init(color: AppColor.successContainer.opacity(Tokens.Component.Ticket.endMix), location: 1),
-            ], startPoint: UnitPoint(x: 0, y: 0.2), endPoint: UnitPoint(x: 1, y: 0.8))
-            .background(AppColor.secondaryContainer)
-        }
-        // Dark: a white 6 % highlight on the top edge (DESIGN "Giao diện tối").
-        .overlay(alignment: .top) {
-            Rectangle().fill(AppColor.dynamic(0xFFFFFF, 0xFFFFFF, lightAlpha: 0, darkAlpha: 0.06)).frame(height: 1)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: Tokens.Component.Ticket.radius))
-        .panelShadow(cornerRadius: Tokens.Component.Ticket.radius)
+        .foregroundStyle(AppColor.onPrimaryContainer)
+        .background(AppColor.primaryContainer)
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Shape.Custom.ticket))
         .accessibilityElement(children: .combine)
     }
 
     private func stub(_ stub: TicketStub) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(stub.value).font(TypeStyle.figureLarge.font(size: 22)).monospacedDigit().foregroundStyle(AppColor.onSurface)
+            Text(stub.value).font(TypeStyle.figureLarge.font(size: 22)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(stub.label).font(TypeStyle.bodyMedium.font(size: Tokens.Component.Ticket.statLabel + 1)).lineLimit(1)  // tokens 0.5.1: text ≤16 +1
         }
@@ -92,7 +80,7 @@ public struct TripTicket<Accessory: View>: View {
 private struct Perforation: View {
     var body: some View {
         ZStack {
-            Line().stroke(AppColor.onSecondaryContainer.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
+            Line().stroke(AppColor.onPrimaryContainer.opacity(Tokens.Component.Ticket.perforationAlpha), style: StrokeStyle(lineWidth: 2, dash: [5, 5]))
                 .frame(height: 2)
             HStack {
                 Circle().fill(AppColor.contentTray).frame(width: 22, height: 22).offset(x: -11)

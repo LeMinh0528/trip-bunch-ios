@@ -150,7 +150,7 @@ struct MembersScreen: View {
             .shortSheet()
         case .pending:
             PendingRequestsSheet(
-                requests: state.requests, busy: state.busy, canWrite: state.canWrite,
+                requests: state.requests, busy: state.busy, canWrite: state.canWrite, isOnline: state.isOnline,
                 onApprove: { onIntent(.approve($0)) }, onReject: { onIntent(.reject($0)) }, onClose: { onIntent(.dismissSheet) }
             )
             .snackbar(snackbar)

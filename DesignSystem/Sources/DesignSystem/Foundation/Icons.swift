@@ -69,6 +69,7 @@ public enum Icon {
     public static let spreadsheet = "tablecells"
     public static let copy = "doc.on.doc"
     public static let send = "paperplane"
+    public static let chat = "bubble.left.and.bubble.right"
     public static let globe = "globe"
     public static let clear = "xmark.circle.fill"
     public static let search = "magnifyingglass"

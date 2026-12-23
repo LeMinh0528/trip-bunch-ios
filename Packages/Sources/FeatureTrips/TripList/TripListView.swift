@@ -31,6 +31,7 @@ struct TripListView: View {
             switch destination {
             case .trip(let id): navigation.openTrip(id)
             case .calendar: navigation.openCalendar()
+            case .archive: navigation.openArchive()
             case .create: navigation.openCreateTrip()
             case .scan: navigation.openJoinScan()
             case .pasteLink: navigation.openJoinLink()
@@ -52,14 +53,9 @@ struct TripListScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            BrandHeader(tr("trl_title"), trailing: {
+            BrandHeader(tr("trl_title")) {
                 HeaderActionButton(Icon.calendar, accessibilityLabel: tr("trl_open_calendar")) { onIntent(.openCalendar) }
-            }, bottom: {
-                BandSegmentedControl(
-                    options: [tr("trl_filter_all"), tr("trl_tab_favorites"), tr("trl_tab_archived")],
-                    selection: Binding(get: { state.filter.rawValue }, set: { onIntent(.selectFilter(TripListFilter(rawValue: $0) ?? .all)) })
-                )
-            })
+            }
             content
         }
         .rootHeaderBackground()
@@ -72,9 +68,9 @@ struct TripListScreen: View {
 
     @ViewBuilder private var content: some View {
         if let list = state.list {
-            ScreenBody(clearsFab: true, fillsViewport: list.isEmpty(for: state.filter)) {
+            ScreenBody(clearsFab: true, fillsViewport: !list.hasActiveTrip) {
                 if state.isGuest { GuestBanner { onIntent(.guestBannerTapped) } }
-                TripListContent(list: list, filter: state.filter, onIntent: onIntent)
+                TripListContent(list: list, onIntent: onIntent)
             }
             .refreshable { onIntent(.refresh) }
         } else if let error = state.loadError {
@@ -101,12 +97,8 @@ struct TripListScreen: View {
     TripListScreen(state: TripListPreviewData.emptyGuest, onIntent: { _ in })
 }
 
-#Preview("Favorites") {
-    TripListScreen(state: TripListPreviewData.favorites, onIntent: { _ in })
-}
-
-#Preview("Archived empty") {
-    TripListScreen(state: TripListPreviewData.archivedEmpty, onIntent: { _ in })
+#Preview("Empty · archived") {
+    TripListScreen(state: TripListPreviewData.archivedOnly, onIntent: { _ in })
 }
 
 #Preview("FAB menu open") {

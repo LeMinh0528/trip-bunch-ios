@@ -62,13 +62,13 @@
       allowLocationSimulation = "YES">
       <BuildableProductRunnable
          runnableDebuggingMode = "0">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "E10000000000000000000001"
-               BuildableName = "TripBunch.app"
-               BlueprintName = "TripBunch"
-               ReferencedContainer = "container:TripBunch.xcodeproj">
-            </BuildableReference>
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "E10000000000000000000001"
+            BuildableName = "TripBunch.app"
+            BlueprintName = "TripBunch"
+            ReferencedContainer = "container:TripBunch.xcodeproj">
+         </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
    <ProfileAction
@@ -79,13 +79,13 @@
       debugDocumentVersioning = "YES">
       <BuildableProductRunnable
          runnableDebuggingMode = "0">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "E10000000000000000000001"
-               BuildableName = "TripBunch.app"
-               BlueprintName = "TripBunch"
-               ReferencedContainer = "container:TripBunch.xcodeproj">
-            </BuildableReference>
+         <BuildableReference
+            BuildableIdentifier = "primary"
+            BlueprintIdentifier = "E10000000000000000000001"
+            BuildableName = "TripBunch.app"
+            BlueprintName = "TripBunch"
+            ReferencedContainer = "container:TripBunch.xcodeproj">
+         </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
    <AnalyzeAction

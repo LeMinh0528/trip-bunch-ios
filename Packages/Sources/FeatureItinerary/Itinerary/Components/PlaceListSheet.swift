@@ -16,14 +16,14 @@ struct PlaceListSheet: View {
     let placeTotal: (Place) -> Int64?
     let onClose: () -> Void
     var onOpenTimeline: (() -> Void)?
+    /// Empty day sheet, Owner: "+ Thêm hoạt động" → SCR-007 for this day. nil = member / locked (no footer).
+    var onAddToDay: (() -> Void)?
     let onIntent: (ItineraryIntent) -> Void
+
+    private var isEmpty: Bool { timed.isEmpty && untimed.isEmpty }
 
     var body: some View {
         SheetScaffold(title, subtitle: subtitle, onClose: onClose) {
-            if timed.isEmpty && untimed.isEmpty {
-                Text(tr("iti_empty_title")).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurfaceVariant)
-                    .frame(maxWidth: .infinity).padding(.vertical, Spacing.xl)
-            }
             if !timed.isEmpty {
                 GroupedSection(isFlat: true) {
                     ForEach(Array(timed.enumerated()), id: \.offset) { index, item in
@@ -42,8 +42,21 @@ struct PlaceListSheet: View {
                 }
             }
         } footer: {
-            if let onOpenTimeline {
+            if isEmpty {
+                if let onAddToDay { StickyFooter { PrimaryButton(tr("iti_empty_add"), icon: Icon.add, action: onAddToDay) } }
+            } else if let onOpenTimeline {
                 StickyFooter { GhostButton(tr("iti_day_sheet_open_timeline"), icon: Icon.clock, action: onOpenTimeline) }
+            }
+        } pinned: {
+            // Empty day: the block centres in the body; layout priority lets it take the height of the (empty) list.
+            if isEmpty {
+                EmptyState(
+                    illustration: Illustration(.emptyItinerary), title: tr("iti_day_empty_title"),
+                    message: tr(onAddToDay != nil ? "iti_day_empty_body" : "iti_day_empty_participant_body")
+                )
+                .padding(.horizontal, Spacing.lg)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .layoutPriority(1)
             }
         }
         .fullHeightSheet()
@@ -58,20 +71,25 @@ struct PlaceListSheet: View {
         }
         return Button { onIntent(.openPlace(place.id)) } label: {
             HStack(spacing: Spacing.md) {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let start = place.startMinute, number != nil {
-                        Text(DateText.clock(minutes: start)).typeStyle(.labelMedium)
-                        Text(DateText.clock(minutes: min(start + (place.durationMinutes ?? 0), 1440))).typeStyle(.labelSmall)
-                            .foregroundStyle(AppColor.onSurfaceVariant)
-                    } else {
-                        Text(tr("iti_untimed_mark")).typeStyle(.labelMedium)
+                // Column as wide as the locale's widest clock ("22:00" / "10:00 PM"), so times never wrap and rows line up.
+                ZStack(alignment: .topLeading) {
+                    Text(DateText.clock(minutes: 22 * 60)).typeStyle(.labelMedium).hidden().accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let start = place.startMinute, number != nil {
+                            Text(DateText.clock(minutes: start)).typeStyle(.labelMedium)
+                            Text(DateText.clock(minutes: min(start + (place.durationMinutes ?? 0), 1440))).typeStyle(.labelSmall)
+                                .foregroundStyle(AppColor.onSurfaceVariant)
+                        } else {
+                            Text(tr("iti_untimed_mark")).typeStyle(.labelMedium)
+                        }
                     }
                 }
-                .frame(width: 44, alignment: .leading)
+                .fixedSize()
+                .frame(minWidth: 44, alignment: .leading)
                 CategoryThumb(place.category, size: 36)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(number.map { tr("iti_place_numbered", ["number": String($0), "name": place.name]) } ?? place.name)
-                        .typeStyle(.titleSmall).lineLimit(1)
+                        .typeStyle(.labelLarge).lineLimit(1)
                     Text(ItineraryText.dot(place.category.label, detail)).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
                 }
                 Spacer(minLength: 0)

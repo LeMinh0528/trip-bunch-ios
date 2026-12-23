@@ -30,13 +30,15 @@ public struct Trip: Identifiable, Sendable, Equatable {
     public var memberCount: Int
     /// Up to 3 active members for the card avatars, owner first then `joined_at` (`Trip.member_preview`, SCR-003 FR-16).
     public var memberPreview: [MemberPreview]
+    /// Owner switch of the group chat (FR-CHAT-13), off by default.
+    public var chatEnabled: Bool
 
     public init(
         id: TripID, title: String, description: String, icon: TripIconKey, color: TripColorKey,
         startDate: LocalDate?, endDate: LocalDate?, destinationName: String?, timezone: String,
         baseCurrency: CurrencyCode, status: TripStatus, archivedAt: Date?, myMemberId: MemberID, myRole: MemberRole,
         isFavorite: Bool, favoritedAt: Date?, joinURL: URL?, hasExpenses: Bool, version: Int,
-        memberCount: Int = 1, memberPreview: [MemberPreview] = []
+        memberCount: Int = 1, memberPreview: [MemberPreview] = [], chatEnabled: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -59,11 +61,14 @@ public struct Trip: Identifiable, Sendable, Equatable {
         self.version = version
         self.memberCount = memberCount
         self.memberPreview = memberPreview
+        self.chatEnabled = chatEnabled
     }
 
     public var timeZone: TimeZone { TimeZone(identifier: timezone) ?? .current }
     public var isArchived: Bool { archivedAt != nil }
     public var isOwner: Bool { myRole == .owner }
+    /// The chat button of SCR-028 shows, and the room stays open, only while this holds (CHAT.md R2).
+    public var isChatOpen: Bool { chatEnabled && !isArchived }
     public var lockState: LockState { LockState(status: status, isArchived: isArchived) }
 
     /// "Today" in the trip timezone.

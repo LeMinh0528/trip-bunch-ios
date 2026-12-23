@@ -6,6 +6,20 @@ import TripDomain
 
 /// Text pieces of a trip shared by the screens of this feature.
 enum TripText {
+    /// INVALID_TRANSITION body: "{actor} đã {change} ngay trước bạn…" when the server names who changed the status
+    /// (`actor_display_name`, `to_status`), else the anonymous sentence. `attempted` tells "mở lại" from "bắt đầu".
+    static func changedElsewhere(_ error: AppError, attempted: TripTransition?) -> String {
+        let change: String? = switch error.details["to_status"] {
+        case "settling", "settled": "err_trip_change_ended"
+        case "ongoing": attempted == .reopen ? "err_trip_change_reopened" : "err_trip_change_started"
+        default: nil
+        }
+        guard let actor = error.details["actor_display_name"], !actor.isEmpty, let change else {
+            return tr("err_trip_changed_unknown")
+        }
+        return tr("err_trip_changed_by", ["actor": actor, "change": tr(change)])
+    }
+
     /// "12/12 – 14/12", "10/03/2025 – 13/03/2025" (another year, FR-17) or "Chưa có ngày".
     static func dates(_ trip: Trip, now: Date = Date()) -> String {
         DateText.tripRange(trip.startDate, trip.endDate, currentYear: trip.today(now: now).year) ?? tr("trl_no_date")
@@ -34,6 +48,29 @@ enum TripText {
     /// Status label of SCR-028; archived wins.
     static func status(_ trip: Trip) -> String {
         trip.isArchived ? tr("trd_status_archived") : trip.status.label
+    }
+
+    /// Trip status chip of the hero (SCR-028): Sắp tới / Đang diễn ra / Đang tính tiền / Đã xong; archived wins.
+    static func statusChip(_ trip: Trip) -> TripStatusChip {
+        if trip.isArchived { return TripStatusChip(status(trip), kind: .arc) }
+        let kind: TripStatusChip.Kind = switch trip.status {
+        case .planning: .up
+        case .ongoing: .go
+        case .settling: .calc
+        case .settled: .arc
+        }
+        return TripStatusChip(status(trip), kind: kind)
+    }
+
+    /// Status chip of a favourite card (SCR-003): the trip's phase; archived wins.
+    static func phaseChip(_ trip: Trip, now: Date = Date()) -> TripStatusChip {
+        if trip.isArchived { return TripStatusChip(tr("trl_tab_archived"), kind: .arc) }
+        let kind: TripStatusChip.Kind = switch trip.phase(now: now) {
+        case .ongoing: .go
+        case .upcoming: .up
+        case .past: .arc
+        }
+        return TripStatusChip(phase(trip, now: now), kind: kind)
     }
 
     static func phase(_ trip: Trip, now: Date = Date()) -> String {

@@ -1,16 +1,17 @@
 import SwiftUI
 
-/// Navigation bar of the root screens (`component.navigationBar`): a floating 76pt pill 12pt from the sides, warm cream
-/// (dark: surface-container-high), soft shadow. Selected item: 64×32 secondary-container indicator with the filled icon
-/// in primary, label 13/700 primary; others: outlined on-surface icon, label 13/500 on-surface-variant. The caller
+/// Navigation bar of the root screens (`component.navigationBar`, design-01): a flat 80pt bar flush with the bottom,
+/// card colour running on through the system inset, 1pt outline-variant line on top, no margins / radius / shadow.
+/// Selected item: 64×32 primary-container indicator with the filled icon in primary, label 13/700 primary; others:
+/// outlined on-surface icon, label 13/500 on-surface-variant. The caller
 /// floats it over the content (`RootNavigationBar.clearance` above the system inset) and hides it while the root list
 /// scrolls down (`hideOnScroll`): root screens report their scroll through `\.rootBarScroll`, FABs follow `\.rootBarHidden`.
 public struct RootNavigationBar: View {
     private typealias N = Tokens.Component.NavigationBar
 
-    /// Space the bar takes above the system bottom inset (bar + 8pt gap): root screens inset their content by this so
-    /// lists scroll under the bar and the FAB / snackbar sit above it.
-    public static let clearance: CGFloat = N.height + Spacing.sm
+    /// Space the bar takes above the system bottom inset (bar + `marginBottom`, 0): root screens inset their content by
+    /// this so lists scroll under the bar and the FAB / snackbar sit `fabGapAbove` (16) above it.
+    public static let clearance: CGFloat = N.height + N.marginBottom
 
     public struct Item: Identifiable, Sendable {
         public let id: Int
@@ -29,6 +30,8 @@ public struct RootNavigationBar: View {
     private let items: [Item]
     @Binding private var selection: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Label follows Dynamic Type up to 1.3× (13 → ~17, `adaptation.fontScale200.navLabelMax`); icons keep their size.
+    @ScaledMetric(relativeTo: .caption) private var labelSize = N.Label.size
 
     public init(items: [Item], selection: Binding<Int>) {
         self.items = items
@@ -47,10 +50,12 @@ public struct RootNavigationBar: View {
                             .font(.system(size: ComponentSize.icon - 2))
                             .foregroundStyle(isOn ? AppColor.primary : AppColor.onSurface)
                             .frame(width: N.Indicator.width, height: N.Indicator.height)
-                            .background(isOn ? AppColor.secondaryContainer : Color.clear, in: RoundedRectangle(cornerRadius: N.Indicator.radius))
-                        // Fixed 13pt like the system tab bar (bold = the 700 file; `TypeStyle` has no bold label role).
+                            .background(isOn ? AppColor.primaryContainer : Color.clear, in: RoundedRectangle(cornerRadius: N.Indicator.radius))
+                        // 13pt like the system tab bar, capped at 1.3× (bold = the 700 file; no bold label role).
                         Text(item.title)
-                            .font((isOn ? TypeStyle.figureMedium : TypeStyle.labelMedium).font(size: N.Label.size))
+                            .font((isOn ? TypeStyle.figureMedium : TypeStyle.labelMedium).font(
+                                size: min(labelSize, N.Label.size * Tokens.Adaptation.FontScale200.navLabelMax)
+                            ))
                             .tracking(0.2)
                             .foregroundStyle(isOn ? AppColor.primary : AppColor.onSurfaceVariant)
                             .lineLimit(1)
@@ -62,16 +67,18 @@ public struct RootNavigationBar: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
+                // Long-press at accessibility text sizes shows the enlarged label (Large Content Viewer).
+                .accessibilityShowsLargeContentViewer {
+                    Image(systemName: isOn ? item.selectedIcon : item.icon)
+                    Text(item.title)
+                }
             }
         }
         .padding(.vertical, N.padding[0])
         .padding(.horizontal, N.padding[1])
         .frame(height: N.height)
-        .background(AppColor.navigationBar, in: RoundedRectangle(cornerRadius: N.radius))
-        .overlayRim(cornerRadius: N.radius)
-        // `0 2px 4px rgba(0,40,44,.06), 0 10px 28px rgba(0,40,44,.12)` (SwiftUI radius ≈ blur / 2).
-        .shadow(color: AppColor.navigationBarShadow.opacity(0.06), radius: 2, x: 0, y: 2)
-        .shadow(color: AppColor.navigationBarShadow.opacity(0.12), radius: 14, x: 0, y: 10)
+        .background(AppColor.navigationBar.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { RowDivider() }
     }
 }
 
@@ -103,6 +110,6 @@ private struct RootBarHiddenKey: EnvironmentKey {
         .init(id: 1, title: "Thống kê", icon: Icon.stats, selectedIcon: Icon.statsFilled),
         .init(id: 2, title: "Cài đặt", icon: Icon.settings, selectedIcon: Icon.settingsFilled),
     ], selection: .constant(0))
-    .padding()
+    .frame(maxHeight: .infinity, alignment: .bottom)
     .background(AppColor.contentTray)
 }

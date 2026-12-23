@@ -82,5 +82,9 @@
   "psr_field_name": {
     "vi": "Tên",
     "en": "Name"
+  },
+  "plc_moved_snackbar": {
+    "vi": "Đã đưa vào Ngày {k}",
+    "en": "Added to Day {k}"
   }
 }

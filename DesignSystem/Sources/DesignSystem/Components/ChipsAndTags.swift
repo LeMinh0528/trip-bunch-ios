@@ -52,7 +52,7 @@ public struct Chip: View {
 public struct Tag: View {
     public enum Style: Sendable {
         case neutral, warning, danger, success
-        /// On the header band: white 62 % (trip sync count).
+        /// On the header band (trip sync count): surface-container-high on the white band.
         case onBand
     }
 
@@ -85,8 +85,40 @@ public struct Tag: View {
         case .warning: (AppColor.warningContainer, AppColor.onWarningContainer)
         case .danger: (AppColor.errorContainer, AppColor.onErrorContainer)
         case .success: (AppColor.successContainer, AppColor.onSuccessContainer)
-        case .onBand: (AppColor.segmentTrackOnBand, AppColor.onSurface)
+        case .onBand: (AppColor.surfaceContainerHigh, AppColor.onSurface)
         }
+    }
+}
+
+/// Trip status chip (`component.statusChip`, wireframe `.stc`): 22pt pill, 6pt dot in the text colour, 12/18 500.
+/// go = Đang diễn ra, up = Sắp tới, calc = Đang tính tiền, arc = Đã kết thúc / Đã lưu trữ.
+public struct TripStatusChip: View {
+    public enum Kind: Sendable { case go, up, calc, arc }
+
+    private typealias S = Tokens.Component.StatusChip
+    private let text: String
+    private let kind: Kind
+
+    public init(_ text: String, kind: Kind) {
+        self.text = text
+        self.kind = kind
+    }
+
+    public var body: some View {
+        let (fill, ink): (Color, Color) = switch kind {
+        case .go: (AppColor.successContainer, AppColor.onSuccessContainer)
+        case .up: (AppColor.primaryContainer, AppColor.onPrimaryContainer)
+        case .calc: (AppColor.warningContainer, AppColor.onWarningContainer)
+        case .arc: (AppColor.surfaceContainerHigh, AppColor.onSurfaceVariant)
+        }
+        HStack(spacing: S.gap) {
+            Circle().frame(width: S.dot, height: S.dot).accessibilityHidden(true)
+            Text(text).typeFace(.labelMedium, size: S.labelSize, lineHeight: S.labelLine).lineLimit(1)
+        }
+        .foregroundStyle(ink)
+        .padding(.horizontal, S.paddingH)
+        .frame(minHeight: S.height)
+        .background(fill, in: Capsule())
     }
 }
 
@@ -112,6 +144,8 @@ public struct CountBadge: View {
         HStack { Chip("Tất cả", isSelected: true) {}; Chip("Danh mục", trailingIcon: Icon.chevronDown) {}; Chip("Có tôi") {} }
         HStack { Tag("Trưởng nhóm"); Tag("tạm tính", style: .warning); Tag("Bị từ chối", icon: Icon.alert, style: .danger) }
         HStack { Tag("Sau 1.0.0", style: .warning, isCompact: true); CountBadge(2) }
+        HStack { TripStatusChip("Đang diễn ra", kind: .go); TripStatusChip("Sắp tới", kind: .up) }
+        HStack { TripStatusChip("Đang tính tiền", kind: .calc); TripStatusChip("Đã kết thúc", kind: .arc) }
     }
     .padding()
     .background(AppColor.contentTray)

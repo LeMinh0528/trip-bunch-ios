@@ -22,6 +22,8 @@ final class AppModel: ObservableObject {
     let statsRouter = Router()
     let settingsRouter = Router()
     let onboardingRouter = Router()
+    /// In-app banners over the signed-in UI.
+    let banners = InAppNotifier()
 
     let container: AppContainer
     /// nil until each stream's first value: a cold start with an expired session never flashes Home.

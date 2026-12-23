@@ -33,6 +33,8 @@ struct ItineraryUiState: Equatable {
     var overflow: OverflowSelection?
     /// "Toàn chuyến" day tapped: its full-screen sheet (FR-39), view mode unchanged.
     var daySheet: DayID?
+    /// "+ Thêm hoạt động" in an empty day sheet: SCR-007 opens for this day once the sheet is gone.
+    var addsToDayOnDismiss: DayID?
     var picker: PlacePicker?
 
     var overview: ItineraryOverview? { snapshot?.overview }
@@ -66,12 +68,17 @@ enum ItineraryIntent {
     case dismissOverflow
     case openDaySheet(DayID)
     case dismissDaySheet
+    /// Empty day sheet, Owner: "+ Thêm hoạt động".
+    case addToDay(DayID)
+    case daySheetDismissed
     case requestSetTime(PlaceID)
     case requestMoveDay(PlaceID)
     /// nil = "Bỏ" in the start wheel.
     case pickTime(Int?)
     case pickDay(DayID)
     case clearTime(PlaceID)
+    /// Owner dropped a "Chưa xếp giờ" item on the hour axis (minute already on the 5-minute grid).
+    case dropOnAxis(PlaceID, minute: Int)
     case moveToWishlist(PlaceID)
     case dismissPicker
 }

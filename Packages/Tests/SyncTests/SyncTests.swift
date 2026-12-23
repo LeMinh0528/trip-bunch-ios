@@ -114,7 +114,7 @@ final class SyncTests: XCTestCase {
          "base_currency":"VND","status":"planning","member_count":\(memberCount),"member_preview":[],
          "created_at":"2026-11-29T00:00:00Z","updated_at":"2026-11-29T00:00:00Z",
          \(deleted ? #""deleted_at":"2026-11-29T01:00:00Z","# : "")
-         "version":\(version),"me":{"member_id":"m1","role":"owner","is_favorite":\(isFavorite)}}
+         "version":\(version),"chat_enabled":false,"me":{"member_id":"m1","role":"owner","is_favorite":\(isFavorite)}}
         """
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601

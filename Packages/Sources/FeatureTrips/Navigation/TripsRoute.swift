@@ -1,4 +1,6 @@
+import ChatDomain
 import CoreModel
+import SettlementDomain
 import Sync
 import SwiftUI
 import TripDomain
@@ -10,10 +12,12 @@ public enum TripsRoute: Hashable, Sendable {
     case list
     /// SCR-027.
     case calendar
+    /// SCR-003a Đã lưu trữ (pushed from the archive row of Home).
+    case archive
     /// SCR-004 (present modally).
     case form(TripFormMode)
-    /// SCR-028 shell; `showCreatedDialog` right after creating the trip.
-    case detail(TripID, tab: TripTab = .itinerary, showCreatedDialog: Bool = false)
+    /// SCR-028 shell; `showCreatedDialog` right after creating the trip; `openChat` with the room already up (banner).
+    case detail(TripID, tab: TripTab = .itinerary, showCreatedDialog: Bool = false, openChat: Bool = false)
     /// SCR-022.
     case settings(TripID)
 }
@@ -27,20 +31,35 @@ public enum TripTab: Hashable, Sendable, CaseIterable {
     case itinerary, expenses, members
 }
 
-/// Bodies of the three trip tabs, provided by FeatureItinerary / FeatureExpense / FeatureMembers via the App.
+/// Ways out of the chat room that SCR-028 handles (TRD-07, SCR-019 CHT-10 / CHT-13 / CHT-14).
+public enum TripChatExit: Sendable {
+    case close
+    /// Header members block: close and show the Members tab.
+    case members
+    /// A rejected message: close and open SCR-025.
+    case syncStatus
+    /// The server refused because the chat was turned off / the trip archived: close with `cht_closed`.
+    case closedRemotely
+}
+
+/// Bodies of the three trip tabs and the chat room (SCR-019), provided by FeatureItinerary / FeatureExpense /
+/// FeatureMembers / FeatureChat via the App.
 public struct TripTabsContent {
     public let itinerary: @MainActor (TripID) -> AnyView
     public let expenses: @MainActor (TripID) -> AnyView
     public let members: @MainActor (TripID) -> AnyView
+    public let chat: @MainActor (TripID, _ exit: @escaping @MainActor (TripChatExit) -> Void) -> AnyView
 
     public init(
         itinerary: @escaping @MainActor (TripID) -> AnyView,
         expenses: @escaping @MainActor (TripID) -> AnyView,
-        members: @escaping @MainActor (TripID) -> AnyView
+        members: @escaping @MainActor (TripID) -> AnyView,
+        chat: @escaping @MainActor (TripID, _ exit: @escaping @MainActor (TripChatExit) -> Void) -> AnyView
     ) {
         self.itinerary = itinerary
         self.expenses = expenses
         self.members = members
+        self.chat = chat
     }
 }
 
@@ -58,11 +77,15 @@ public struct TripsDependencies {
     let toggleFavorite: ToggleFavoriteUseCase
     let changeStatus: ChangeTripStatusUseCase
     let setArchived: SetTripArchivedUseCase
+    let setChat: SetTripChatUseCase
     let deleteTrip: DeleteTripUseCase
     let leaveTrip: LeaveTripUseCase
     let transferOwner: TransferOwnerUseCase
     let setFxRate: SetFxRateUseCase
+    let observeBalances: ObserveBalancesUseCase
     let getJoinLink: GetJoinLinkUseCase
+    /// Red dot of the chat button.
+    let chat: any ChatRepository
     let tabs: TripTabsContent
 
     public init(
@@ -70,9 +93,10 @@ public struct TripsDependencies {
         observeSync: ObserveSyncStateUseCase, observeList: ObserveTripListUseCase, createTrip: CreateTripUseCase,
         updateTrip: UpdateTripUseCase, previewDateChange: PreviewDateChangeUseCase, toggleFavorite: ToggleFavoriteUseCase,
         changeStatus: ChangeTripStatusUseCase,
-        setArchived: SetTripArchivedUseCase, deleteTrip: DeleteTripUseCase, leaveTrip: LeaveTripUseCase,
-        transferOwner: TransferOwnerUseCase, setFxRate: SetFxRateUseCase, getJoinLink: GetJoinLinkUseCase,
-        tabs: TripTabsContent
+        setArchived: SetTripArchivedUseCase, setChat: SetTripChatUseCase, deleteTrip: DeleteTripUseCase,
+        leaveTrip: LeaveTripUseCase, transferOwner: TransferOwnerUseCase, setFxRate: SetFxRateUseCase,
+        observeBalances: ObserveBalancesUseCase,
+        getJoinLink: GetJoinLinkUseCase, chat: any ChatRepository, tabs: TripTabsContent
     ) {
         self.trips = trips
         self.members = members
@@ -86,11 +110,14 @@ public struct TripsDependencies {
         self.toggleFavorite = toggleFavorite
         self.changeStatus = changeStatus
         self.setArchived = setArchived
+        self.setChat = setChat
         self.deleteTrip = deleteTrip
         self.leaveTrip = leaveTrip
         self.transferOwner = transferOwner
         self.setFxRate = setFxRate
+        self.observeBalances = observeBalances
         self.getJoinLink = getJoinLink
+        self.chat = chat
         self.tabs = tabs
     }
 }
@@ -101,6 +128,7 @@ public struct TripsNavigation {
     public let openCreateTrip: @MainActor () -> Void
     public let openEditTrip: @MainActor (TripID) -> Void
     public let openCalendar: @MainActor () -> Void
+    public let openArchive: @MainActor () -> Void
     /// SCR-031 scanner / paste-link screens (FeatureMembers).
     public let openJoinScan: @MainActor () -> Void
     public let openJoinLink: @MainActor () -> Void
@@ -114,7 +142,7 @@ public struct TripsNavigation {
     public let openMyBalance: @MainActor (TripID, MemberID) -> Void
     /// Form finished creating: the App replaces the form with `.detail(id, showCreatedDialog: true)`.
     public let tripCreated: @MainActor (TripID) -> Void
-    /// Back / dismiss (form cancel or saved, calendar back, detail back, settings back).
+    /// Back / dismiss (form cancel or saved, calendar back, detail back, settings back, archive emptied).
     public let close: @MainActor () -> Void
     /// Trip deleted, left or no longer accessible → back to Home.
     public let tripRemoved: @MainActor () -> Void
@@ -124,6 +152,7 @@ public struct TripsNavigation {
         openCreateTrip: @escaping @MainActor () -> Void,
         openEditTrip: @escaping @MainActor (TripID) -> Void,
         openCalendar: @escaping @MainActor () -> Void,
+        openArchive: @escaping @MainActor () -> Void,
         openJoinScan: @escaping @MainActor () -> Void,
         openJoinLink: @escaping @MainActor () -> Void,
         openUpgrade: @escaping @MainActor () -> Void,
@@ -139,6 +168,7 @@ public struct TripsNavigation {
         self.openCreateTrip = openCreateTrip
         self.openEditTrip = openEditTrip
         self.openCalendar = openCalendar
+        self.openArchive = openArchive
         self.openJoinScan = openJoinScan
         self.openJoinLink = openJoinLink
         self.openUpgrade = openUpgrade
@@ -162,6 +192,10 @@ public func tripsView(_ route: TripsRoute, dependencies d: TripsDependencies, na
         )
     case .calendar:
         TripCalendarView(viewModel: TripCalendarViewModel(trips: d.trips), navigation: navigation)
+    case .archive:
+        TripArchiveView(
+            viewModel: TripArchiveViewModel(observeList: d.observeList, toggleFavorite: d.toggleFavorite), navigation: navigation
+        )
     case .form(let mode):
         TripFormView(
             viewModel: TripFormViewModel(
@@ -170,12 +204,12 @@ public func tripsView(_ route: TripsRoute, dependencies d: TripsDependencies, na
             ),
             navigation: navigation
         )
-    case .detail(let id, let tab, let showCreatedDialog):
+    case .detail(let id, let tab, let showCreatedDialog, let openChat):
         TripDetailView(
             viewModel: TripDetailViewModel(
-                tripId: id, tab: tab, showCreatedDialog: showCreatedDialog, trips: d.trips, members: d.members,
-                observeSync: d.observeSync, connectivity: d.connectivity, toggleFavorite: d.toggleFavorite,
-                changeStatus: d.changeStatus, getJoinLink: d.getJoinLink
+                tripId: id, tab: tab, showCreatedDialog: showCreatedDialog, openChat: openChat, trips: d.trips,
+                members: d.members, observeSync: d.observeSync, connectivity: d.connectivity,
+                toggleFavorite: d.toggleFavorite, changeStatus: d.changeStatus, getJoinLink: d.getJoinLink, chat: d.chat
             ),
             tabs: d.tabs, navigation: navigation
         )
@@ -183,8 +217,9 @@ public func tripsView(_ route: TripsRoute, dependencies d: TripsDependencies, na
         TripSettingsView(
             viewModel: TripSettingsViewModel(
                 tripId: id, trips: d.trips, members: d.members, observeSync: d.observeSync, connectivity: d.connectivity,
-                changeStatus: d.changeStatus, setArchived: d.setArchived, deleteTrip: d.deleteTrip, leaveTrip: d.leaveTrip,
-                transferOwner: d.transferOwner, setFxRate: d.setFxRate
+                changeStatus: d.changeStatus, setArchived: d.setArchived, setChat: d.setChat, deleteTrip: d.deleteTrip,
+                leaveTrip: d.leaveTrip,
+                transferOwner: d.transferOwner, setFxRate: d.setFxRate, observeBalances: d.observeBalances
             ),
             navigation: navigation
         )

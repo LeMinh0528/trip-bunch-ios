@@ -60,6 +60,8 @@ struct PendingRequestsSheet: View {
     let requests: [JoinRequest]
     let busy: Set<String>
     let canWrite: Bool
+    /// Offline: the sheet stays open with dimmed buttons under a banner.
+    var isOnline = true
     let onApprove: (JoinRequestID) -> Void
     let onReject: (JoinRequestID) -> Void
     let onClose: () -> Void
@@ -69,6 +71,7 @@ struct PendingRequestsSheet: View {
             tr("mem_pending_sheet_title"), subtitle: tr("mem_pending_sheet_subtitle", ["n": String(requests.count)]),
             onClose: onClose
         ) {
+            if !isOnline { Banner(tr("mem_need_network"), style: .warning, icon: Icon.offline) }
             GroupedSection(isFlat: true) {
                 ForEach(requests) { request in
                     PendingRequestRow(

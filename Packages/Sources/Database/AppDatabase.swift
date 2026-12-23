@@ -48,6 +48,7 @@ package final class AppDatabase: Sendable {
             let owner = try String.fetchOne(db, sql: "SELECT value FROM meta WHERE key = 'owner'")
             guard owner != userId else { return }
             for table in Self.dataTables { try db.execute(sql: "DELETE FROM \(table)") }
+            try db.execute(sql: "DELETE FROM meta WHERE key LIKE 'chat_read:%'") // ChatStore last-read marks
             try db.execute(sql: "INSERT OR REPLACE INTO meta (key, value) VALUES ('owner', ?)", arguments: [userId])
         }
     }
@@ -55,7 +56,7 @@ package final class AppDatabase: Sendable {
     /// Tables `resetIfOwnerChanged` empties; later migrations append theirs.
     private static let dataTables = [
         "trips", "trip_members", "trip_fx_rates", "pending_mutations", "sync_state", "trip_days", "places", "place_votes",
-        "expenses", "expense_payers", "expense_splits", "settlements", "history_page",
+        "expenses", "expense_payers", "expense_splits", "settlements", "history_page", "chat_messages",
     ]
 
     private static var migrator: DatabaseMigrator {
@@ -244,6 +245,28 @@ package final class AppDatabase: Sendable {
                 );
                 CREATE INDEX history_page_trip_idx ON history_page (trip_id, occurred_at);
                 -- Cursors taken before `settlements` existed skipped them: pull every trip in full again.
+                DELETE FROM sync_state;
+                """)
+        }
+        migrator.registerMigration("v5_chat") { db in
+            // Chat rows live as long as their trip, and an archived trip has none (CHAT.md §7.4, R7): triggers keep
+            // that whichever module writes `trips`.
+            try db.execute(sql: """
+                ALTER TABLE trips ADD COLUMN chat_enabled INTEGER NOT NULL DEFAULT 0;
+                CREATE TABLE chat_messages (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    trip_id TEXT NOT NULL,
+                    sender_member_id TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    version INTEGER NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX chat_messages_trip_idx ON chat_messages (trip_id, created_at, id);
+                CREATE TRIGGER chat_messages_trip_deleted AFTER DELETE ON trips
+                BEGIN DELETE FROM chat_messages WHERE trip_id = OLD.id; END;
+                CREATE TRIGGER chat_messages_trip_archived AFTER UPDATE OF archived_at ON trips WHEN NEW.archived_at IS NOT NULL
+                BEGIN DELETE FROM chat_messages WHERE trip_id = NEW.id; END;
+                -- Local trips have no `chat_enabled` yet: pull every trip in full again.
                 DELETE FROM sync_state;
                 """)
         }

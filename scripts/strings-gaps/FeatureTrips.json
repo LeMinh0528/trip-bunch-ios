@@ -128,8 +128,8 @@
     "en": "Archive the trip?"
   },
   "tse_archive_confirm_body": {
-    "vi": "Chuyến đi sẽ chỉ xem được với mọi thành viên cho tới khi bỏ lưu trữ.",
-    "en": "The trip becomes read-only for every member until it is unarchived."
+    "vi": "Chuyến đi chuyển sang chỉ xem.",
+    "en": "The trip becomes view-only."
   },
   "tse_leave_confirm_title": {
     "vi": "Rời chuyến đi {trip}?",
@@ -174,5 +174,9 @@
   "tse_fx_currency": {
     "vi": "Tiền tệ",
     "en": "Currency"
+  },
+  "tse_archive_confirm": {
+    "vi": "Lưu trữ",
+    "en": "Archive"
   }
 }

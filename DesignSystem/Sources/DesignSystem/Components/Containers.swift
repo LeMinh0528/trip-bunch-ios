@@ -1,18 +1,18 @@
 import SwiftUI
 
-/// White card on the content tray (DESIGN "Cards / Containers"): surface-container-lowest, 12pt corners, 16pt
-/// padding, soft teal card shadow. Inside sheets and dialogs pass `.flat` (Soft Card Rule: no shadow there).
+/// Card on the surface (DESIGN "Thẻ", design-01): card colour, 16pt corners, 16pt padding, 1pt outline-variant inner
+/// border, no shadow. Inside sheets and dialogs pass `.flat` (no border there).
 public struct Card<Content: View>: View {
     public enum Style: Sendable {
-        /// Card shadow, no border.
+        /// 1pt outline-variant border.
         case plain
         /// Suggestion card: transparent, dashed outline-variant, no shadow ("Thêm chi tiết", Wishlist entry).
         case soft
-        /// Emphasised card: 1pt inner primary ring (prompts).
+        /// Emphasised card: 1.5pt inner primary ring (prompts).
         case highlight
         /// Selected card: 2pt inner primary ring.
         case selected
-        /// No shadow (inside a sheet, dialog or error template).
+        /// No border (inside a sheet, dialog or error template).
         case flat
     }
 
@@ -27,25 +27,25 @@ public struct Card<Content: View>: View {
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.md)
+        let shape = RoundedRectangle(cornerRadius: Radius.card)
         VStack(alignment: .leading, spacing: Spacing.sm) { content }
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(style == .soft ? Color.clear : AppColor.card, in: shape)
             .overlay {
                 switch style {
-                case .plain, .flat: EmptyView()
+                case .flat: EmptyView()
+                case .plain: shape.strokeBorder(AppColor.outlineVariant, lineWidth: 1)
                 case .soft: shape.strokeBorder(AppColor.outlineVariant, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                case .highlight: shape.strokeBorder(AppColor.primary, lineWidth: 1)
+                case .highlight: shape.strokeBorder(AppColor.primary, lineWidth: 1.5)
                 case .selected: shape.strokeBorder(AppColor.primary, lineWidth: 2)
                 }
             }
-            .modifier(OptionalPanelShadow(enabled: style == .plain || style == .highlight || style == .selected))
     }
 }
 
-/// List group (DESIGN "list-group"): white card, 16pt side padding, clipped, rows divided by `RowDivider()`
-/// (the last row has none). `isFlat` drops the shadow inside sheets.
+/// List group (DESIGN "list-group"): card colour, 16pt corners, 1pt outline-variant border, 16pt side padding, clipped,
+/// rows divided by `RowDivider()` (the last row has none). `isFlat` drops the border inside sheets.
 public struct GroupedSection<Content: View>: View {
     private let isFlat: Bool
     private let isBare: Bool
@@ -61,9 +61,9 @@ public struct GroupedSection<Content: View>: View {
     public var body: some View {
         VStack(spacing: 0) { content }
             .padding(.horizontal, isBare ? 0 : Spacing.lg)
-            .background(isBare ? Color.clear : AppColor.card, in: RoundedRectangle(cornerRadius: Radius.md))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.md))
-            .modifier(OptionalPanelShadow(enabled: !isFlat))
+            .background(isBare ? Color.clear : AppColor.card, in: RoundedRectangle(cornerRadius: Radius.card))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.card))
+            .overlay { if !isFlat { RoundedRectangle(cornerRadius: Radius.card).strokeBorder(AppColor.outlineVariant, lineWidth: 1) } }
     }
 }
 
@@ -73,14 +73,8 @@ public struct RowDivider: View {
     public var body: some View { Rectangle().fill(AppColor.outlineVariant).frame(height: 1) }
 }
 
-private struct OptionalPanelShadow: ViewModifier {
-    let enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled { content.panelShadow() } else { content }
-    }
-}
-
-/// List subheader right above a group (DESIGN: Title Small, primary, sentence case), optional trailing content.
+/// Section / group title right above a group (design-01: ink 16/22 700 −0.01em, sentence case — primary is kept for
+/// actions and the balance card); optional trailing content in 12/16 500 on-surface-variant.
 public struct SectionHeader<Trailing: View>: View {
     private let title: String
     private let trailing: Trailing
@@ -92,17 +86,17 @@ public struct SectionHeader<Trailing: View>: View {
 
     public var body: some View {
         HStack {
-            Text(title).typeStyle(.titleSmall).foregroundStyle(AppColor.primary).accessibilityAddTraits(.isHeader)
+            Text(title).sectionTitleStyle().accessibilityAddTraits(.isHeader)
             Spacer()
-            trailing.typeStyle(.titleSmall).foregroundStyle(AppColor.primary)  // wireframe: right-hand `.k` too
+            trailing.typeFace(.labelMedium, size: 12, lineHeight: 16).foregroundStyle(AppColor.onSurfaceVariant)
         }
         .padding(.top, Spacing.sm)
         .padding(.horizontal, Spacing.xs)
     }
 }
 
-/// Screen body on the content tray (DESIGN "Band And Tray Rule"): a scrolling column inside the tray
-/// (content-tray, 24pt top corners, upward tray shadow) laid over the header band. Gutters 16 top/sides/bottom, 8 gap;
+/// Screen body on the content tray (design-01: plain surface under the flat header and its 1pt line; no rounded tray,
+/// no tray shadow). Gutters 16 top/sides/bottom, 8 gap;
 /// `clearsFab` keeps the last row clear of a FAB (16 + 56 + 24). The system / navigation-bar inset comes from the
 /// safe area, never from here (it was a fixed 96 on every screen: empty space above the bar on Thống kê, Lịch sử…).
 public struct ScreenBody<Content: View>: View {
@@ -110,7 +104,12 @@ public struct ScreenBody<Content: View>: View {
     private let clearsFab: Bool
     private let fillsViewport: Bool
     @Environment(\.rootBarScroll) private var onScroll
+    @Environment(\.collapsingHeader) private var header
     @State private var viewportHeight: CGFloat = 0
+    /// Scroll offset (header mode): the top gap that keeps the content under the finger while the header shrinks.
+    @State private var offset: CGFloat = 0
+    /// Opening collapsed: offsets are not reported until the scroll view sits at the collapsed position.
+    @State private var settling = false
 
     /// `fillsViewport`: the column is at least as tall as the visible tray, so a child with
     /// `.frame(maxHeight: .infinity)` (an empty state) centres in what is left; still scrolls when taller.
@@ -122,18 +121,32 @@ public struct ScreenBody<Content: View>: View {
 
     private var bottomPadding: CGFloat { clearsFab ? Spacing.lg + ComponentSize.fab + Spacing.xl : Spacing.lg }
 
+    /// Header mode: the header above shrinks by this much, the content gets it back as top padding (net: no jump).
+    private var headerGap: CGFloat { header.map { min(max(offset, 0), $0.distance) } ?? 0 }
+
     public var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.sm) { content }
-                    .frame(minHeight: fillsViewport ? max(0, viewportHeight - Spacing.lg - bottomPadding) : nil, alignment: .top)
+                    .frame(minHeight: fillsViewport ? max(0, viewportHeight - headerGap - Spacing.lg - bottomPadding) : nil, alignment: .top)
                     .padding(.horizontal, Spacing.lg)
-                    .padding(.top, Spacing.lg)
+                    .padding(.top, Spacing.lg + headerGap)
                     .padding(.bottom, bottomPadding)
+                    // Header mode: tall enough to collapse the header fully, even on a short tab (blank space below).
+                    .frame(minHeight: header.map { viewportHeight - headerGap + $0.distance }, alignment: .top)
                     .background(alignment: .bottom) { Color.clear.frame(height: 1).id(Self.endID) }
+                    .background(alignment: .top) {
+                        if let header {
+                            VStack(spacing: 0) {
+                                Color.clear.frame(height: 0).id(Self.topID)
+                                Color.clear.frame(height: header.distance)
+                                Color.clear.frame(height: 1).id(Self.collapsedID)
+                            }
+                        }
+                    }
                     // iOS 16 scroll tracking: the content's frame in the scroll view's space (minY = −offset).
                     .background {
-                        if onScroll != nil {
+                        if onScroll != nil || header != nil {
                             GeometryReader { content in
                                 let frame = content.frame(in: .named(Self.endID))
                                 Color.clear
@@ -144,6 +157,7 @@ public struct ScreenBody<Content: View>: View {
                     }
             }
             .coordinateSpace(name: Self.endID)
+            .modifier(HeaderSnap(distance: header?.distance ?? 0))
             .background {
                 GeometryReader { viewport in
                     Color.clear
@@ -152,14 +166,33 @@ public struct ScreenBody<Content: View>: View {
                 }
             }
             .onDisappear { onScroll?(0, 0) }
-            .onAppear { Self.scrollToEndForDesignQA(proxy) }
+            .onAppear {
+                Self.scrollToEndForDesignQA(proxy)
+                // Switching tabs while collapsed: the new tab stays collapsed, starting at its top under the tabs.
+                if header?.startsCollapsed == true {
+                    settling = true
+                    DispatchQueue.main.async {
+                        proxy.scrollTo(Self.collapsedID, anchor: .top)
+                        DispatchQueue.main.async { settling = false }
+                    }
+                }
+            }
+            .onChange(of: header?.scrollToTop ?? 0) { _ in
+                withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo(Self.topID, anchor: .top) }
+            }
         }
         .contentTray()
     }
 
     private static var endID: String { "screenBody.end" }
+    private static var topID: String { "screenBody.top" }
+    private static var collapsedID: String { "screenBody.collapsed" }
 
-    private func report(_ content: CGRect) { onScroll?(-content.minY, content.height - viewportHeight) }
+    private func report(_ content: CGRect) {
+        onScroll?(-content.minY, content.height - viewportHeight)
+        offset = -content.minY
+        if !settling { header?.onScroll(-content.minY) }
+    }
 
     /// DEBUG only: launch with `-debugScrollToEnd YES` to open scrolled to the end (bottom-inset QA screenshots);
     /// add `-debugScrollAnchor 1.5` to stop the end marker that many viewports up instead (mid-list: bar hidden).
@@ -172,7 +205,66 @@ public struct ScreenBody<Content: View>: View {
     }
 }
 
+/// A header above a `ScreenBody` that collapses as it scrolls (SCR-028: the hero slides away, the tabs stay).
+/// `ScreenBody` reports its offset, pads its top by the part already collapsed (so the content never jumps), stays tall
+/// enough to collapse fully, and settles released part-way scrolls to open or collapsed (iOS 17+).
+public struct CollapsingHeader {
+    /// Scroll distance that fully collapses the header (the hero height).
+    public var distance: CGFloat
+    /// The header is collapsed now: a `ScreenBody` that appears (another tab) opens at the collapsed position.
+    public var startsCollapsed: Bool
+    /// Changing it scrolls back to the top (tap on the selected tab).
+    public var scrollToTop: Int
+    public var onScroll: (CGFloat) -> Void
+
+    public init(distance: CGFloat, startsCollapsed: Bool, scrollToTop: Int, onScroll: @escaping (CGFloat) -> Void) {
+        self.distance = distance
+        self.startsCollapsed = startsCollapsed
+        self.scrollToTop = scrollToTop
+        self.onScroll = onScroll
+    }
+}
+
+extension EnvironmentValues {
+    public var collapsingHeader: CollapsingHeader? {
+        get { self[CollapsingHeaderKey.self] }
+        set { self[CollapsingHeaderKey.self] = newValue }
+    }
+}
+
+private struct CollapsingHeaderKey: EnvironmentKey {
+    nonisolated(unsafe) static let defaultValue: CollapsingHeader? = nil
+}
+
+/// Released part-way through the collapse: end open or collapsed, whichever is nearer.
+private struct HeaderSnap: ViewModifier {
+    let distance: CGFloat
+
+    func body(content: Content) -> some View {
+        if #available(iOS 17, *), distance > 0 {
+            content.scrollTargetBehavior(HeaderSnapBehavior(distance: distance))
+        } else {
+            content
+        }
+    }
+}
+
+@available(iOS 17, *)
+private struct HeaderSnapBehavior: ScrollTargetBehavior {
+    let distance: CGFloat
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        let y = target.rect.minY
+        if y > 0, y < distance { target.rect.origin.y = y < distance / 2 ? 0 : distance }
+    }
+}
+
 extension View {
+    /// Section / group title type (design-01 `.k`): ink 16/22 700 −0.01em.
+    public func sectionTitleStyle() -> some View {
+        typeFace(.figureMedium, size: 16, lineHeight: 22, tracking: -0.16).foregroundStyle(AppColor.onSurface)
+    }
+
     /// Puts the view in the content tray over the header band (for screens that lay out their own scroll view).
     /// Inside another tray (`.nestedInContentTray()`, e.g. SCR-028 tab bodies) it adds nothing: the outer tray shows through.
     public func contentTray() -> some View { modifier(ContentTrayModifier()) }
@@ -184,6 +276,7 @@ extension View {
 private struct ContentTrayModifier: ViewModifier {
     @Environment(\.isInContentTray) private var isNested
     @Environment(\.isOnRootHeader) private var isOnRootHeader
+    @Environment(\.hasSystemTopBar) private var hasSystemTopBar
 
     func body(content: Content) -> some View {
         if isNested {
@@ -191,10 +284,12 @@ private struct ContentTrayModifier: ViewModifier {
         } else {
             content
                 .background(AppColor.contentTray.ignoresSafeArea(edges: .bottom))
-                // Mask (not clipShape) reaching into the bottom safe area: the tray and its list run on under the
-                // floating navigation bar / home indicator instead of stopping at the safe-area line.
-                .mask { TopRoundedRectangle(radius: Radius.tray).ignoresSafeArea(edges: .bottom) }
-                .elevation(.tray)
+                // Mask (not clipShape) reaching into the bottom safe area: the list runs on under the navigation bar /
+                // home indicator instead of stopping at the safe-area line, but never up into the header.
+                .mask { Rectangle().ignoresSafeArea(edges: .bottom) }
+                // The header's 1pt bottom line; under a system navigation bar its own hairline is that line.
+                // The sky header (root screens, archive) fades into the surface with no line.
+                .overlay(alignment: .top) { if !hasSystemTopBar && !isOnRootHeader { RowDivider() } }
                 .background((isOnRootHeader ? Color.clear : AppColor.headerBand).ignoresSafeArea())
         }
     }
@@ -208,6 +303,18 @@ extension EnvironmentValues {
 }
 
 private struct InContentTrayKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Set by `topBar`: the system navigation bar above draws the header's bottom hairline itself.
+    var hasSystemTopBar: Bool {
+        get { self[SystemTopBarKey.self] }
+        set { self[SystemTopBarKey.self] = newValue }
+    }
+}
+
+private struct SystemTopBarKey: EnvironmentKey {
     static let defaultValue = false
 }
 

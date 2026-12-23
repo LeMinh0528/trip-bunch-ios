@@ -29,6 +29,8 @@ struct PlaceDetailView: View {
                     case .openSyncStatus(let trip): navigation.openSyncStatus(trip)
                     case .openTripEdit(let trip): navigation.openTripEdit(trip) { viewModel.send(.tripEditClosed) }
                     case .close: navigation.close()
+                    case .moved(let text, let trip, let day):
+                        snackbar = SnackbarMessage(text, actionTitle: tr("wsh_moved_view")) { navigation.open(.tab(trip, day: day)) }
                     case .snackbar(let text): snackbar = SnackbarMessage(text, style: .error)
                     }
                 }
@@ -58,7 +60,8 @@ struct PlaceDetailScreen: View {
         .toolbar { ToolbarItemGroup(placement: .navigationBarTrailing) { toolbarItems } }
         .tripDialog(isPresented: Binding(get: { state.isConfirmingDelete }, set: { if !$0 { onIntent(.cancelDelete) } })) {
             TripDialog(
-                kind: .danger, icon: Icon.delete, title: tr("plc_delete_confirm"),
+                kind: .danger, icon: Icon.delete, title: tr("plc_delete_confirm_title", ["name": state.place?.name ?? ""]),
+                message: deleteMessage,
                 primary: .init(tr("plc_delete"), isDestructive: true) { onIntent(.confirmDelete) },
                 cancel: .init(tr("action_cancel")) { onIntent(.cancelDelete) }
             )
@@ -84,6 +87,15 @@ struct PlaceDetailScreen: View {
         return tr("wsh_pick_day_hint_timed", ["start": DateText.clock(minutes: start), "end": DateText.clock(minutes: Self.end(place))])
     }
 
+    /// What the delete takes with it: the Wishlist votes, or the day it leaves.
+    private var deleteMessage: String {
+        guard let place = state.place else { return "" }
+        guard let day = state.snapshot?.day(place.dayId) else {
+            return tr("plc_delete_confirm_wishlist", ["n": String(place.voterIds.count)])
+        }
+        return tr("plc_delete_confirm_day", ["day": String(day.index)])
+    }
+
     /// End of a timed place; a Wishlist item without a duration counts the form default (1 giờ).
     static func end(_ place: Place) -> Int { min((place.startMinute ?? 0) + (place.durationMinutes ?? 60), 1440) }
 
@@ -91,7 +103,12 @@ struct PlaceDetailScreen: View {
         if state.canEdit {
             TopBarIconButton(Icon.edit, accessibilityLabel: tr("plc_edit")) { onIntent(.edit) }
         }
-        if state.canMoveDay || state.canDelete {
+        // Wishlist item (2026-12-07): no ⋯, "Đưa vào lịch trình" is the footer, so the trash sits in the top bar.
+        if state.place?.isWishlist == true {
+            if state.canDelete {
+                TopBarIconButton(Icon.delete, accessibilityLabel: tr("plc_delete")) { onIntent(.requestDelete) }
+            }
+        } else if state.canMoveDay || state.canDelete {
             OverflowMenuButton(items: menuItems)
         }
     }
@@ -142,7 +159,13 @@ struct PlaceDetailScreen: View {
             if let url = place.url {
                 Card {
                     Button { onIntent(.openLink) } label: {
-                        Label(url.host ?? url.absoluteString, systemImage: Icon.link).typeStyle(.labelLarge).foregroundStyle(AppColor.primary)
+                        HStack(spacing: Spacing.sm) {
+                            Image(systemName: Icon.link).accessibilityHidden(true)
+                            Text(url.host ?? url.absoluteString).underline().lineLimit(1)
+                            Spacer(minLength: 0)
+                            Image(systemName: Icon.arrowUpRight).accessibilityHidden(true)
+                        }
+                        .typeStyle(.labelLarge).foregroundStyle(AppColor.primary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(tr("psr_field_url"))
@@ -215,13 +238,13 @@ private struct WishlistActions: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HStack(spacing: Spacing.sm) {
-                SmallButton(tr("plc_vote"), icon: state.votedByMe ? Icon.heartFilled : Icon.heart,
+                SmallButton(tr("wsh_vote_button", ["n": String(place.voterIds.count)]), icon: state.votedByMe ? Icon.heartFilled : Icon.heart,
                             kind: state.votedByMe ? .primary : .ghost) { onIntent(.toggleVote) }
                     .disabled(!state.canVote)
-                    .accessibilityValue(tr("plc_vote_count", ["n": String(place.voterIds.count)]))
                     .accessibilityAddTraits(state.votedByMe ? .isSelected : [])
-                AvatarStack(place.voterIds.map { (name: snapshot.name(of: $0), seed: $0.rawValue) }, ring: AppColor.contentTray)
-                Text(tr("plc_vote_count", ["n": String(place.voterIds.count)])).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
+                if !place.voterIds.isEmpty {
+                    AvatarStack(place.voterIds.map { (name: snapshot.name(of: $0), seed: $0.rawValue) }, ring: AppColor.contentTray)
+                }
             }
         }
     }

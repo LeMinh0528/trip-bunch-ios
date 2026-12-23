@@ -439,7 +439,8 @@ VStack(spacing: Spacing.sm) {
         }
         TripCard(
             symbol: "mountain.2", tint: .green,
-            title: "Một chuyến đi có tên rất dài để kiểm tra xuống dòng của thẻ chuyến đi", statusTag: "Đang đi",
+            title: "Một chuyến đi có tên rất dài để kiểm tra xuống dòng của thẻ chuyến đi",
+            status: TripStatusChip("Đang diễn ra", kind: .go),
             meta: [[.init(icon: Icon.archive, text: "03/2025"), .init(icon: Icon.user, text: "Thành viên")]]
         ) {
             FavoriteButton(isFavorite: false) {}

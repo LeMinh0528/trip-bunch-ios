@@ -11,13 +11,15 @@ final class SyncStatusViewModel: ObservableObject {
     let effects = EffectQueue<SyncStatusUiEffect>()
     private let observeState: ObserveSyncStateUseCase
     private let discard: DiscardSyncItemUseCase
+    private let retry: RetrySyncItemUseCase
     private let trips: any TripRepository
     private let connectivity: any Connectivity
 
     init(
         focusTrip: TripID?, observeState: ObserveSyncStateUseCase, discard: DiscardSyncItemUseCase,
-        trips: any TripRepository, connectivity: any Connectivity
+        retry: RetrySyncItemUseCase, trips: any TripRepository, connectivity: any Connectivity
     ) {
+        self.retry = retry
         state = SyncStatusUiState(focusTrip: focusTrip)
         self.observeState = observeState
         self.discard = discard
@@ -49,14 +51,23 @@ final class SyncStatusViewModel: ObservableObject {
     func send(_ intent: SyncStatusIntent) {
         switch intent {
         case .editTapped(let item): effects.send(.edit(item))
+        case .resendTapped(let item): resend(item)
         case .discardTapped(let item): state.pendingDiscard = item
         case .discardCancelled: state.pendingDiscard = nil
         case .discardConfirmed: discardPending()
         }
     }
 
+    /// SYN-08: back in the queue with the same id; offline it simply waits there.
+    private func resend(_ item: SyncItem) {
+        let retry = self.retry
+        Task {
+            do { try await retry(item.id) } catch { effects.send(.error(tr("err_local_write_failed"))) }
+        }
+    }
+
     private func discardPending() {
-        guard let item = state.pendingDiscard, state.discardingId == nil, state.isOnline else { return }
+        guard let item = state.pendingDiscard, state.discardingId == nil, state.isOnline || item.entity == .chatMessage else { return }
         state.pendingDiscard = nil
         state.discardingId = item.id
         let discard = self.discard

@@ -12,14 +12,10 @@ public enum AppColor {
     public static let onPrimaryMuted = alpha(onPrimary, C.Invite.mutedMix, dark: C.Invite.mutedMix)
     /// Modal scrim: `scrim` at 32 % (dark 56 %) — dialogs, sheets, open FAB menu.
     public static let scrimOverlay = alpha(scrim, 0.32, dark: Tokens.Elevation.Dark.scrim)
-    /// Segmented track placed on the content tray: primary 9 % (dark 8 %).
-    public static let segmentTrack = alpha(primary, C.Segmented.trayTint, dark: C.Segmented.trayTintDark)
-    /// Inner 1pt ring of the segmented track on the tray: primary 14 % (dark 16 %).
-    public static let segmentTrackStroke = alpha(primary, C.Segmented.trayRing, dark: C.Segmented.trayRingDark)
-    /// Segmented track inside the header band: white 62 % (dark: black 28 %, `segmented.bandAlphaDark`).
-    public static let segmentTrackOnBand = dynamic(0xFFFFFF, 0x000000, lightAlpha: C.Segmented.bandAlpha, darkAlpha: 0.28)
-    /// Segmented track inside a card or sheet: white with an outline-variant ring (dark: surface).
-    public static let segmentTrackInCard = pick(surfaceContainerLowest, surface)
+    /// Segmented track (design-01, every placement): surface-container-high, no ring.
+    public static let segmentTrack = surfaceContainerHigh
+    /// Selected segment: white pill (dark: the card colour — design-01 sets surface-container-lowest = card in dark).
+    public static let segmentThumb = card
     /// Field with an error: error-container 35 % (dark 22 %) over the card.
     public static let fieldErrorFill = alpha(errorContainer, C.TextField.errorWash, dark: C.TextField.errorWashDark)
     /// Disabled filled button: on-surface 10 % (dark 12 %) container, 38 % content (`stateLayer`).
@@ -50,13 +46,36 @@ public enum AppColor {
     /// Light rim of dialogs, menus and sheets in dark (`elevation.dark.overlayRim`); clear in light.
     public static let overlayRim = dynamic(0xFFFFFF, 0xFFFFFF, lightAlpha: 0, darkAlpha: Tokens.Elevation.Dark.overlayRimAlpha)
 
-    /// Floating navigation bar: warning-container 14 % over surface-container-lowest, warm cream (dark:
-    /// surface-container-high) — `component.navigationBar.background`.
-    /// Guest banner (SCR-003): secondary container 55 % over the lowest surface (dark: 40 % over surface container).
-    public static let guestBanner = blend(pick(surfaceContainerLowest, surfaceContainer), secondaryContainer, 0.55, dark: 0.40)
-    public static let navigationBar = pick(blend(surfaceContainerLowest, warningContainer, 0.14, dark: 0.14), surfaceContainerHigh)
-    /// Shadow tone of the navigation bar: deep teal `#00282C` (dark: black).
-    static let navigationBarShadow = dynamic(0x00282C, 0x000000)
+    /// Google sign-in button: card / on-surface / outline; dark = Google's own dark style
+    /// (`color.onboarding.googleButtonDark`: #131314 fill, #8E918F border, #E3E3E3 text — brand values, not roles).
+    public static let googleButton = pick(card, Color(uiColor: UIColor(hex: 0x131314)))
+    public static let onGoogleButton = pick(onSurface, Color(uiColor: UIColor(hex: 0xE3E3E3)))
+    public static let googleButtonStroke = pick(outline, Color(uiColor: UIColor(hex: 0x8E918F)))
+
+    /// Guest banner (SCR-003, 2026-12-19): white card (dark surface-container-low), outlined.
+    public static let guestBanner = pick(surfaceContainerLowest, surfaceContainerLow)
+    /// Root header action (calendar) on the sky (`component.rootHeaderAction`): surface-container-lowest 80 % with a
+    /// primary 10 % ring (dark: white 6 %, no ring).
+    public static let rootHeaderAction = pick(alpha(surfaceContainerLowest, 0.80, dark: 0.80), Color.white.opacity(0.06))
+    public static let rootHeaderActionRing = alpha(primary, 0.10, dark: 0)
+    /// Flat navigation bar of the root screens: the card colour (`--nav-bg`: white, dark #1A1F2A).
+    public static let navigationBar = card
+
+    /// Main FAB: primary (dark `component.fab.darkBackground` #3B5BB0 — the light primary is too pale for white text);
+    /// its icon and word are white in both themes.
+    public static let onFab = Color.white
+
+    /// Balance card (`balanceOwed` / `balanceDebt`, DESIGN "Thẻ số dư"): white text; secondary lines white 86 %,
+    /// icon tile white 16 %, hint rule white 22 %, the "›" disc 18 % white mixed into the card colour.
+    public static func balanceCard(isDebt: Bool) -> Color { isDebt ? balanceDebt : balanceOwed }
+    public static let onBalanceCard = Color.white
+    public static let onBalanceCardMuted = Color.white.opacity(Tokens.Component.BalanceCard.mutedAlpha)
+    public static let balanceIconTile = Color.white.opacity(Tokens.Component.BalanceCard.iconTileAlpha)
+    public static let balanceHintRule = Color.white.opacity(Tokens.Component.BalanceCard.hintLineAlpha)
+    public static func balanceGoDisc(isDebt: Bool) -> Color {
+        let mix = Tokens.Component.BalanceCard.goDiscMix
+        return blend(balanceCard(isDebt: isDebt), .white, mix, dark: mix)
+    }
 
     /// `color.trip.*` (proposal values); graphite and slate are lifted in dark (`trip.dark`).
     public static func trip(_ key: TripTint) -> Color { dynamic(key.hex, key.darkHex) }

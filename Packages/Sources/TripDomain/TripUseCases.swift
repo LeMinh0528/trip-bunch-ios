@@ -175,6 +175,15 @@ public struct SetTripArchivedUseCase: Sendable {
     }
 }
 
+/// SCR-022 "Trò chuyện nhóm" switch (TSE-14).
+public struct SetTripChatUseCase: Sendable {
+    private let trips: any TripRepository
+    public init(trips: any TripRepository) { self.trips = trips }
+    public func callAsFunction(_ id: TripID, enabled: Bool) async throws {
+        try await trips.setChatEnabled(id, enabled: enabled)
+    }
+}
+
 /// Permanent delete; the user must type the exact trip title (SCR-022).
 public struct DeleteTripUseCase: Sendable {
     private let trips: any TripRepository

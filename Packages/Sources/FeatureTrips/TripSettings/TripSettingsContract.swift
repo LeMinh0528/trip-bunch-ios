@@ -26,10 +26,13 @@ enum TripSettingsConfirm: Equatable {
 
 /// E4: why the action is refused, shown as a rule snackbar with ✕.
 struct TripSettingsExplain: Equatable {
-    let title: String
+    /// nil: one-line bar.
+    let title: String?
     let message: String
     /// "Xem số dư của bạn" (leave refused because of a balance); the bar then stays until closed.
     var showsBalanceAction = false
+    /// "Bỏ lưu trữ" (reopen refused because the trip is archived, TRIP_LOCKED).
+    var showsUnarchiveAction = false
     /// INVALID_TRANSITION: the trip changed elsewhere (sync glyph).
     var tripChanged = false
 }
@@ -44,10 +47,14 @@ struct TripSettingsUiState: Equatable {
     var isSubmitting = false
     /// My expenses still in the outbox (warning before ending, FR-SYNC-09).
     var pendingExpenseCount = 0
+    /// Some member balance ≠ 0: the archive dialog warns about it.
+    var hasOpenBalance = false
     var sheet: TripSettingsSheet?
     var confirm: TripSettingsConfirm?
     var fxError: String?
     var deleteText = ""
+    /// Value asked of `PUT /trips/{id}/chat` while it runs; nil = show the trip's value (a failure reverts, TSE-14).
+    var chatSwitch: Bool?
 
     var isOwner: Bool { trip?.isOwner ?? false }
     var canAct: Bool { isOnline && !isSubmitting }
@@ -57,6 +64,10 @@ struct TripSettingsUiState: Equatable {
     var canEditTrip: Bool { isOwner && trip?.lockState.isReadOnly == false }
     var transitions: [TripTransition] { trip.map(ChangeTripStatusUseCase.available(for:)) ?? [] }
     var transferCandidates: [TripMember] { members.filter { !$0.isPlaceholder && $0.isActive && !$0.isMe } }
+    /// "Trò chuyện nhóm" group: Owner only, hidden once archived (CHAT.md R1).
+    var showsChatSection: Bool { isOwner && trip?.isArchived == false }
+    var chatEnabled: Bool { chatSwitch ?? trip?.chatEnabled ?? false }
+    var canToggleChat: Bool { isOnline && chatSwitch == nil }
     var deleteMatches: Bool { trip.map { DeleteTripUseCase.confirmMatches(deleteText, title: $0.title) } ?? false }
 }
 
@@ -78,6 +89,7 @@ enum TripSettingsIntent {
     case cancelConfirm
     case dismissSheet
     case viewMyBalance
+    case chatToggled(Bool)
     case back
 }
 

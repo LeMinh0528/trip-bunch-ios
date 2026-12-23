@@ -34,6 +34,7 @@ final class SignInViewModel: ObservableObject {
 
     private func authenticate() {
         guard state.canStart else { return }
+        guard state.isOnline else { return effects.send(.offline) }
         state.isAuthenticating = true
         state.failure = nil
         let mode = state.mode

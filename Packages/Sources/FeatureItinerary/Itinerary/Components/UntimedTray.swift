@@ -4,8 +4,8 @@ import DesignSystem
 import ItineraryDomain
 import SwiftUI
 
-/// "Chưa xếp giờ" tray above the hour axis (all-day style). No numbers.
-/// ponytail: drag onto the axis / reorder is replaced by the long-press "Đặt giờ…" menu; add drag & drop later.
+/// "Chưa xếp giờ" tray above the hour axis (all-day style). No numbers. The Owner drags a pill onto the axis to set
+/// its start (`DayTimelineView` drop); long-press "Đặt giờ…" does the same for VoiceOver.
 struct UntimedTray: View {
     let places: [Place]
     let canEdit: Bool
@@ -14,7 +14,7 @@ struct UntimedTray: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(tr("iti_untimed_group")).typeStyle(.titleSmall).foregroundStyle(AppColor.primary).accessibilityAddTraits(.isHeader)
+                Text(tr("iti_untimed_group")).sectionTitleStyle().accessibilityAddTraits(.isHeader)
                 Spacer()
                 if canEdit { Text(tr("iti_untimed_hint")).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant) }
             }
@@ -40,11 +40,22 @@ struct UntimedTray: View {
                 .contextMenu {
                     if canEdit { PlaceMenuItems(placeId: place.id, hasTime: false, onIntent: onIntent) }
                 }
+                .modifier(DraggablePlace(id: place.id, isEnabled: canEdit))
             }
         }
         .padding(.horizontal, 10)
         .padding(.top, Spacing.sm)
         .padding(.bottom, 10)
         .overlay(RoundedRectangle(cornerRadius: Radius.md).strokeBorder(AppColor.outlineVariant, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+    }
+}
+
+/// Drag payload: the place id string, read back by the hour axis.
+private struct DraggablePlace: ViewModifier {
+    let id: PlaceID
+    let isEnabled: Bool
+
+    func body(content: Content) -> some View {
+        if isEnabled { content.draggable(id.rawValue) } else { content }
     }
 }

@@ -1,3 +1,5 @@
+import ChatData
+import ChatDomain
 import CoreModel
 import Database
 import Foundation
@@ -43,6 +45,7 @@ public final class AppContainer {
     public let expenses: any ExpenseRepository
     public let settlements: any SettlementRepository
     public let history: any HistoryRepository
+    public let chat: any ChatRepository
 
     public init(environment: AppEnvironment) {
         self.environment = environment
@@ -58,6 +61,7 @@ public final class AppContainer {
         database = AppDatabase.openDefault()
         outbox = SyncEngine(database: database, api: api, handlers: [
             makeTripSyncHandler(), makeItinerarySyncHandler(), makeExpenseSyncHandler(), makeSettlementSyncHandler(),
+            makeChatSyncHandler(),
         ])
         realtime = RealtimeClient(api: api, database: database, engine: outbox)
         let userData = makeUserData(api: api)
@@ -73,6 +77,7 @@ public final class AppContainer {
         expenses = makeExpenseRepository(api: api, database: database, sync: outbox)
         settlements = makeSettlementRepository(api: api, database: database, sync: outbox)
         history = makeHistoryRepository(api: api, database: database)
+        chat = makeChatRepository(api: api, database: database, sync: outbox)
     }
 
     // MARK: Sync triggers (MOBILE §2.1 "Kích hoạt")
@@ -138,6 +143,9 @@ public final class AppContainer {
             break
         }
     }
+
+    /// In-app banner input (wireframe 14): what other members just did, after each delta pull.
+    public func observeInAppEvents() -> AsyncStream<InAppEvent> { outbox.observeInAppEvents() }
 
     // MARK: Build info
 

@@ -65,6 +65,8 @@ final class WishlistViewModel: ObservableObject {
             state.isCategorySheetOpen = false
         case .closeCategory: state.isCategorySheetOpen = false
         case .toggleVote(let id): vote(id)
+        case .openVoters(let id): state.votersPlaceId = id
+        case .closeVoters: state.votersPlaceId = nil
         case .toggleScheduled: state.isScheduledExpanded.toggle()
         case .confirmSelection: confirm()
         case .pickDay(let day):

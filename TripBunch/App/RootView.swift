@@ -29,7 +29,7 @@ struct RootView: View {
                 navigator.update(.forceUpdate)
             } else {
                 switch app.session {
-                case .loading: LoadingState().frame(maxWidth: .infinity, maxHeight: .infinity).background(AppColor.contentTray)
+                case .loading: LaunchSplash()
                 case .signedOut:
                     let route: AuthRoute = app.onboardingSeen
                         ? .signIn(.signIn, inviteToken: app.pendingInviteToken) : .onboarding
@@ -39,6 +39,7 @@ struct RootView: View {
                     )
                 case .signedIn:
                     MainTabView(app: app, navigator: navigator)
+                        .overlay { InAppBannerLayer(notifier: app.banners) }
                         .sessionAlerts(
                             auth: app.container.auth,
                             onGuestReset: { signIn in
@@ -51,6 +52,11 @@ struct RootView: View {
         }
         .windowColorScheme(app.colorScheme)
         .task { await app.observe() }
+        .task {
+            await app.banners.run(
+                app.container.observeInAppEvents(), isSignedIn: { app.session == .signedIn }, open: navigator.openBanner
+            )
+        }
         .onOpenURL { url in
             if !handleGoogleSignInURL(url) { app.handle(url: url) }
         }
@@ -92,5 +98,19 @@ private struct WindowStyleSetter: UIViewRepresentable {
         func apply() {
             window?.overrideUserInterfaceStyle = style
         }
+    }
+}
+
+/// Same picture as the launch screen (Info.plist `UILaunchScreen`) while the session loads, so the hand-off is
+/// seamless: centred on the whole screen, not the safe area.
+private struct LaunchSplash: View {
+    var body: some View {
+        ZStack {
+            Color("SplashBackground")
+            Image("SplashIcon").accessibilityHidden(true)
+        }
+        .ignoresSafeArea()
+        .accessibilityElement()
+        .accessibilityLabel("TripBunch")
     }
 }

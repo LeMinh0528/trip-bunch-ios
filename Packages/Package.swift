@@ -27,6 +27,7 @@ let package = Package(
         .library(name: "ExpenseDomain", targets: ["ExpenseDomain"]),
         .library(name: "SettlementDomain", targets: ["SettlementDomain"]),
         .library(name: "HistoryDomain", targets: ["HistoryDomain"]),
+        .library(name: "ChatDomain", targets: ["ChatDomain"]),
         .library(name: "FeatureAuth", targets: ["FeatureAuth"]),
         .library(name: "FeatureTrips", targets: ["FeatureTrips"]),
         .library(name: "FeatureItinerary", targets: ["FeatureItinerary"]),
@@ -36,6 +37,7 @@ let package = Package(
         .library(name: "FeatureHistory", targets: ["FeatureHistory"]),
         .library(name: "FeatureSettings", targets: ["FeatureSettings"]),
         .library(name: "FeatureSync", targets: ["FeatureSync"]),
+        .library(name: "FeatureChat", targets: ["FeatureChat"]),
         .library(name: "FeatureUpdate", targets: ["FeatureUpdate"]),
     ],
     dependencies: [
@@ -80,6 +82,7 @@ let package = Package(
         .target(name: "ExpenseDomain", dependencies: ["CoreModel", "Money", "TripDomain"]),
         .target(name: "SettlementDomain", dependencies: ["CoreModel", "Money", "TripDomain", "ExpenseDomain"]),
         .target(name: "HistoryDomain", dependencies: ["CoreModel", "TripDomain"]),
+        .target(name: "ChatDomain", dependencies: ["CoreModel"]),
 
         // MARK: Data (in-memory placeholders; never depend on another Data module)
         .target(name: "UserData", dependencies: ["UserDomain", "CoreModel", "NetworkClient"]),
@@ -95,10 +98,11 @@ let package = Package(
             "HistoryDomain", "CoreModel", "NetworkClient", "Database", grdb,
             .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
         ]),
+        .target(name: "ChatData", dependencies: ["ChatDomain", "CoreModel", "NetworkClient", "Database", "Sync", grdb]),
 
         // MARK: Features (SwiftUI; domains + DesignSystem + CoreModelUI only, never another feature or a Data module)
         .target(name: "FeatureAuth", dependencies: feature + ["UserDomain"], resources: [.process("Resources")]),
-        .target(name: "FeatureTrips", dependencies: feature + ["TripDomain", "UserDomain", "Sync"]),
+        .target(name: "FeatureTrips", dependencies: feature + ["TripDomain", "UserDomain", "SettlementDomain", "ChatDomain", "Sync"]),
         .target(name: "FeatureItinerary", dependencies: feature + ["Money", "TripDomain", "ItineraryDomain"]),
         .target(name: "FeatureExpense", dependencies: feature + [
             "Money", "TripDomain", "ItineraryDomain", "ExpenseDomain", "SettlementDomain",
@@ -109,12 +113,13 @@ let package = Package(
         .target(name: "FeatureSettings", dependencies: feature + ["UserDomain", "Sync"]),
         .target(name: "FeatureSync", dependencies: feature + ["Sync", "TripDomain"]),
         .target(name: "FeatureUpdate", dependencies: feature),
+        .target(name: "FeatureChat", dependencies: feature + ["TripDomain", "ChatDomain"]),
 
         // MARK: Composition root (the only target that sees Data modules)
         .target(name: "AppComposition", dependencies: [
             "CoreModel", "Sync", "NetworkClient", "Database",
-            "UserDomain", "TripDomain", "ItineraryDomain", "ExpenseDomain", "SettlementDomain", "HistoryDomain",
-            "UserData", "TripData", "ItineraryData", "ExpenseData", "SettlementData", "HistoryData",
+            "UserDomain", "TripDomain", "ItineraryDomain", "ExpenseDomain", "SettlementDomain", "HistoryDomain", "ChatDomain",
+            "UserData", "TripData", "ItineraryData", "ExpenseData", "SettlementData", "HistoryData", "ChatData",
             .product(name: "GoogleSignIn", package: "GoogleSignIn-iOS"),
         ]),
 

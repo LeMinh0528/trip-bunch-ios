@@ -118,6 +118,29 @@ struct FxRatesSection: View {
     }
 }
 
+/// SCR-022 §7 "Trò chuyện nhóm": one switch, Owner only, online only (TSE-14).
+struct ChatSection: View {
+    let state: TripSettingsUiState
+    let onIntent: (TripSettingsIntent) -> Void
+
+    var body: some View {
+        if state.showsChatSection {
+            SectionHeader(tr("tse_section_chat"))
+            GroupedSection {
+                Toggle(isOn: Binding(get: { state.chatEnabled }, set: { onIntent(.chatToggled($0)) })) {
+                    HStack(spacing: Spacing.md) {
+                        IconTile(Icon.chat)
+                        Text(tr("tse_chat_toggle")).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
+                    }
+                }
+                .toggleStyle(.tripSwitch)
+                .frame(minHeight: TouchTarget.row)
+                .disabled(!state.canToggleChat)
+            }
+        }
+    }
+}
+
 /// Archive, transfer, leave, delete — destructive last (SCR-022 §5).
 struct TripAdminSection: View {
     // Wireframe 08: the admin group sits under the rates with no subheader (8pt gap).

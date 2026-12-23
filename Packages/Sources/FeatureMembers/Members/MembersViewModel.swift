@@ -232,7 +232,8 @@ final class MembersViewModel: ObservableObject {
             guard let member else { break }
             sendUnassignSettled(member)
             return
-        case .nameTaken:
+        // Approve: the server answers 422 VALIDATION_FAILED when the name was taken meanwhile (FR-MEM-15).
+        case .nameTaken, .validation where request != nil:
             let name = request?.newDisplayName ?? request?.requesterName ?? ""
             effects.send(.rule(
                 title: tr("mem_err_approve", ["name": name]), message: tr("mem_err_approve_name_taken", ["name": name]), balanceOf: nil

@@ -71,7 +71,10 @@ struct ItineraryScreen: View {
                 placeTotal: { state.snapshot?.totalBase(of: $0) }, onClose: { onIntent(.dismissOverflow) }, onIntent: onIntent
             )
         }
-        .sheet(item: Binding(get: { state.daySheetPlan }, set: { if $0 == nil { onIntent(.dismissDaySheet) } })) { plan in
+        .sheet(
+            item: Binding(get: { state.daySheetPlan }, set: { if $0 == nil { onIntent(.dismissDaySheet) } }),
+            onDismiss: { onIntent(.daySheetDismissed) }
+        ) { plan in
             let currency = state.overview?.trip.baseCurrency ?? .vnd
             PlaceListSheet(
                 title: TripOverviewList.title(plan.day),
@@ -81,7 +84,9 @@ struct ItineraryScreen: View {
                 timed: plan.timeline.timed, untimed: plan.timeline.untimed, currency: currency,
                 canEdit: state.permissions?.canEditItinerary == true,
                 placeTotal: { state.snapshot?.totalBase(of: $0) }, onClose: { onIntent(.dismissDaySheet) },
-                onOpenTimeline: { onIntent(.selectDay(plan.id)) }, onIntent: onIntent
+                onOpenTimeline: { onIntent(.selectDay(plan.id)) },
+                onAddToDay: state.permissions?.canEditItinerary == true ? { onIntent(.addToDay(plan.id)) } : nil,
+                onIntent: onIntent
             )
         }
         .sheet(item: Binding(get: { state.picker }, set: { if $0 == nil { onIntent(.dismissPicker) } })) { picker in

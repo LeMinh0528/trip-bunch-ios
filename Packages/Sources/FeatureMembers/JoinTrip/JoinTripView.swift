@@ -4,7 +4,7 @@ import DesignSystem
 import SwiftUI
 import TripDomain
 
-/// SCR-016 entry (modal "Tham gia trip"). Re-checks the request when the app returns to foreground.
+/// SCR-016 entry (modal "Tham gia trip"). Re-checks a pending request every 5 s and when the app returns to foreground.
 struct JoinTripView: View {
     @StateObject private var viewModel: JoinTripViewModel
     let navigation: MembersNavigation
@@ -20,6 +20,7 @@ struct JoinTripView: View {
         JoinTripScreen(state: viewModel.state, onIntent: viewModel.send, snackbar: $snackbar)
             .onChange(of: scenePhase) { phase in if phase == .active { viewModel.send(.refresh) } }
             .task { await viewModel.observe() }
+            .task { await viewModel.pollWhilePending() }
             .task {
                 for await effect in viewModel.effects.stream() {
                     switch effect {

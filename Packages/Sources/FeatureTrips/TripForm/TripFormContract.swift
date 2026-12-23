@@ -25,6 +25,8 @@ struct TripFormUiState: Equatable {
     var isDiscardConfirmVisible = false
     /// Edit: new dates drop days that hold places → "Chuyến đi còn n ngày" / "Bỏ ngày của chuyến đi?" before saving.
     var shrink: PreviewDateChangeUseCase.Shrink?
+    /// Saved edit sent these places to the Wishlist: listed before the form closes (FR-MAP-01).
+    var movedToWishlist: [String] = []
     /// The 8 icons of the form row: picked-from-sheet icons move to the front (SCR-004 `iconRow`).
     var iconRow: [TripIconKey] = TripIconKey.quickPicks
     /// "Thường dùng" of the currency sheet (max 5).
@@ -77,6 +79,7 @@ enum TripFormIntent {
     case cancelDiscard
     case confirmShrink
     case cancelShrink
+    case movedToWishlistSeen
 }
 
 enum TripFormUiEffect: Sendable {

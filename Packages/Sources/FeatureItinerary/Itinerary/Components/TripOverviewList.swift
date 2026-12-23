@@ -45,7 +45,8 @@ struct TripOverviewList: View {
             if items.more > 0 {
                 Text(tr("iti_trip_more_items", ["n": String(items.more)])).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
             }
-            Text(tr("iti_trip_row_summary", [
+            // Empty day: "Chưa có hoạt động" instead of "0 điểm · 0đ".
+            Text(plan.timeline.placeCount == 0 && plan.budgetBase == 0 ? tr("iti_day_card_empty") : tr("iti_trip_row_summary", [
                 "n": String(plan.timeline.placeCount), "budget": ItineraryText.money(plan.budgetBase, currency),
             ]))
             .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)

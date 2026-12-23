@@ -34,6 +34,8 @@ package final class SyncEngine: SyncRepository, @unchecked Sendable {
     /// Guarded by `lock`.
     private var senders: [String: (id: UUID, task: Task<Void, Never>)] = [:]
     private var pulls: [String: Task<Void, Never>] = [:]
+    private var pullAgain: Set<String> = []
+    private var eventObservers: [UUID: AsyncStream<InAppEvent>.Continuation] = [:]
 
     package init(database: AppDatabase, api: APIClient, handlers: [any SyncHandler]) {
         self.database = database
@@ -75,13 +77,26 @@ package final class SyncEngine: SyncRepository, @unchecked Sendable {
         }
     }
 
-    /// Delta pull of one trip (full snapshot when there is no cursor yet or after 410). Concurrent calls share one run.
+    /// Delta pull of one trip (full snapshot when there is no cursor yet or after 410). A call while a run is going
+    /// joins it and marks the trip: the run then pulls once more, so a change committed after the running pull read
+    /// the server (e.g. a realtime message arriving mid-pull) is not left out until the next trigger.
     package func pull(_ tripId: String) async {
         let task = lock.withLock { () -> Task<Void, Never> in
-            if let running = pulls[tripId] { return running }
+            if let running = pulls[tripId] {
+                pullAgain.insert(tripId)
+                return running
+            }
             let task = Task { [weak self] in
-                await self?.runPull(tripId)
-                self?.lock.withLock { self?.pulls[tripId] = nil }
+                var again = true
+                while again {
+                    guard let self else { return }
+                    await self.runPull(tripId)
+                    again = self.lock.withLock {
+                        if self.pullAgain.remove(tripId) != nil { return true }
+                        self.pulls[tripId] = nil
+                        return false
+                    }
+                }
             }
             pulls[tripId] = task
             return task
@@ -109,6 +124,26 @@ package final class SyncEngine: SyncRepository, @unchecked Sendable {
     /// Entities whose queued write hit 409 VERSION_CONFLICT and were replaced by the server's latest (FR-SYNC-04):
     /// screens showing them say "Mục này vừa được sửa ở nơi khác…" (`sync_taken_latest`). nil until the first one.
     package let takenLatest = Broadcast<TakenLatest?>(nil)
+
+    /// Realtime `join_request.changed` (Owner only, no delta pull): (trip id, request id); TripStore reloads the
+    /// pending list and reports a new request.
+    package let joinRequestChanged = Broadcast<(tripId: String, requestId: String)?>(nil)
+
+    /// Banners found outside a delta pull (a new join request).
+    package func emit(_ event: InAppEvent) {
+        let observers = lock.withLock { Array(eventObservers.values) }
+        observers.forEach { $0.yield(event) }
+    }
+
+    /// What other members just did, from each delta pull once it committed (in-app banners, wireframe 14).
+    /// Full snapshots never report anything.
+    package func observeInAppEvents() -> AsyncStream<InAppEvent> {
+        AsyncStream { continuation in
+            let id = UUID()
+            lock.withLock { eventObservers[id] = continuation }
+            continuation.onTermination = { [weak self] _ in self?.lock.withLock { self?.eventObservers[id] = nil } }
+        }
+    }
 
     // MARK: SyncRepository
 
@@ -239,6 +274,16 @@ package final class SyncEngine: SyncRepository, @unchecked Sendable {
     // MARK: Pulling
 
     private func runPull(_ tripId: String) async {
+        let found = await pullPages(tripId)
+        guard !found.isEmpty, let events = try? await database.writer.read({ db in
+            try found.compactMap { try InAppEvents.event($0, tripId: tripId, db: db) }
+        }) else { return }
+        events.forEach(emit)
+    }
+
+    /// Pulls until the trip is up to date; returns the transitions seen in what other members changed.
+    private func pullPages(_ tripId: String) async -> [InAppTransition] {
+        var found: [InAppTransition] = []
         var cursor = try? await database.writer.read { db in
             try Int64.fetchOne(db, sql: "SELECT cursor FROM sync_state WHERE trip_id = ?", arguments: [tripId])
         }
@@ -254,27 +299,34 @@ package final class SyncEngine: SyncRepository, @unchecked Sendable {
                 continue
             } catch let error as AppError where error.code == .notFound || error.code == .forbidden {
                 if await api.session.current != nil { removeTrip(tripId) } // no longer a member (FR-SYNC-08)
-                return
+                return found
             } catch {
-                return // offline / server down: next trigger tries again
+                return found // offline / server down: next trigger tries again
             }
             let snapshot = cursor == nil
             do {
-                try await database.writer.write { [handlers] db in
+                found += try await database.writer.write { [handlers] db -> [InAppTransition] in
+                    var seen: [InAppTransition] = []
                     if snapshot { for handler in handlers { try handler.clear(tripId: tripId, db: db) } }
                     for item in page.items {
+                        let watched = snapshot ? nil : try InAppEvents.watch(item, db: db)
                         try handlers.first { $0.changeEntities.contains(item.entity) }?
                             .apply(item, tripId: tripId, snapshot: snapshot, db: db)
+                        if let watched {
+                            seen += try InAppEvents.transitions(item, table: watched.table, before: watched.before, db: db)
+                        }
                     }
                     try db.execute(sql: "INSERT OR REPLACE INTO sync_state (trip_id, cursor, last_synced_at) VALUES (?, ?, ?)",
                                    arguments: [tripId, page.nextCursor, Date()])
+                    return seen
                 }
             } catch {
-                return
+                return found
             }
             cursor = page.nextCursor
-            if !page.hasMore { return }
+            if !page.hasMore { return found }
         }
+        return found
     }
 
     /// Every local row of the trip goes, its outbox stays (shown as orphan at SCR-025, FR-SYNC-08).

@@ -30,9 +30,14 @@ struct TripDetailView: View {
         }
         .snackbar($snackbar)
         .hidesNavigationBar()
+        // SCR-019 slides up over the tabs, swipe down (or X / Back) closes it; the tab and its scroll stay as they were.
+        .sheet(isPresented: Binding(get: { viewModel.state.isChatOpen }, set: { if !$0 { viewModel.send(.chatExit(.close)) } })) {
+            tabs.chat(viewModel.state.tripId) { viewModel.send(.chatExit($0)) }.presentationDetents([.large])
+        }
         .task { await viewModel.observeTrip() }
         .task { await viewModel.observeJoinRequests() }
         .task { await viewModel.observeSyncState() }
+        .task { await viewModel.observeUnreadChat() }
         .task { await viewModel.observeConnectivity() }
         .task {
             for await effect in viewModel.effects.stream() { handle(effect) }
@@ -49,6 +54,8 @@ struct TripDetailView: View {
         case .navigate(.syncStatus): navigation.openSyncStatus(id)
         case .navigate(.removed): navigation.tripRemoved()
         case .message(let text, let isError): snackbar = SnackbarMessage(text, style: isError ? .error : .info)
+        case .endFailed(let text):
+            snackbar = SnackbarMessage(text, kind: .error, actionTitle: tr("action_retry")) { viewModel.send(.confirmEnd) }
         case .rule(let title, let message): snackbar = SnackbarMessage(message, kind: .rule, title: title, icon: Icon.sync)
         }
     }
@@ -58,22 +65,43 @@ struct TripDetailScreen<TabContent: View>: View {
     let state: TripDetailUiState
     let onIntent: (TripDetailIntent) -> Void
     @ViewBuilder let tabContent: (TripTab) -> TabContent
+    /// Collapsing header (wireframe 04): the visible tab's scroll offset, the hero height, taps on the selected tab.
+    @State private var scrollOffset: CGFloat = 0
+    @State private var heroHeight: CGFloat = 0
+    @State private var reselects = 0
+    /// Height to clear for a snackbar shown by the tab body, so the chat button rises above it.
+    @State private var tabSnackbarClearance: CGFloat = 0
 
     var body: some View {
         Group {
             if let trip = state.trip {
                 VStack(spacing: 0) {
-                    TripBandHeader(trip: trip, state: state, onIntent: onIntent)
+                    TripBandHeader(
+                        trip: trip, state: state, onIntent: onIntent, offset: scrollOffset, heroHeight: heroHeight,
+                        onHeroHeight: { heroHeight = $0 }, onReselect: { reselects += 1 }
+                    )
                     // Banners open the content tray; the tab body (its own ScreenBody) continues it.
                     VStack(spacing: 0) {
                         TripDetailBanners(trip: trip, state: state, onIntent: onIntent)
                         tabContent(state.selectedTab)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .environment(\.tripPastEndPromptVisible, state.showsPastEndPrompt)
+                            .environment(\.collapsingHeader, CollapsingHeader(
+                                distance: heroHeight,
+                                startsCollapsed: heroHeight > 0 && scrollOffset >= heroHeight,
+                                scrollToTop: reselects,
+                                onScroll: { scrollOffset = $0 }
+                            ))
                             .nestedInContentTray()
+                            .onPreferenceChange(SnackbarClearanceKey.self) { tabSnackbarClearance = $0 }
+                            .overlay(alignment: .bottomLeading) {
+                                if state.showsChatButton {
+                                    ChatFab(hasUnread: state.hasUnreadChat, snackbarClearance: tabSnackbarClearance) {
+                                        onIntent(.openChat)
+                                    }
+                                }
+                            }
                     }
-                    // Contour pattern behind every tab; the tab bodies leave the tray ground transparent.
-                    .background(alignment: .bottomTrailing) { TrayTopoPattern() }
                     .contentTray()
                 }
                 .background(AppColor.headerBand.ignoresSafeArea())

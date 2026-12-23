@@ -1,0 +1,14 @@
+{
+  "cht_empty_body": {
+    "vi": "Mọi người trong chuyến đi đều đọc được, kể cả người vào sau.",
+    "en": "Everyone in the trip can read it, even people who join later."
+  },
+  "cht_rejected_view": {
+    "vi": "Xem",
+    "en": "View"
+  },
+  "syn_reason_chat_closed": {
+    "vi": "trò chuyện nhóm đã đóng",
+    "en": "group chat is closed"
+  }
+}

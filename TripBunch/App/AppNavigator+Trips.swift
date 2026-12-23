@@ -15,12 +15,14 @@ extension AppNavigator {
             observeSync: c.observeSyncState, observeList: c.observeTripList, createTrip: c.createTrip,
             updateTrip: c.updateTrip, previewDateChange: c.previewDateChange, toggleFavorite: c.toggleFavorite,
             changeStatus: c.changeTripStatus,
-            setArchived: c.setTripArchived, deleteTrip: c.deleteTrip, leaveTrip: c.leaveTrip,
-            transferOwner: c.transferOwner, setFxRate: c.setFxRate, getJoinLink: c.getJoinLink,
+            setArchived: c.setTripArchived, setChat: c.setTripChat, deleteTrip: c.deleteTrip, leaveTrip: c.leaveTrip,
+            transferOwner: c.transferOwner, setFxRate: c.setFxRate, observeBalances: c.observeBalances,
+            getJoinLink: c.getJoinLink, chat: c.chat,
             tabs: TripTabsContent(
                 itinerary: { tripId in view(.itinerary(.tab(tripId)), router: router) },
                 expenses: { tripId in view(.expense(.tab(tripId)), router: router) },
-                members: { tripId in view(.members(.tab(tripId)), router: router) }
+                members: { tripId in view(.members(.tab(tripId)), router: router) },
+                chat: { tripId, exit in chat(tripId, exit: exit) }
             )
         )
     }
@@ -31,6 +33,7 @@ extension AppNavigator {
             openCreateTrip: { router.present(.trips(.form(.create))) },
             openEditTrip: { router.present(.trips(.form(.edit($0)))) },
             openCalendar: { router.push(.trips(.calendar)) },
+            openArchive: { router.push(.trips(.archive)) },
             openJoinScan: { router.present(.members(.scan)) },
             openJoinLink: { router.present(.members(.pasteLink)) },
             openUpgrade: { router.present(.auth(.signIn(.upgrade))) },

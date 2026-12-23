@@ -6,6 +6,8 @@ public enum SyncEntity: String, Sendable, Codable {
     case expense, place
     case placeVote = "place_vote"
     case tripFavorite = "trip_favorite"
+    /// Create only (CHAT.md §7.2).
+    case chatMessage = "chat_message"
 }
 
 public enum SyncOperation: String, Sendable, Codable {
@@ -49,6 +51,9 @@ public struct SyncItem: Identifiable, Sendable, Equatable {
     public var canEdit: Bool {
         status == .rejected && !isOrphan && (entity == .expense || entity == .place)
     }
+
+    /// A rejected chat message is sent again as is, same id (SCR-025 FR-11, SYN-08); it has no "Sửa".
+    public var canResend: Bool { status == .rejected && !isOrphan && entity == .chatMessage }
 }
 
 /// Outbox of one trip, oldest first (send order).

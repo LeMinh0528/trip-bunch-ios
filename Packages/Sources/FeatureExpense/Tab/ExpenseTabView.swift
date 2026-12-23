@@ -29,7 +29,11 @@ struct ExpenseTabView: View {
     private func handle(_ effect: ExpenseTabUiEffect) {
         guard let tripId = viewModel.state.trip?.id else { return }
         switch effect {
+        case .info(let text): snackbar = SnackbarMessage(text)
         case .snackbar(let text): snackbar = SnackbarMessage(text, style: .error)
+        case .endFailed(let text):
+            snackbar = SnackbarMessage(text, kind: .error, actionTitle: tr("action_retry")) { viewModel.send(.endTripConfirmed) }
+        case .rule(let title, let message): snackbar = SnackbarMessage(message, kind: .rule, title: title, icon: Icon.sync)
         case .openForm(let prefill): navigation.openForm(tripId, nil, prefill)
         case .openDetail(let id): navigation.openDetail(tripId, id)
         case .openBalance(let member): navigation.openBalance(tripId, member)

@@ -89,7 +89,14 @@ enum ExpenseTabIntent {
 }
 
 enum ExpenseTabUiEffect: Sendable {
+    /// Info / E2 (not an error).
+    case info(String)
+    /// E3 failure.
     case snackbar(String)
+    /// E3 of "Kết thúc hành trình", with "Thử lại".
+    case endFailed(String)
+    /// E4: the trip changed elsewhere (INVALID_TRANSITION).
+    case rule(title: String, message: String)
     case openForm(ExpensePrefill?)
     case openDetail(ExpenseID)
     case openBalance(MemberID)

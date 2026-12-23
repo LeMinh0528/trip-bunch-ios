@@ -6,7 +6,8 @@ private typealias E = Tokens.Component.EmptyCard
 /// `docs/design-system/illustrations` (asset catalog), shown at its frame (136×116; DESIGN "Minh hoạ"). Decorative only.
 public struct Illustration: View {
     public enum Asset: String, Sendable, CaseIterable {
-        case emptyTrips = "empty-trips", emptyFavorites = "empty-favorites", emptyArchive = "empty-archive"
+        case emptyTrips = "empty-trips", emptyTripsScene = "empty-trips-scene", emptyFavoritesScene = "empty-favorites-scene"
+        case emptyArchiveScene = "empty-archive-scene", emptyFavorites = "empty-favorites", emptyArchive = "empty-archive"
         case emptyItinerary = "empty-itinerary", emptyExpenses = "empty-expenses", emptyMembers = "empty-members"
         case emptyNoDates = "empty-no-dates"
         /// SCR-005 "Chưa có ngày đi" card art, mint tile baked in: calendar + pencil (owner) / calendar + × (member).
@@ -25,6 +26,10 @@ public struct Illustration: View {
             case .statsEmptyExpensesMini, .statsEmptyTripsMini:
                 CGSize(width: Tokens.Component.EmptyCard.mini[0], height: Tokens.Component.EmptyCard.mini[1])
             case .noDatesOwner, .noDatesMember: CGSize(width: 44, height: 44)
+            case .emptyTripsScene:
+                CGSize(width: Tokens.Component.EmptyTrips.illustrationWidth, height: Tokens.Component.EmptyTrips.illustrationHeight)
+            case .emptyFavoritesScene, .emptyArchiveScene:
+                CGSize(width: Tokens.Component.EmptyTrips.tabIllustrationWidth, height: Tokens.Component.EmptyTrips.tabIllustrationHeight)
             default: CGSize(width: 136, height: 116)
             }
         }
@@ -41,10 +46,15 @@ public struct Illustration: View {
     }
 
     public var body: some View {
-        Image(asset.rawValue, bundle: .module)
-            .resizable()
-            .frame(width: asset.size.width * scale, height: asset.size.height * scale)
-            .accessibilityHidden(true)
+        let image = Image(asset.rawValue, bundle: .module).resizable()
+        Group {
+            if [.emptyTripsScene, .emptyFavoritesScene, .emptyArchiveScene].contains(asset) {  // wide scene: as wide as the column, at most its frame
+                image.aspectRatio(asset.size.width / asset.size.height, contentMode: .fit).frame(maxWidth: asset.size.width * scale)
+            } else {
+                image.frame(width: asset.size.width * scale, height: asset.size.height * scale)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -219,8 +229,8 @@ public struct BlockError: View {
             if let onRetry { SmallButton(tr("action_retry"), action: onRetry) }
         }
         .padding(Spacing.lg)
-        .background(AppColor.card, in: RoundedRectangle(cornerRadius: Radius.md))
-        .panelShadow()
+        .background(AppColor.card, in: RoundedRectangle(cornerRadius: Radius.card))
+        .cardOutline()
     }
 }
 

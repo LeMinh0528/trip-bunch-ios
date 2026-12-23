@@ -22,6 +22,7 @@ struct TripSettingsView: View {
             .task { await viewModel.observeRates() }
             .task { await viewModel.observeSyncState() }
             .task { await viewModel.observeConnectivity() }
+            .task { await viewModel.observeBalances() }
             .task {
                 for await effect in viewModel.effects.stream() {
                     let id = viewModel.state.tripId
@@ -32,7 +33,9 @@ struct TripSettingsView: View {
                     case .myBalance(let member): navigation.openMyBalance(id, member)
                     case .error(let text): snackbar = SnackbarMessage(text, style: .error)
                     case .explain(let explain):
-                        snackbar = TripSettingsScreen.ruleSnackbar(explain) { viewModel.send(.viewMyBalance) }
+                        snackbar = TripSettingsScreen.ruleSnackbar(explain) {
+                            viewModel.send(explain.showsUnarchiveAction ? .unarchiveTapped : .viewMyBalance)
+                        }
                     }
                 }
             }
@@ -64,16 +67,25 @@ struct TripSettingsScreen: View {
                     primary: .init(confirmButton, isDestructive: confirmKind == .danger) { onIntent(.confirm) },
                     cancel: .init(tr("action_cancel")) { onIntent(.cancelConfirm) }
                 )
+            } accessory: {
+                // Archive: amber warnings inside the dialog, balance only while a balance ≠ 0, chat only when on.
+                if state.confirm == .archive {
+                    VStack(spacing: Spacing.sm) {
+                        if state.hasOpenBalance { Banner(tr("tse_archive_balance_warning"), style: .warning) }
+                        if state.trip?.chatEnabled == true { Banner(tr("tse_archive_chat_warning"), style: .warning) }
+                    }
+                }
             }
     }
 
-    /// E4 rule snackbar: the refusal and, for a balance, "Xem số dư của bạn".
-    static func ruleSnackbar(_ explain: TripSettingsExplain, viewMyBalance: @escaping @MainActor () -> Void) -> SnackbarMessage {
-        SnackbarMessage(
+    /// E4 rule snackbar: the refusal and, for a balance, "Xem số dư của bạn" / for an archived trip, "Bỏ lưu trữ".
+    static func ruleSnackbar(_ explain: TripSettingsExplain, onAction: @escaping @MainActor () -> Void) -> SnackbarMessage {
+        let actionTitle = explain.showsBalanceAction ? tr("tse_view_my_balance")
+            : explain.showsUnarchiveAction ? tr("tse_unarchive") : nil
+        return SnackbarMessage(
             explain.message, kind: .rule, title: explain.title,
             icon: explain.showsBalanceAction ? Icon.scale : explain.tripChanged ? Icon.sync : nil,
-            actionTitle: explain.showsBalanceAction ? tr("tse_view_my_balance") : nil,
-            action: explain.showsBalanceAction ? viewMyBalance : nil
+            actionTitle: actionTitle, action: actionTitle == nil ? nil : onAction
         )
     }
 
@@ -84,6 +96,7 @@ struct TripSettingsScreen: View {
                 TripInfoSection(trip: trip)
                 TripLifecycleSection(state: state, onIntent: onIntent)
                 FxRatesSection(trip: trip, state: state, onIntent: onIntent)
+                ChatSection(state: state, onIntent: onIntent)
                 TripAdminSection(trip: trip, state: state, onIntent: onIntent)
             }
         } else if state.isLoading {
@@ -158,8 +171,7 @@ struct TripSettingsScreen: View {
                 ? tr("ext_end_confirm_body") + "\n\n" + tr("ext_end_confirm_unsynced", ["n": String(state.pendingExpenseCount)])
                 : tr("ext_end_confirm_body")
         case .transition(.reopen): tr("tse_reopen_confirm_body")
-        // TODO(domain): show tse_archive_balance_warning only when a balance ≠ 0 (needs SettlementDomain balances).
-        case .archive: tr("tse_archive_balance_warning")
+        case .archive: tr("tse_archive_confirm_body")
         case .leave: tr("tse_leave_confirm_body")
         default: ""
         }
@@ -170,7 +182,7 @@ struct TripSettingsScreen: View {
         case .transition(.start): tr("tse_start")
         case .transition(.end): tr("ext_end_confirm")
         case .transition(.reopen): tr("tse_reopen")
-        case .archive: tr("tse_archive")
+        case .archive: tr("tse_archive_confirm")
         case .unarchive: tr("tse_unarchive")
         case .leave: tr("tse_leave")
         case .transfer: tr("tse_transfer_owner")

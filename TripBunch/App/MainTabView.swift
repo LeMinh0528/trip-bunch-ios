@@ -4,7 +4,7 @@ import UIKit
 
 /// Root tabs Chuyến đi · Thống kê · Cài đặt, each with its own NavigationStack that keeps its state (MOBILE §4).
 /// The three stacks stay alive in a ZStack (only the selected one is visible and reachable); the M3 navigation bar
-/// is DesignSystem's floating `RootNavigationBar`, shown only while the selected stack is at its root (DESIGN "Navigation").
+/// is DesignSystem's flat `RootNavigationBar`, shown only while the selected stack is at its root (DESIGN "Navigation").
 struct MainTabView: View {
     @ObservedObject var app: AppModel
     let navigator: AppNavigator
@@ -20,7 +20,7 @@ struct MainTabView: View {
     var body: some View {
         // The bar floats over the stacks (wireframe `.bottomnav`): each root screen gets a clear bottom inset of the
         // bar's height (inside its NavigationStack — an inset outside it never reached the roots), so lists scroll
-        // under the bar and the FAB / snackbar sit above it. The bar itself stays 8pt above the system inset.
+        // under the bar and the FAB / snackbar sit above it. The bar sits on the system inset, its colour running under it.
         ZStack(alignment: .bottom) {
             ZStack {
                 tab(.home) {
@@ -39,7 +39,7 @@ struct MainTabView: View {
             }
             RootBar(router: router(for: app.selectedTab), selection: tabSelection, onRootChange: showBar)
                 .padding(.horizontal, Tokens.Component.NavigationBar.marginHorizontal)
-                .padding(.bottom, Spacing.sm)
+                .padding(.bottom, Tokens.Component.NavigationBar.marginBottom)
                 // Hidden: slides down by its height + bottom gap + system inset and fades (Reduce Motion: fade only).
                 .offset(y: isBarHidden && !reduceMotion ? RootNavigationBar.clearance + bottomInset : 0)
                 .opacity(isBarHidden ? 0 : 1)

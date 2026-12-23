@@ -68,6 +68,8 @@ public struct TripBalances: Sendable, Equatable {
 
     public func balance(of member: MemberID) -> MemberBalance? { members.first { $0.memberId == member } }
     public var paidCount: Int { plan.filter(\.isPaid).count }
+    /// Every balance is 0: nothing left to settle (archive needs no warning, SCR-022).
+    public var isSettledUp: Bool { members.allSatisfy { $0.balance == 0 } }
 }
 
 /// SCR-014: why a member owes / is owed.

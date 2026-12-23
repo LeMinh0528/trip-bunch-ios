@@ -48,7 +48,7 @@ final class ExpenseTabViewModel: ObservableObject {
 
     /// A queued write lost to someone else's newer edit (409): the list already shows the latest (FR-SYNC-04).
     private func observeTakenLatest() async {
-        for await _ in expenses.observeTakenLatest(tripId) { effects.send(.snackbar(tr("sync_taken_latest"))) }
+        for await _ in expenses.observeTakenLatest(tripId) { effects.send(.info(tr("sync_taken_latest"))) }
     }
 
     private func observeMain() async {
@@ -127,8 +127,14 @@ final class ExpenseTabViewModel: ObservableObject {
         Task {
             do {
                 try await changeStatus(trip, .end)
+            } catch let error as AppError where error.code == .invalidTransition {
+                // Already ended elsewhere: name who did it when the server says so.
+                let message = error.details["actor_display_name"].map {
+                    tr("err_trip_changed_by", ["actor": $0, "change": tr("err_trip_change_ended")])
+                } ?? tr("err_trip_changed_unknown")
+                effects.send(.rule(title: tr("err_trip_changed_title"), message: message))
             } catch {
-                effects.send(.snackbar(ErrorText.e3(tr("ext_err_end"), error: error)))
+                effects.send(.endFailed(ErrorText.e3(tr("ext_err_end"), error: error)))
             }
             state.isEnding = false
         }
@@ -137,7 +143,7 @@ final class ExpenseTabViewModel: ObservableObject {
     private func mark(_ row: PlanRow, paid: Bool) {
         guard let trip = state.trip, !state.busyRows.contains(row.id) else { return }
         guard state.isOnline else {
-            effects.send(.snackbar(tr("ext_need_network")))
+            effects.send(.info(tr("ext_need_network")))
             return
         }
         state.busyRows.insert(row.id)

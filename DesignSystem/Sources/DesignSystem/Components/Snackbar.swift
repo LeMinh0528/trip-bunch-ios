@@ -6,7 +6,7 @@ import UIKit
 public struct SnackbarMessage: Identifiable, Equatable {
     /// Picks the icon chip colours, the default glyph and the auto-hide time.
     public enum Kind: Sendable {
-        /// Info / E2 (control disabled offline): white 14 % chip, aqua glyph.
+        /// Info / E2 (control disabled offline): white 14 % chip, action-blue glyph.
         case info
         /// E3 network / server failure: error-container chip.
         case error
@@ -66,17 +66,30 @@ public struct SnackbarMessage: Identifiable, Equatable {
 
 private struct SnackbarModifier: ViewModifier {
     @Binding var message: SnackbarMessage?
+    /// The bar on screen: `message`, except while an info waits behind an open E4 bar (`queued`).
+    @State private var shown: SnackbarMessage?
+    @State private var queued: SnackbarMessage?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.rootBarHidden) private var barHidden
+    @Environment(\.isSnackbarVisible) private var outerSnackbarVisible
+    @Environment(\.snackbarClearance) private var outerClearance
+    @State private var barHeight: CGFloat = 0
 
     func body(content: Content) -> some View {
-        content.overlay(alignment: .bottom) {
-            if let message {
+        // FABs sit 16pt above the bar while it is up (wireframe `.screen:has(> .snack) > .fab`).
+        let clearance = shown == nil ? 0 : barHeight + Spacing.md
+        content
+        // The extended FAB under it collapses to its icon while a bar is up (an outer screen's bar counts too).
+        .environment(\.isSnackbarVisible, outerSnackbarVisible || shown != nil)
+        .environment(\.snackbarClearance, max(outerClearance, clearance))
+        .overlay(alignment: .bottom) {
+            if let shown {
                 // Never auto-hides while VoiceOver is on.
-                let timeout = voiceOver ? nil : message.timeout
-                SnackbarView(message: message, timeout: timeout) { self.message = nil }
-                    .id(message.id)  // a new message replaces the bar (and restarts its timer)
+                let timeout = voiceOver ? nil : shown.timeout
+                SnackbarView(message: shown, timeout: timeout, dismiss: close)
+                    .id(shown.id)  // a new message replaces the bar (and restarts its timer)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
                     .padding(.horizontal, Spacing.md)
                     .padding(.bottom, Spacing.lg)
                     // Root screens: follows the navigation bar like the FAB (bar top + 16; bar hidden: inset + 16).
@@ -86,27 +99,60 @@ private struct SnackbarModifier: ViewModifier {
                         insertion: reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity),
                         removal: .opacity.animation(Motion.exit(reduceMotion: reduceMotion))
                     ))
-                    .task(id: message.id) {
-                        let spoken = [message.title, message.text].compactMap { $0 }.joined(separator: ". ")
-                        UIAccessibility.post(notification: .announcement, argument: spoken)
+                    .task(id: shown.id) {
+                        Self.announce(shown)
                         guard let timeout else { return }
                         try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-                        if self.message?.id == message.id { self.message = nil }
+                        if self.shown?.id == shown.id { close() }
                     }
             }
         }
-        .animation(Motion.enter(reduceMotion: reduceMotion), value: message)
+        .animation(Motion.enter(reduceMotion: reduceMotion), value: shown)
+        // FABs outside this view (the trip chat button over a tab) read it upwards.
+        .preference(key: SnackbarClearanceKey.self, value: clearance)
+        .onAppear { shown = message }
+        .onChange(of: message) { receive($0) }
+    }
+
+    /// One bar at a time, a new one replaces the old — but an info never cuts into an open E4 bar: it waits for it
+    /// to close (09-errors "Mỗi lần một thanh").
+    private func receive(_ new: SnackbarMessage?) {
+        guard new?.id != shown?.id else { return }
+        if let new, new.kind == .info, shown?.kind == .rule {
+            queued = new
+        } else {
+            queued = nil
+            shown = new
+        }
+    }
+
+    private func close() {
+        shown = queued
+        queued = nil
+        message = shown
+    }
+
+    /// E3 / E4 interrupt speech (assertive); info / success wait for it (polite) — 09-errors "Trợ năng".
+    private static func announce(_ message: SnackbarMessage) {
+        let spoken = [message.title, message.text].compactMap { $0 }.joined(separator: ". ")
+        let polite = message.kind == .info || message.kind == .success
+        UIAccessibility.post(
+            notification: .announcement,
+            argument: NSAttributedString(string: spoken, attributes: [.accessibilitySpeechQueueAnnouncement: polite])
+        )
     }
 }
 
-/// Teal bar (`color.snackbar`), radius 16, 32pt kind chip, aqua action pill, optional ✕, 3pt timer bar at the bottom.
+/// Ink-blue bar (`color.snackbar`), radius 16, 32pt kind chip, aqua action pill, optional ✕, 3pt timer bar at the bottom.
 /// One line: [chip] [text] [action] [✕]. With a title: [chip] [title + body] [✕], action right-aligned below.
+/// Swipe sideways to dismiss (09-errors); VoiceOver: the escape gesture.
 struct SnackbarView: View {
     let message: SnackbarMessage
     let timeout: Double?
     let dismiss: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var remaining: CGFloat = 1
+    @State private var dragX: CGFloat = 0
 
     var body: some View {
         Group {
@@ -117,9 +163,29 @@ struct SnackbarView: View {
         .background(AppColor.snackbarBackground)
         .overlay(alignment: .bottomLeading) { timerBar }
         .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        // `color.snackbar.derived.shadow`: 0 8 24 teal 32 % + 0 2 6 black 16 %.
-        .shadow(color: AppColor.snackbarBackground.opacity(0.32), radius: 12, y: 8)
-        .shadow(color: .black.opacity(0.16), radius: 3, y: 2)
+        // Dark: 1pt white 6 % inner rim.
+        .overlay(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).strokeBorder(
+            AppColor.dynamic(0xFFFFFF, 0xFFFFFF, lightAlpha: 0, darkAlpha: Tokens.Component.Snackbar.darkRimAlpha), lineWidth: 1
+        ))
+        .snackbarShadow()
+        .offset(x: dragX)
+        .opacity(1 - min(abs(dragX) / 300, 0.5))
+        .gesture(swipeToDismiss)
+        .accessibilityAction(.escape, dismiss)
+    }
+
+    private var swipeToDismiss: some Gesture {
+        DragGesture(minimumDistance: 16)
+            .onChanged { value in
+                if abs(value.translation.width) > abs(value.translation.height) { dragX = value.translation.width }
+            }
+            .onEnded { value in
+                if abs(value.predictedEndTranslation.width) > 120 {
+                    dismiss()
+                } else {
+                    withAnimation(Motion.standard(reduceMotion: reduceMotion)) { dragX = 0 }
+                }
+            }
     }
 
     private var oneLine: some View {
@@ -218,6 +284,36 @@ struct SnackbarView: View {
             .onAppear { withAnimation(.linear(duration: timeout)) { remaining = 0 } }
         }
     }
+}
+
+extension EnvironmentValues {
+    /// True while a snackbar is shown over this view: `ExtendedFab` collapses to its 56pt icon.
+    var isSnackbarVisible: Bool {
+        get { self[SnackbarVisibleKey.self] }
+        set { self[SnackbarVisibleKey.self] = newValue }
+    }
+}
+
+private struct SnackbarVisibleKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// How far a FAB under a snackbar rises so the bar stays visible (bar height + 16; 0 = no bar).
+    public var snackbarClearance: CGFloat {
+        get { self[SnackbarClearanceEnvKey.self] }
+        set { self[SnackbarClearanceEnvKey.self] = newValue }
+    }
+}
+
+private struct SnackbarClearanceEnvKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+/// `snackbarClearance` of a bar inside a subtree, for a FAB laid over that subtree from outside it.
+public struct SnackbarClearanceKey: PreferenceKey {
+    public static let defaultValue: CGFloat = 0
+    public static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 extension View {

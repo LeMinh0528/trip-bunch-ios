@@ -7,8 +7,8 @@ API_BASE_URL = https:/$()/api.tripbunchapp.com/v1
 // Invite links (/i/{token}) and Universal Links (applinks:$(WEB_HOST) in TripBunch.entitlements).
 WEB_HOST = tripbunchapp.com
 WEB_BASE_URL = https:/$()/$(WEB_HOST)
-// TODO(setup): prod OAuth clients (own Google Cloud project, bundle without .alpha). Empty = Google sign-in fails.
-GOOGLE_IOS_CLIENT_ID =
-GOOGLE_IOS_URL_SCHEME =
+// Google Sign-In: iOS OAuth client of Google Cloud project tripbunch-prod (docs/operations/SETUP_PROD.md P10).
+GOOGLE_IOS_CLIENT_ID = 765891321917-13t110eo7irdm57r9r3271f235r136s3.apps.googleusercontent.com
+GOOGLE_IOS_URL_SCHEME = com.googleusercontent.apps.765891321917-13t110eo7irdm57r9r3271f235r136s3
 // TODO(setup): Firebase — one GoogleService-Info.plist per environment (prod/alpha Firebase apps), copied by build
 // configuration into the bundle; both stay git-ignored.

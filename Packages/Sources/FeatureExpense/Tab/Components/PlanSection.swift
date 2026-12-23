@@ -13,7 +13,7 @@ struct PlanSection: View {
     var body: some View {
         if !balances.plan.isEmpty {
             SectionHeader(tr("ext_plan_title")) {
-                if balances.planMode == .provisional { Tag(tr("ext_plan_provisional")) }
+                if balances.planMode == .provisional { Tag(tr("ext_plan_provisional"), style: .warning) }
             }
             GroupedSection {
                 ForEach(balances.plan) { row in

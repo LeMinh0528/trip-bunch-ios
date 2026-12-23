@@ -169,7 +169,7 @@ public struct TextAreaField: View {
     private let error: String?
     @FocusState private var isFocused: Bool
 
-    /// `showsCounter`: "{n} / max" under the box (SCR-004 Lời nhắn only; other notes have none in the wireframes).
+    /// `showsCounter`: "{n} / max" inside the box, bottom-right (SCR-004 Lời nhắn only; other notes have none in the wireframes).
     public init(
         _ label: String?, placeholder: String, text: Binding<String>, maxLength: Int? = nil, showsCounter: Bool = false,
         error: String? = nil
@@ -192,17 +192,18 @@ public struct TextAreaField: View {
                     .tint(AppColor.primary)
                     .focused($isFocused)
                     .accessibilityLabel(label ?? placeholder)
+                // Counter inside the box, bottom-right (wireframe 03 Lời nhắn, 2026-12-13).
+                if showsCounter, let maxLength {
+                    Text(tr("common_counter", ["count": String(text.count), "max": String(maxLength)]))
+                        .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.top, Spacing.xs)
+                }
             }
             .padding(.vertical, Spacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(FieldChrome(isFocused: isFocused, hasError: error != nil))
             if let error { FieldError(error) }
-            if showsCounter, let maxLength {
-                Text(tr("common_counter", ["count": String(text.count), "max": String(maxLength)]))
-                    .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.horizontal, Spacing.lg)
-            }
         }
     }
 }

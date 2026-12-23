@@ -19,6 +19,8 @@
 		A100000000000000000000B6 /* AppNavigator+History.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000000000000000000B6 /* AppNavigator+History.swift */; };
 		A100000000000000000000B7 /* AppNavigator+Stats.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000000000000000000B7 /* AppNavigator+Stats.swift */; };
 		A100000000000000000000B8 /* AppNavigator+Sync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000000000000000000B8 /* AppNavigator+Sync.swift */; };
+		A100000000000000000000F0 /* AppNavigator+Chat.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000000000000000000F0 /* AppNavigator+Chat.swift */; };
+		A100000000000000000000F1 /* InAppNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000000000000000000F1 /* InAppNotifier.swift */; };
 		A100000000000000000000B9 /* AppNavigator+Settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000000000000000000B9 /* AppNavigator+Settings.swift */; };
 		A100000000000000000000BA /* AppNavigator+Update.swift in Sources */ = {isa = PBXBuildFile; fileRef = A200000000000000000000BA /* AppNavigator+Update.swift */; };
 		A10000000000000000000004 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* AppModel.swift */; };
@@ -49,6 +51,7 @@
 		B10000000000000000000010 /* FeatureHistory in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000010 /* FeatureHistory */; };
 		B10000000000000000000011 /* FeatureSettings in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000011 /* FeatureSettings */; };
 		B10000000000000000000012 /* FeatureSync in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000012 /* FeatureSync */; };
+		B10000000000000000000021 /* FeatureChat in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000021 /* FeatureChat */; };
 		B10000000000000000000020 /* Fixtures in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000020 /* Fixtures */; };
 		B10000000000000000000013 /* FeatureUpdate in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000013 /* FeatureUpdate */; };
 		B10000000000000000000014 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000014 /* DesignSystem */; };
@@ -84,6 +87,8 @@
 		A200000000000000000000B6 /* AppNavigator+History.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppNavigator+History.swift"; sourceTree = "<group>"; };
 		A200000000000000000000B7 /* AppNavigator+Stats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppNavigator+Stats.swift"; sourceTree = "<group>"; };
 		A200000000000000000000B8 /* AppNavigator+Sync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppNavigator+Sync.swift"; sourceTree = "<group>"; };
+		A200000000000000000000F0 /* AppNavigator+Chat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppNavigator+Chat.swift"; sourceTree = "<group>"; };
+		A200000000000000000000F1 /* InAppNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppNotifier.swift; sourceTree = "<group>"; };
 		A200000000000000000000B9 /* AppNavigator+Settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppNavigator+Settings.swift"; sourceTree = "<group>"; };
 		A200000000000000000000BA /* AppNavigator+Update.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppNavigator+Update.swift"; sourceTree = "<group>"; };
 		A20000000000000000000004 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
@@ -136,6 +141,7 @@
 				B10000000000000000000010 /* FeatureHistory in Frameworks */,
 				B10000000000000000000011 /* FeatureSettings in Frameworks */,
 				B10000000000000000000012 /* FeatureSync in Frameworks */,
+				B10000000000000000000021 /* FeatureChat in Frameworks */,
 				B10000000000000000000013 /* FeatureUpdate in Frameworks */,
 				B10000000000000000000020 /* Fixtures in Frameworks */,
 				B10000000000000000000014 /* DesignSystem in Frameworks */,
@@ -191,6 +197,8 @@
 				A200000000000000000000BA /* AppNavigator+Update.swift */,
 				A200000000000000000000B9 /* AppNavigator+Settings.swift */,
 				A200000000000000000000B8 /* AppNavigator+Sync.swift */,
+				A200000000000000000000F0 /* AppNavigator+Chat.swift */,
+				A200000000000000000000F1 /* InAppNotifier.swift */,
 				A200000000000000000000B7 /* AppNavigator+Stats.swift */,
 				A200000000000000000000B6 /* AppNavigator+History.swift */,
 				A200000000000000000000B5 /* AppNavigator+Members.swift */,
@@ -311,6 +319,7 @@
 				B20000000000000000000010 /* FeatureHistory */,
 				B20000000000000000000011 /* FeatureSettings */,
 				B20000000000000000000012 /* FeatureSync */,
+				B20000000000000000000021 /* FeatureChat */,
 				B20000000000000000000013 /* FeatureUpdate */,
 				B20000000000000000000020 /* Fixtures */,
 				B20000000000000000000014 /* DesignSystem */,
@@ -441,6 +450,8 @@
 				A100000000000000000000BA /* AppNavigator+Update.swift in Sources */,
 				A100000000000000000000B9 /* AppNavigator+Settings.swift in Sources */,
 				A100000000000000000000B8 /* AppNavigator+Sync.swift in Sources */,
+				A100000000000000000000F0 /* AppNavigator+Chat.swift in Sources */,
+				A100000000000000000000F1 /* InAppNotifier.swift in Sources */,
 				A100000000000000000000B7 /* AppNavigator+Stats.swift in Sources */,
 				A100000000000000000000B6 /* AppNavigator+History.swift in Sources */,
 				A100000000000000000000B5 /* AppNavigator+Members.swift in Sources */,
@@ -819,6 +830,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
 			productName = FeatureSync;
+		};
+		B20000000000000000000021 /* FeatureChat */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeatureChat;
 		};
 		B20000000000000000000013 /* FeatureUpdate */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -36,6 +36,16 @@ final class JoinTripViewModel: ObservableObject {
         }
     }
 
+    /// While the request waits, re-checks it every 5 s so the Owner's decision shows without leaving the screen: the
+    /// requester is not a trip member yet, so realtime / `/changes` cannot tell it (JOIN_FLOW §8). Ends with the screen.
+    /// ponytail: polling until push lands (JOIN_FLOW J2); then keep only foreground / pull-to-refresh.
+    func pollWhilePending() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if case .pending = state.phase, state.isOnline, !state.isSubmitting { await load() }
+        }
+    }
+
     func send(_ intent: JoinTripIntent) {
         switch intent {
         case .retry, .refresh: Task { await load() }

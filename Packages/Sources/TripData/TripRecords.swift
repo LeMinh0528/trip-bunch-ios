@@ -35,6 +35,7 @@ struct TripRow: Codable, Equatable, Sendable, FetchableRecord, PersistableRecord
     var createdAt, updatedAt: Date
     var archivedAt, deletedAt: Date?
     var version: Int
+    var chatEnabled: Bool
 
     init(_ t: Components.Schemas.Trip, joinUrl: String?) {
         id = t.id
@@ -62,6 +63,7 @@ struct TripRow: Codable, Equatable, Sendable, FetchableRecord, PersistableRecord
         archivedAt = t.archivedAt
         deletedAt = t.deletedAt
         version = t.version
+        chatEnabled = t.chatEnabled
     }
 
     var domain: Trip { domain(hasExpenses: false) }
@@ -77,7 +79,8 @@ struct TripRow: Codable, Equatable, Sendable, FetchableRecord, PersistableRecord
             archivedAt: archivedAt, myMemberId: MemberID(myMemberId), myRole: MemberRole(rawValue: myRole) ?? .participant,
             isFavorite: isFavorite, favoritedAt: favoritedAt, joinURL: joinUrl.flatMap(URL.init(string:)),
             hasExpenses: hasExpenses, version: version, memberCount: memberCount,
-            memberPreview: memberPreview.map { MemberPreview(id: MemberID($0.memberId), displayName: $0.displayName, isPlaceholder: $0.isPlaceholder) }
+            memberPreview: memberPreview.map { MemberPreview(id: MemberID($0.memberId), displayName: $0.displayName, isPlaceholder: $0.isPlaceholder) },
+            chatEnabled: chatEnabled
         )
     }
 

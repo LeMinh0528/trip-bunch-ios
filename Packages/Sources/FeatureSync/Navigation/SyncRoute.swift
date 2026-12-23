@@ -12,15 +12,17 @@ public enum SyncRoute: Hashable, Sendable {
 public struct SyncDependencies {
     let observeState: ObserveSyncStateUseCase
     let discard: DiscardSyncItemUseCase
+    let retry: RetrySyncItemUseCase
     let trips: any TripRepository
     let connectivity: any Connectivity
 
     public init(
-        observeState: ObserveSyncStateUseCase, discard: DiscardSyncItemUseCase, trips: any TripRepository,
-        connectivity: any Connectivity
+        observeState: ObserveSyncStateUseCase, discard: DiscardSyncItemUseCase, retry: RetrySyncItemUseCase,
+        trips: any TripRepository, connectivity: any Connectivity
     ) {
         self.observeState = observeState
         self.discard = discard
+        self.retry = retry
         self.trips = trips
         self.connectivity = connectivity
     }
@@ -40,7 +42,7 @@ public func syncView(_ route: SyncRoute, dependencies: SyncDependencies, navigat
     case .status(let focusTrip):
         SyncStatusView(viewModel: SyncStatusViewModel(
                 focusTrip: focusTrip, observeState: dependencies.observeState, discard: dependencies.discard,
-                trips: dependencies.trips, connectivity: dependencies.connectivity
+                retry: dependencies.retry, trips: dependencies.trips, connectivity: dependencies.connectivity
             ), navigation: navigation)
     }
 }

@@ -7,35 +7,35 @@ import SettlementDomain
 import SwiftUI
 import TripDomain
 
-/// Tổng chi / Tổng đóng quỹ / Chi trung bình/người (FR-EXP-24).
+/// Tổng chi / Tổng đóng quỹ / Chi trung bình/người (FR-EXP-24): the design-01 3-column totals card; before the first
+/// expense only Tổng chi, as one row.
 struct SummaryCard: View {
     let trip: Trip
     let balances: TripBalances?
     let hasExpenses: Bool
 
     var body: some View {
-        // wireframe SCR-010: three `.row.between.m` lines (12/16, on-surface-variant, 4pt apart), total in 500.
-        Card {
-            VStack(spacing: Spacing.xs) {
-                row(tr("ext_total_spent"), balances?.totalSpent ?? 0, isTotal: true)
-                if hasExpenses {
-                    row(tr("ext_total_fund"), balances?.totalFund ?? 0)
-                    row(tr("ext_avg_per_person"), balances?.averagePerPerson ?? 0)
+        if hasExpenses {
+            TotalsCard([
+                (tr("ext_total_spent"), money(balances?.totalSpent)),
+                (tr("ext_total_fund"), money(balances?.totalFund)),
+                (tr("ext_avg_per_person"), money(balances?.averagePerPerson)),
+            ])
+        } else {
+            Card {
+                HStack {
+                    Text(tr("ext_total_spent"))
+                    Spacer(minLength: Spacing.sm)
+                    Text(money(balances?.totalSpent)).fontWeight(.medium)
                 }
+                .typeStyle(.bodySmall)
+                .foregroundStyle(AppColor.onSurfaceVariant)
+                .accessibilityElement(children: .combine)
             }
         }
     }
 
-    private func row(_ label: String, _ amount: Int64, isTotal: Bool = false) -> some View {
-        HStack {
-            Text(label)
-            Spacer(minLength: Spacing.sm)
-            Text(MoneyFormat.string(Money(amount, trip.baseCurrency))).fontWeight(isTotal ? .medium : .regular)
-        }
-        .typeStyle(.bodySmall)
-        .foregroundStyle(AppColor.onSurfaceVariant)
-        .accessibilityElement(children: .combine)
-    }
+    private func money(_ amount: Int64?) -> String { MoneyFormat.string(Money(amount ?? 0, trip.baseCurrency)) }
 }
 
 /// "Ngân sách dự kiến · n khoản ›" with spent vs planned meter (FR-MAP-23).

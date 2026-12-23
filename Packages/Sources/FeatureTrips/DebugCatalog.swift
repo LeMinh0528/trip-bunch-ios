@@ -9,10 +9,23 @@ import TripDomain
 
 /// Design QA: every named preview state of FeatureTrips, opened with `-debugScreen preview:<File>.<Preview>`.
 public enum FeatureTripsDebugCatalog {
-    public static let names: [String] = ["TripCalendar.Content", "TripCalendar.Day selected", "TripCalendar.Empty", "TripCalendar.Loading", "TripDetail.Owner · ongoing", "TripDetail.Owner · past end, sync paused", "TripDetail.Participant · archived", "TripDetail.Created dialog", "TripDetail.Error", "TripDetail.Loading", "TripDetail.End confirm", "TripDetail.Invite sheet", "DateRangeSheet.Date range", "IconPicker.Icon picker", "TimezonePickerSheet.Timezone", "TripForm.Create", "TripForm.Create · details open, duplicate name", "TripForm.Edit · currency locked", "TripForm.Edit · shrink dialog", "TripForm.Edit · clear dates dialog", "TripForm.Offline", "TripForm.Loading", "TripForm.Not found", "TripList.Content", "TripList.Empty · guest", "TripList.Favorites", "TripList.Archived empty", "TripList.FAB menu open", "TripList.Loading", "TripList.Error", "TripSettingsSheets.Fx rate", "TripSettingsSheets.Transfer owner", "TripSettingsSheets.Delete", "TripSettings.Owner", "TripSettings.Participant", "TripSettings.Archived", "TripSettings.Offline", "TripSettings.Loading", "TripSettings.Status changed (E4)"]
+    public static let names: [String] = ["TripArchive.Content", "TripArchive.Loading", "TripCalendar.Content", "TripCalendar.Day selected", "TripCalendar.Empty", "TripCalendar.Loading", "TripDetail.Owner · ongoing", "TripDetail.Owner · past end, sync paused", "TripDetail.Participant · archived", "TripDetail.Created dialog", "TripDetail.Error", "TripDetail.Loading", "TripDetail.End confirm", "TripDetail.Invite sheet", "DateRangeSheet.Date range", "IconPicker.Icon picker", "TimezonePickerSheet.Timezone", "TripForm.Create", "TripForm.Create · details open, duplicate name", "TripForm.Edit · currency locked", "TripForm.Edit · shrink dialog", "TripForm.Edit · clear dates dialog", "TripForm.Offline", "TripForm.Loading", "TripForm.Not found", "TripList.Content", "TripList.Empty · guest", "TripList.Empty · archived", "TripList.FAB menu open", "TripList.Loading", "TripList.Error", "TripSettingsSheets.Fx rate", "TripSettingsSheets.Transfer owner", "TripSettingsSheets.Delete", "TripSettings.Owner", "TripSettings.Participant", "TripSettings.Archived", "TripSettings.Offline", "TripSettings.Loading", "TripSettings.Status changed (E4)"]
 
     @MainActor public static func view(_ name: String) -> AnyView? {
         switch name {
+        case "TripArchive.Content": AnyView(DebugBox {
+NavigationStack {
+        TripArchiveScreen(
+            state: TripArchiveUiState(isLoading: false, trips: [PreviewSamples.sapa, PreviewSamples.trip(
+                "vt", "Vũng Tàu", icon: .beach, color: .pink, start: -400, end: -398, status: .settled, archived: true
+            )]),
+            onIntent: { _ in }
+        )
+    }
+        })
+        case "TripArchive.Loading": AnyView(DebugBox {
+NavigationStack { TripArchiveScreen(state: TripArchiveUiState(), onIntent: { _ in }) }
+        })
         case "TripCalendar.Content": AnyView(DebugBox {
 NavigationStack { TripCalendarScreen(state: TripCalendarPreviewData.content, onIntent: { _ in }) }
         })
@@ -125,14 +138,9 @@ NavigationStack {
 TripListScreen(state: TripListPreviewData.emptyGuest, onIntent: { _ in })
 }
         })
-        case "TripList.Favorites": AnyView(DebugBox {
+        case "TripList.Empty · archived": AnyView(DebugBox {
 NavigationStack {
-TripListScreen(state: TripListPreviewData.favorites, onIntent: { _ in })
-}
-        })
-        case "TripList.Archived empty": AnyView(DebugBox {
-NavigationStack {
-TripListScreen(state: TripListPreviewData.archivedEmpty, onIntent: { _ in })
+TripListScreen(state: TripListPreviewData.archivedOnly, onIntent: { _ in })
 }
         })
         case "TripList.FAB menu open": AnyView(DebugBox {

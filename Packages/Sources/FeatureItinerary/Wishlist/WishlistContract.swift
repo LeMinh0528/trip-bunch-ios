@@ -25,14 +25,19 @@ struct WishlistUiState: Equatable {
     var isSortSheetOpen = false
     var isCategorySheetOpen = false
     var isDayPickerOpen = false
+    /// "Ai muốn đi" sheet of this item.
+    var votersPlaceId: PlaceID?
     /// "Đặt ngày đi" tapped: SCR-004 edit opens once the day sheet is gone, and the sheet comes back after it.
     var opensTripEditOnDismiss = false
     var isWriting = false
 
     var permissions: ItineraryPermissions? { snapshot?.overview.permissions }
     var me: TripMember? { snapshot?.me }
-    var canSelect: Bool { permissions?.canSchedule == true && !allPending.isEmpty }
+    /// Hidden when the filters leave nothing to pick.
+    var canSelect: Bool { permissions?.canSchedule == true && !pending.isEmpty }
     var canAdd: Bool { permissions?.canAddToWishlist == true && !isSelecting }
+    /// No item at all, scheduled ones included: the empty block replaces chips, "Chọn" and the FAB.
+    var isEmpty: Bool { allPending.isEmpty && scheduled.isEmpty }
 
     /// "Chờ Owner chọn", unfiltered.
     var allPending: [Place] {
@@ -50,6 +55,13 @@ struct WishlistUiState: Equatable {
     var scheduled: [Place] {
         (snapshot?.places ?? []).filter { $0.fromWishlist && $0.dayId != nil && $0.kind == .place }
             .sorted { ($0.createdAt) > ($1.createdAt) }
+    }
+
+    /// "Ai muốn đi": me first when I voted, then the latest vote first (`voterIds` order).
+    var voters: [MemberID] {
+        guard let place = snapshot?.places.first(where: { $0.id == votersPlaceId }) else { return [] }
+        guard let me = me?.id, place.voterIds.contains(me) else { return place.voterIds }
+        return [me] + place.voterIds.filter { $0 != me }
     }
 
     var targetDay: TripDay? { snapshot?.day(target?.dayId) }
@@ -80,6 +92,8 @@ enum WishlistIntent {
     case setCategory(ExpenseCategory?)
     case closeCategory
     case toggleVote(PlaceID)
+    case openVoters(PlaceID)
+    case closeVoters
     case toggleScheduled
     case confirmSelection
     case pickDay(DayID)

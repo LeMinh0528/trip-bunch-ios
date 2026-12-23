@@ -45,7 +45,7 @@ final class PlaceDetailViewModel: ObservableObject {
             state.isConfirmingDelete = false
             guard let trip = state.trip, let place = state.place else { return }
             let useCase = deletePlace
-            perform(what: place.name, closeOnSuccess: true) { try await useCase(trip: trip, place: place) }
+            perform(what: place.name, onSuccess: .close) { try await useCase(trip: trip, place: place) }
         case .requestMoveDay: state.dayPicker = .move
         case .requestSchedule: state.dayPicker = .schedule
         case .dismissDayPicker: state.dayPicker = nil
@@ -74,26 +74,31 @@ final class PlaceDetailViewModel: ObservableObject {
     }
 
     private func pick(_ day: DayID) {
-        guard let purpose = state.dayPicker, let trip = state.trip, let place = state.place else { return }
+        guard let purpose = state.dayPicker, let trip = state.trip, let place = state.place,
+              let dayIndex = state.snapshot?.day(day)?.index else { return }
         state.dayPicker = nil
+        let moved = PlaceDetailUiEffect.moved(tr("plc_moved_snackbar", ["k": String(dayIndex)]), tripId, day)
         switch purpose {
         case .move:
             let useCase = movePlace
-            perform(what: place.name) { try await useCase(trip: trip, place: place.id, to: day, startMinute: place.startMinute) }
+            perform(what: place.name, onSuccess: moved) {
+                try await useCase(trip: trip, place: place.id, to: day, startMinute: place.startMinute)
+            }
         case .schedule:
             let useCase = scheduleWishlist
-            perform(what: place.name) { try await useCase(trip: trip, places: [place.id], to: day) }
+            perform(what: place.name, onSuccess: moved) { try await useCase(trip: trip, places: [place.id], to: day) }
         }
     }
 
-    private func perform(what: String, closeOnSuccess: Bool = false, _ work: @escaping @Sendable () async throws -> Void) {
+    /// `onSuccess`: effect sent once the write is done (`.close` after delete, `.moved` after a day change).
+    private func perform(what: String, onSuccess: PlaceDetailUiEffect? = nil, _ work: @escaping @Sendable () async throws -> Void) {
         guard !state.isWriting else { return }
         state.isWriting = true
         Task {
             defer { state.isWriting = false }
             do {
                 try await work()
-                if closeOnSuccess { effects.send(.close) }
+                if let onSuccess { effects.send(onSuccess) }
             } catch {
                 effects.send(.snackbar(ItineraryText.writeError(error, what: what)))
             }

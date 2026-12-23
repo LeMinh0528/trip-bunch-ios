@@ -17,7 +17,7 @@ struct SignInUiState: Equatable {
     /// Last failure: the button reads "Thử lại với Google" (the snackbar itself is the `.failed` effect).
     var failure: Failure?
 
-    var canStart: Bool { isOnline && !isAuthenticating }
+    var canStart: Bool { !isAuthenticating }
 }
 
 enum SignInIntent: Sendable {
@@ -28,6 +28,8 @@ enum SignInIntent: Sendable {
 enum SignInUiEffect: Sendable {
     case openGuest
     case finished
+    /// Google tapped with no connection (FR-08, 2026-12-23): info snackbar, the button itself is never disabled.
+    case offline
     /// E3 snackbar above the Google button, "Thử lại" = `retry`.
     case failed(SignInUiState.Failure, retry: SignInIntent)
 }

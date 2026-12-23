@@ -67,13 +67,24 @@ struct StatsCharts: View {
             }
         }
         SectionHeader(tr("sta_by_member"))
+        // design-01: one row per member like "Theo danh mục" (avatar, name, amount · %, proportion bar), highest
+        // first; a vertical list, so any group size fits.
         Card {
-            VStack(spacing: 10) {  // `.card.sect.people` gap 10
-                ForEach(stats.byMember) { line in
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(line.displayName).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface).lineLimit(1)
-                        Spacer(minLength: Spacing.sm)
-                        MoneyText(Money(line.amountBase, base))
+            VStack(spacing: Spacing.md) {
+                ForEach(stats.byMember.sorted { $0.amountBase > $1.amountBase }) { line in
+                    VStack(spacing: 6) {
+                        HStack(spacing: Spacing.sm) {
+                            MemberAvatar(name: line.displayName, seed: line.memberId.rawValue, size: .small)
+                                .accessibilityHidden(true)
+                            Text(line.displayName).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface).lineLimit(1)
+                            Spacer(minLength: Spacing.sm)
+                            Text(tr("sta_percent", [
+                                "amount": MoneyFormat.string(Money(line.amountBase, base)),
+                                "percent": String(stats.percent(of: line.amountBase)),
+                            ]))
+                            .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
+                        }
+                        Meter(numerator: line.amountBase, denominator: stats.totalSpent)
                     }
                     .accessibilityElement(children: .combine)
                 }

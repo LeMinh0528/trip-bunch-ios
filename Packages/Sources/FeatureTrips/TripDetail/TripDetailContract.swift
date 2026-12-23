@@ -19,6 +19,10 @@ struct TripDetailUiState: Equatable {
     var isQrVisible = false
     var isEndConfirmVisible = false
     var isEnding = false
+    /// SCR-019 shown over the tabs (TRD-07).
+    var isChatOpen = false
+    /// Red dot on the chat button: the trip chat has messages newer than the last time this user opened it.
+    var hasUnreadChat = false
     /// "Để sau" hides the past-end prompt until the next day.
     var pastEndDismissedOn: LocalDate?
     var now = Date()
@@ -40,6 +44,7 @@ struct TripDetailUiState: Equatable {
     }
 
     var canShare: Bool { trip.map { !$0.isArchived } ?? false }
+    var showsChatButton: Bool { trip?.isChatOpen ?? false }
 
     /// "{n} khoản chi" of the sync-paused banner.
     var pausedItemsText: String? {
@@ -49,6 +54,7 @@ struct TripDetailUiState: Equatable {
         case .place: tr("syn_entity_place")
         case .placeVote: tr("syn_entity_place_vote")
         case .tripFavorite: tr("syn_entity_trip_favorite")
+        case .chatMessage: tr("syn_entity_chat_message")
         }
         return tr("trd_sync_paused_items", ["n": String(sync.rejected.count), "entity": entity])
     }
@@ -74,6 +80,8 @@ enum TripDetailIntent {
     case dismissCreatedDialog
     case createdShareTapped
     case retry
+    case openChat
+    case chatExit(TripChatExit)
 }
 
 enum TripDetailDestination: Sendable {
@@ -83,6 +91,8 @@ enum TripDetailDestination: Sendable {
 enum TripDetailUiEffect: Sendable {
     case navigate(TripDetailDestination)
     case message(String, isError: Bool)
+    /// E3 of "Kết thúc hành trình", always with "Thử lại".
+    case endFailed(String)
     /// E4 rule snackbar (INVALID_TRANSITION: the trip changed elsewhere).
     case rule(title: String, message: String)
 }

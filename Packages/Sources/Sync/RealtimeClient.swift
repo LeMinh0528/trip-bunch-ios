@@ -5,7 +5,8 @@ package import NetworkClient
 
 /// `WSS /v1/ws` (FR-SYNC-07, BACKEND_CONTRACTS §9.6): connected while the app is in the foreground and signed in,
 /// subscribed to every local trip. Each message only says "trip X changed": it triggers that trip's delta pull, so the
-/// one place that writes server data stays `SyncEngine` + the handlers. After every (re)connect all trips are pulled,
+/// one place that writes server data stays `SyncEngine` + the handlers. `join_request.changed` (Owner only) goes to
+/// `SyncEngine.joinRequestChanged` instead: join requests are not in the delta pull. After every (re)connect all trips are pulled,
 /// which covers whatever was missed while disconnected.
 package actor RealtimeClient {
     private let api: APIClient
@@ -76,7 +77,12 @@ package actor RealtimeClient {
                 group.addTask {
                     while !Task.isCancelled {
                         guard let message = try? await socket.receive() else { return }
-                        if let tripId = Self.tripId(message) { Task { await engine.pull(tripId) } }
+                        guard let (type, tripId, id) = Self.parse(message) else { continue }
+                        if type == "join_request.changed" {
+                            engine.joinRequestChanged.send((tripId, id))
+                        } else {
+                            Task { await engine.pull(tripId) }
+                        }
                     }
                 }
                 await group.next() // the receive loop ends when the socket closes or fails
@@ -103,14 +109,16 @@ package actor RealtimeClient {
         #"{"type":"\#(type)","trip_id":"\#(tripId)"}"#
     }
 
-    /// `trip_id` of a server message `{type, trip_id, seq, entity, op, id, version, data}`.
-    static func tripId(_ message: URLSessionWebSocketTask.Message) -> String? {
+    /// `type`, `trip_id` and `id` of a server message `{type, trip_id, seq, entity, op, id, version, data}`.
+    static func parse(_ message: URLSessionWebSocketTask.Message) -> (type: String, tripId: String, id: String)? {
         let data: Data
         switch message {
         case .string(let text): data = Data(text.utf8)
         case .data(let bytes): data = bytes
         @unknown default: return nil
         }
-        return (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["trip_id"] as? String
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tripId = json["trip_id"] as? String else { return nil }
+        return (json["type"] as? String ?? "", tripId, json["id"] as? String ?? "")
     }
 }

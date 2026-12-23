@@ -2,16 +2,16 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// Material 3 type scale of `tokens.json` 0.5.1 (`typography.*`) set in Be Vietnam Pro (bundled, Vietnamese
+/// Material 3 type scale of `tokens.json` 0.6.0 (`typography.*`) set in Lexend (bundled, Vietnamese
 /// subset, 400/500/600/700). Roles marked "DESIGN" are TripBunch roles from DESIGN.md "Typography".
 public enum TypeStyle: Sendable {
     /// 36/44 700 tabular — the user's own balance, Đã thanh toán, trip count on the ticket.
     case displaySmall
-    /// 28/36 400 — large top app bar of the root screens; auth titles in content.
+    /// 30/36 700 −0.02em — large top app bar of the root screens; auth titles in content.
     case headlineMedium
-    /// 24/32 400 — trip name in the medium top app bar.
+    /// 24/30 700 −0.01em — trip name in the medium top app bar.
     case headlineSmall
-    /// 22/28 400 — small top app bar title, name on the profile card.
+    /// 22/28 600 −0.01em — small top app bar title, name on the profile card.
     case titleLarge
     /// 20/28 700 — dialog title (DESIGN).
     case dialogTitle
@@ -35,7 +35,7 @@ public enum TypeStyle: Sendable {
     case bodyMedium
     /// 13/18 400 — secondary lines, captions, field errors.
     case bodySmall
-    /// 15/20 500 — buttons, chips, segments.
+    /// 15/20 600 — buttons, chips, segments.
     case labelLarge
     /// 13/18 500 — navigation bar, tags, field labels.
     case labelMedium
@@ -49,7 +49,7 @@ public enum TypeStyle: Sendable {
     var size: CGFloat {
         switch self {
         case .displaySmall: 36
-        case .headlineMedium: 28
+        case .headlineMedium: 30
         case .headlineSmall, .figureLarge: 24
         case .titleLarge: 22
         case .dialogTitle: 20
@@ -66,7 +66,8 @@ public enum TypeStyle: Sendable {
         switch self {
         case .displaySmall: 44
         case .headlineMedium: 36
-        case .headlineSmall, .figureLarge: 32
+        case .headlineSmall: 30
+        case .figureLarge: 32
         case .titleLarge, .dialogTitle: 28
         case .titleSheet: 26
         case .titleMedium, .titleCard, .bodyLarge, .figureMedium: 24
@@ -80,22 +81,23 @@ public enum TypeStyle: Sendable {
 
     var weight: Font.Weight {
         switch self {
-        case .displaySmall, .dialogTitle, .figureLarge, .figureMedium: .bold
-        case .titleSheet, .titleCard, .titleMonth, .balanceLabel, .emptyCardText: .semibold
-        case .titleMedium, .titleSmall, .labelLarge, .labelMedium, .labelSmall: .medium
-        case .headlineMedium, .headlineSmall, .titleLarge, .bodyLarge, .bodyMedium, .bodySmall: .regular
+        case .displaySmall, .headlineMedium, .headlineSmall, .dialogTitle, .figureLarge, .figureMedium: .bold
+        case .titleLarge, .titleSheet, .titleCard, .titleMonth, .balanceLabel, .emptyCardText, .labelLarge: .semibold
+        case .titleMedium, .titleSmall, .labelMedium, .labelSmall: .medium
+        case .bodyLarge, .bodyMedium, .bodySmall: .regular
         }
     }
 
     /// Letter spacing in pt (tokens give px or em; −0.01em for figures).
     var tracking: CGFloat {
         switch self {
-        case .displaySmall, .figureLarge, .figureMedium: -0.01 * size
-        case .titleMedium: 0.15
-        case .titleSmall, .labelLarge: 0.1
-        case .bodyLarge, .labelMedium, .labelSmall: 0.5
-        case .bodyMedium: 0.25
-        case .bodySmall: 0.4
+        case .displaySmall, .headlineMedium: -0.02 * size
+        case .headlineSmall, .titleLarge, .figureLarge, .figureMedium: -0.01 * size
+        case .labelLarge: 0.1
+        case .bodyLarge: 0.15
+        case .labelMedium, .labelSmall: 0.3
+        case .bodyMedium: 0.1
+        case .bodySmall: 0.2
         default: 0
         }
     }
@@ -122,10 +124,10 @@ public enum TypeStyle: Sendable {
 
     private var fontName: String {
         switch weight {
-        case .bold: "BeVietnamPro-Bold"
-        case .semibold: "BeVietnamPro-SemiBold"
-        case .medium: "BeVietnamPro-Medium"
-        default: "BeVietnamPro-Regular"
+        case .bold: "Lexend-Bold"
+        case .semibold: "Lexend-SemiBold"
+        case .medium: "Lexend-Medium"
+        default: "Lexend-Regular"
         }
     }
 
@@ -138,10 +140,10 @@ public enum TypeStyle: Sendable {
     }
 }
 
-/// Registers the bundled Be Vietnam Pro files (a package cannot use `UIAppFonts`).
+/// Registers the bundled Lexend files (a package cannot use `UIAppFonts`).
 enum FontRegistry {
     static let registerOnce: Void = {
-        for name in ["BeVietnamPro-Regular", "BeVietnamPro-Medium", "BeVietnamPro-SemiBold", "BeVietnamPro-Bold"] {
+        for name in ["Lexend-Regular", "Lexend-Medium", "Lexend-SemiBold", "Lexend-Bold"] {
             guard let url = Bundle.module.url(forResource: name, withExtension: "ttf") else { continue }
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }

@@ -62,6 +62,13 @@ struct DayTimelineView: View {
                 }
                 if showsNow { nowLine(width: proxy.size.width) }
             }
+            // A "Chưa xếp giờ" pill dropped on the axis starts where it lands, rounded to 5 minutes.
+            .dropDestination(for: String.self) { ids, location in
+                guard canEdit, let id = ids.first else { return false }
+                let minute = startHour * 60 + Int((location.y / pointsPerMinute).rounded())
+                onIntent(.dropOnAxis(PlaceID(id), minute: min(max((minute + 2) / 5 * 5, 0), 1435)))
+                return true
+            }
         }
         .frame(height: height)
     }
@@ -78,7 +85,7 @@ struct DayTimelineView: View {
             HStack(alignment: .top, spacing: Spacing.sm) {
                 Text(DateText.clock(minutes: hour * 60))
                     .typeStyle(.labelSmall)
-                    .foregroundStyle(AppColor.outline)
+                    .foregroundStyle(AppColor.onSurfaceVariant)  // outline was 4.0:1 on the surface
                     .fixedSize()  // one line: 12pt "07:00" may run into the 8pt gap rather than wrap
                     .frame(width: gutter - Spacing.sm, alignment: .leading)
                 DashedRule().stroke(AppColor.outlineVariant, style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1)

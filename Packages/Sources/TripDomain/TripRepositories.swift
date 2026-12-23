@@ -12,6 +12,8 @@ public protocol TripRepository: Sendable {
     func setFavorite(_ id: TripID, isFavorite: Bool) async throws
     func transition(_ id: TripID, _ transition: TripTransition) async throws
     func setArchived(_ id: TripID, archived: Bool) async throws
+    /// Owner only, online only (`PUT /trips/{id}/chat`, CHAT.md §6.1).
+    func setChatEnabled(_ id: TripID, enabled: Bool) async throws
     func deleteTrip(_ id: TripID) async throws
     func leaveTrip(_ id: TripID) async throws
     func transferOwner(_ id: TripID, to member: MemberID) async throws

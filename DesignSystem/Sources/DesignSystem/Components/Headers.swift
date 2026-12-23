@@ -1,10 +1,13 @@
 import SwiftUI
 
-/// Top bar of the 3 root screens (Chuyến đi, Thống kê, Cài đặt) on `.rootHeaderBackground()`: title 34/40 bold with
-/// the landscape art behind it on the right, trailing actions, then the screen's own controls (segment, period
-/// stepper, profile card). Art (`assets.rootHeader`, dark appearance in the asset): 50 % of the width (max 225), 26pt
-/// from the right edge, its bottom on the top of the controls, spilling up into the status bar. Content starts in the tray below.
+/// Top bar of the 3 root screens (Chuyến đi, Thống kê, Cài đặt) on `.rootHeaderBackground()`: title 30/36 700
+/// −0.02em, the flight art (`header-flight`, `component.headerFlight`) between it and the trailing actions, then the
+/// screen's own controls (period stepper, profile card) if any. Ground: sky (`rootHeaderSky`) flat for the top 40 %,
+/// fading to the surface at its bottom; no bottom line. Without controls the header ends under the title row, so the
+/// content starts 16 below it (the body's top gutter).
 public struct BrandHeader<Trailing: View, Bottom: View>: View {
+    private typealias F = Tokens.Component.HeaderFlight
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let title: String
     private let trailing: Trailing
     private let bottom: Bottom
@@ -19,60 +22,55 @@ public struct BrandHeader<Trailing: View, Bottom: View>: View {
         self.bottom = bottom()
     }
 
+    private var hasBottom: Bool { Bottom.self != EmptyView.self }
+
     public var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             HStack(spacing: 0) {
                 Text(title)
-                    .typeFace(.displaySmall, size: 34, lineHeight: 40, tracking: -0.68)
+                    .typeStyle(.headlineMedium)
                     .foregroundStyle(AppColor.onRootHeader)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 trailing
             }
-            .frame(minHeight: 84)
+            // wireframe `.bar.brand.root > .t`: 18 + 36 + 14. No controls (trip list): same title top, 56 row so the
+            // content starts ~26 under the title text.
+            .frame(minHeight: hasBottom ? 68 : 56)
+            .padding(.top, hasBottom ? 0 : 6)
             .padding(.horizontal, Spacing.lg)
-            .background { art }
-            bottom
-                .padding(.horizontal, Spacing.lg)
+            // Dotted trail + plane + cloud, same place on all 3 screens, under the title and actions; decorative.
+            // Hidden at accessibility sizes where the title fills the row.
+            .background(alignment: .topTrailing) {
+                if !typeSize.isAccessibilitySize {
+                    Image("header-flight", bundle: .module)
+                        .resizable()
+                        .frame(width: F.width, height: F.height)
+                        .padding(.top, F.top)
+                        .padding(.trailing, F.end)
+                        .accessibilityHidden(true)
+                }
+            }
+            if hasBottom {
+                bottom
+                    .padding(.horizontal, Spacing.lg)
+            }
         }
-        .padding(.bottom, Spacing.lg)
+        .padding(.bottom, hasBottom ? Spacing.lg : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var art: some View {
-        GeometryReader { row in
-            let width = min(row.size.width * 0.5, 225)
-            let height = width * 279 / 545
-            Image("HeaderLandscape", bundle: .module)
-                .resizable()
-                .frame(width: width, height: height)
-                .position(x: row.size.width - 26 - width / 2, y: row.size.height + Spacing.md - height / 2)
-        }
-        .accessibilityHidden(true)
+        .background(
+            LinearGradient(
+                stops: [.init(color: AppColor.rootHeaderSky, location: 0), .init(color: AppColor.rootHeaderSky, location: 0.4),
+                        .init(color: AppColor.surface, location: 1)],
+                startPoint: .top, endPoint: .bottom
+            )
+        )
     }
 }
 
-/// Trip detail band art (`header-mist`, 228×95): misty ridges + sun at the bottom-right, behind the actions and hero.
-public struct BandMistArt: View {
-    @Environment(\.colorScheme) private var scheme
-    public init() {}
-    public var body: some View {
-        Image("HeaderMist", bundle: .module).resizable().frame(width: 228, height: 95)
-            .opacity(scheme == .dark ? 0.45 : 1).accessibilityHidden(true)
-    }
-}
-
-/// Trip detail tray pattern (`tray-topo`, 340×300): contour lines, primary-tinted (both themes).
-public struct TrayTopoPattern: View {
-    public init() {}
-    public var body: some View {
-        Image("tray-topo", bundle: .module).renderingMode(.template).resizable()
-            .foregroundStyle(AppColor.primary).frame(width: 340, height: 300).accessibilityHidden(true)
-    }
-}
-
-/// Action on the root header: 48pt frosted square (white 42 % + 1pt white 60 %; dark 8 % / 10 %), radius 14.
+/// Action on the root header: 48pt square, radius 12, white 80 % with a primary 10 % ring over the sky (dark: white
+/// 6 %, no ring), on-surface glyph.
 public struct HeaderActionButton: View {
     private let icon: String
     private let accessibilityLabel: String
@@ -85,14 +83,14 @@ public struct HeaderActionButton: View {
     }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: ComponentSize.iconSmall, weight: .regular))
-                .foregroundStyle(AppColor.onRootHeader)
+                .foregroundStyle(AppColor.onSurface)
                 .frame(width: ComponentSize.iconButton, height: ComponentSize.iconButton)
-                .background(shape.fill(AppColor.dynamic(0xFFFFFF, 0xFFFFFF, lightAlpha: 0.42, darkAlpha: 0.08)))
-                .overlay(shape.strokeBorder(AppColor.dynamic(0xFFFFFF, 0xFFFFFF, lightAlpha: 0.6, darkAlpha: 0.1), lineWidth: 1))
+                .background(AppColor.rootHeaderAction, in: shape)
+                .overlay(shape.strokeBorder(AppColor.rootHeaderActionRing, lineWidth: 1))
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -101,31 +99,10 @@ public struct HeaderActionButton: View {
 }
 
 extension View {
-    /// Ground of the 3 root screens (`color.rootHeader`) behind the status bar, `BrandHeader` and the corners of the
-    /// content tray, which then draws no band colour of its own.
+    /// Ground of the 3 root screens and the archive: sky (`rootHeaderSky`) behind the status bar and the header;
+    /// the content tray below draws the surface, without the header's 1pt line.
     public func rootHeaderBackground() -> some View {
-        environment(\.isOnRootHeader, true).background(RootHeaderGradient().ignoresSafeArea())
-    }
-}
-
-/// Base + a warm glow at the top-right corner (190 × 150) and a cool one on the left edge 110pt down (150 × 230).
-private struct RootHeaderGradient: View {
-    var body: some View {
-        Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(AppColor.rootHeaderBase))
-            glow(context, AppColor.rootHeaderGlowWarm, center: CGPoint(x: size.width, y: 0), rx: 190, ry: 150)
-            glow(context, AppColor.rootHeaderGlowCool, center: CGPoint(x: 0, y: 110), rx: 150, ry: 230)
-        }
-    }
-
-    private func glow(_ context: GraphicsContext, _ color: Color, center: CGPoint, rx: CGFloat, ry: CGFloat) {
-        var context = context
-        context.translateBy(x: center.x, y: center.y)
-        context.scaleBy(x: 1, y: ry / rx)
-        context.fill(
-            Path(ellipseIn: CGRect(x: -rx, y: -rx, width: rx * 2, height: rx * 2)),
-            with: .radialGradient(Gradient(colors: [color, color.opacity(0)]), center: .zero, startRadius: 0, endRadius: rx)
-        )
+        environment(\.isOnRootHeader, true).background(AppColor.rootHeaderSky.ignoresSafeArea())
     }
 }
 
@@ -170,13 +147,15 @@ public struct TopBarIconButton: View {
     public var body: some View { IconButton(icon, accessibilityLabel: accessibilityLabel, isLeading: true, action: action) }
 }
 
-/// M3 primary tabs inside the header band: Title Small labels, the active one primary with a 3pt indicator as wide
-/// as its label; no underline. `badges[index]` shows a count next to a label.
+/// M3 primary tabs inside the header band (design-01): 15/500 labels, the active one 700 primary with a 3pt primary
+/// indicator (top corners 3) as wide as its label; 8pt side padding so the first tab clears the edge. `badges[index]` shows a count next to a label. Accessibility text sizes (200 %):
+/// a horizontal scroller of text-wide tabs (16pt padding) that keeps the selected one in view (11-adapt).
 public struct PrimaryTabs: View {
     private let titles: [String]
     private let badges: [Int: Int]
     @Binding private var selection: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var indicator
 
     public init(_ titles: [String], badges: [Int: Int] = [:], selection: Binding<Int>) {
@@ -186,41 +165,98 @@ public struct PrimaryTabs: View {
     }
 
     public var body: some View {
-        HStack(spacing: 0) {
-            ForEach(titles.indices, id: \.self) { index in
-                let isOn = index == selection
-                Button {
-                    withAnimation(Motion.standard(reduceMotion: reduceMotion)) { selection = index }
-                } label: {
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 0)
-                        HStack(spacing: Spacing.xs) {
-                            Text(titles[index]).typeStyle(.titleSmall).lineLimit(1)
-                            if let count = badges[index], count > 0 { CountBadge(count) }
-                        }
-                        .foregroundStyle(isOn ? AppColor.primary : AppColor.onSurfaceVariant)
-                        .padding(.horizontal, Spacing.xs)
-                        .background(alignment: .bottom) {
-                            if isOn {
-                                UnevenTopCapsule()
-                                    .fill(AppColor.primary)
-                                    .frame(height: 3)
-                                    .offset(y: 14)
-                                    .matchedGeometryEffect(id: "indicator", in: indicator)
-                            }
-                        }
-                        Spacer(minLength: 0)
+        Group {
+            if typeSize.isAccessibilitySize {
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 0) { tabs(scrolls: true) }
                     }
-                    .frame(maxWidth: .infinity, minHeight: ComponentSize.tab)
-                    .contentShape(Rectangle())
+                    .onAppear { proxy.scrollTo(selection, anchor: .center) }
+                    .onChange(of: selection) { index in
+                        withAnimation(Motion.standard(reduceMotion: reduceMotion)) { proxy.scrollTo(index, anchor: .center) }
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
+            } else {
+                HStack(spacing: 0) { tabs(scrolls: false) }.padding(.horizontal, Spacing.sm)
             }
         }
         // Ideal height only (48pt): the label's spacers must not soak up the screen's free height.
         .fixedSize(horizontal: false, vertical: true)
         .background(AppColor.headerBand)
+    }
+
+    private func tabs(scrolls: Bool) -> some View {
+        ForEach(titles.indices, id: \.self) { index in
+            let isOn = index == selection
+            Button {
+                withAnimation(Motion.standard(reduceMotion: reduceMotion)) { selection = index }
+            } label: {
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    HStack(spacing: Spacing.xs) {
+                        Text(titles[index])
+                            .typeFace(isOn ? .figureMedium : .titleSmall, size: TypeStyle.titleSmall.size,
+                                      lineHeight: TypeStyle.titleSmall.lineHeight)
+                            .lineLimit(1)
+                        if let count = badges[index], count > 0 { CountBadge(count) }
+                    }
+                    .foregroundStyle(isOn ? AppColor.primary : AppColor.onSurfaceVariant)
+                    .padding(.horizontal, Spacing.xs)
+                    .background(alignment: .bottom) {
+                        if isOn {
+                            UnevenTopCapsule()
+                                .fill(AppColor.primary)
+                                .frame(height: 3)
+                                .offset(y: 14)
+                                .matchedGeometryEffect(id: "indicator", in: indicator)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, scrolls ? Spacing.md : Spacing.sm)
+                .frame(maxWidth: scrolls ? nil : .infinity, minHeight: ComponentSize.tab)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
+            .id(index)
+        }
+    }
+}
+
+/// The title as a leading toolbar item. iOS 26+ draws leading items on one shared glass capsule and proposes them
+/// almost no width, which squeezed the title into the X button's capsule ("Jo…"). The title opts out of the capsule and
+/// takes its ideal width, capped so a long one still ends in "…" instead of pushing the bar into its overflow menu.
+private struct TopBarTitle<Subtitle: View>: ViewModifier {
+    let title: String
+    let subtitle: Subtitle
+    @State private var screenWidth: CGFloat = 0
+
+    /// Room left after the leading X / back button and up to two trailing icons (16 + 44 + 8 | 8 + 2×44 + 16 + slack).
+    private static var reserved: CGFloat { 190 }
+
+    func body(content: Content) -> some View {
+        // Full-size frame: a pushed / presented screen is centred in the full size anyway, so it only gives the width.
+        let measured = content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
+        if #available(iOS 26, *) {
+            measured.toolbar {
+                ToolbarItem(placement: .navigationBarLeading) { label }.sharedBackgroundVisibility(.hidden)
+            }
+        } else {
+            measured.toolbar { ToolbarItem(placement: .navigationBarLeading) { label } }
+        }
+    }
+
+    private var label: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).typeStyle(.titleCard).foregroundStyle(AppColor.onSurface).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            subtitle.typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant).lineLimit(1)
+        }
+        // Ideal width clamped to the room left: fixedSize asks the frame for its ideal, the frame caps it.
+        .frame(maxWidth: max(screenWidth - Self.reserved, 120), alignment: .leading)
+        .fixedSize(horizontal: true, vertical: false)
     }
 }
 
@@ -230,7 +266,8 @@ private struct UnevenTopCapsule: Shape {
 }
 
 extension View {
-    /// Small top app bar of pushed sub-screens and forms on the header band (Title Large, optional Body Small subtitle).
+    /// Small top app bar of pushed sub-screens and forms on the header band (17/600 title — `platform.subTitle.ios` —,
+    /// optional Body Small subtitle).
     /// The screen's content goes in `ScreenBody` / `.contentTray()` below it.
     public func topBar(_ title: String, subtitle: String? = nil) -> some View {
         topBar(title) {
@@ -240,20 +277,23 @@ extension View {
 
     /// Same bar with a custom subtitle (Body Small, on-surface-variant), e.g. the tappable "Ngày 2 ⌄" of SCR-007.
     public func topBar<Subtitle: View>(_ title: String, @ViewBuilder subtitle: () -> Subtitle) -> some View {
-        // wireframe `.bar`: Title Large left-aligned after the leading icon (back arrow has no text: RouterStack).
-        let subtitle = subtitle()
-        return navigationBarTitleDisplayMode(.inline)
+        // wireframe `.bar`: iOS 17/600 title, left-aligned after the leading icon (back arrow has no text: RouterStack);
+        // one line with "…" even at 200 % (11-adapt).
+        environment(\.hasSystemTopBar, true)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(AppColor.headerBand, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(title).typeStyle(.titleLarge).foregroundStyle(AppColor.onSurface).lineLimit(1)
-                            .accessibilityAddTraits(.isHeader)
-                        subtitle.typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant).lineLimit(1)
-                    }
-                }
-            }
+            .modifier(TopBarTitle(title: title, subtitle: subtitle()))
+    }
+
+    /// `topBar` on the sky ground (SCR-003a Đã lưu trữ): no bar fill and no hairline; the sky runs on behind the status
+    /// bar and the bar. The screen paints its own sky-to-surface fade at the top of its content.
+    public func skyTopBar(_ title: String) -> some View {
+        environment(\.hasSystemTopBar, true)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .modifier(TopBarTitle(title: title, subtitle: EmptyView()))
+            .rootHeaderBackground()
     }
 
     /// "X" close action for modal forms (no swipe-to-dismiss, CODING_RULES §7.3). Call it after `topBar`: the outer

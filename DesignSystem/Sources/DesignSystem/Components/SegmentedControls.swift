@@ -1,23 +1,22 @@
 import SwiftUI
 
-/// Where a segmented control sits; the track changes so it never matches its ground (DESIGN "Segmented").
+/// Where a segmented control sits. design-01: the track looks the same everywhere (surface-container-high); `band`
+/// keeps the larger 56pt root-header size.
 public enum SegmentPlacement: Sendable {
-    /// On the content tray: primary 9 % track with a 1pt primary 14 % inner ring.
-    case tray
-    /// Inside the header band: white 62 % track, no ring.
-    case band
-    /// Inside a card, block or sheet: white track with a 1pt outline-variant inner ring.
-    case card
+    case tray, band, card
 }
 
-/// TripBunch segmented control (not the M3 outlined one): a pill track with a sliding primary thumb.
+/// TripBunch segmented control (not the M3 outlined one): a surface-container-high pill track with a sliding white
+/// thumb (primary 700 label, `segmentedThumb` lift); unselected labels on-surface-variant.
 /// 44pt (36pt `isSmall`), 4pt (3pt) padding, 2pt between segments; colour change 300ms standard easing.
+/// Accessibility text sizes (200 %): labels wrap to 2 lines and the track grows, never cut (11-adapt).
 public struct SegmentedControl: View {
     private let options: [String]
     private let placement: SegmentPlacement
     private let isSmall: Bool
     @Binding private var selection: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var thumb
 
     public init(options: [String], selection: Binding<Int>, placement: SegmentPlacement = .tray, isSmall: Bool = false) {
@@ -34,12 +33,16 @@ public struct SegmentedControl: View {
                 Button {
                     withAnimation(Motion.standard(reduceMotion: reduceMotion)) { selection = index }
                 } label: {
-                    label(options[index])
-                        .foregroundStyle(isOn ? AppColor.onPrimary : AppColor.onSecondaryContainer)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                    let wraps = typeSize.isAccessibilitySize
+                    label(options[index], isOn: isOn)
+                        .foregroundStyle(isOn ? AppColor.primary : AppColor.onSurfaceVariant)
+                        .lineLimit(wraps ? 2 : 1)
+                        .minimumScaleFactor(wraps ? 1 : 0.8)
+                        .multilineTextAlignment(.center)
                         .padding(.horizontal, Spacing.sm)
-                        .frame(maxWidth: .infinity, minHeight: trackHeight - trackPadding * 2)
+                        .padding(.vertical, wraps ? 6 : 0)
+                        // Every segment as tall as the tallest one (the track's ideal height, see fixedSize below).
+                        .frame(maxWidth: .infinity, minHeight: trackHeight - trackPadding * 2, maxHeight: .infinity)
                         .background { if isOn { SegmentThumb(namespace: thumb) } }
                         .contentShape(Capsule())
                 }
@@ -47,8 +50,9 @@ public struct SegmentedControl: View {
                 .accessibilityAddTraits(isOn ? [.isSelected, .isButton] : .isButton)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(trackPadding)
-        .segmentTrack(placement)
+        .segmentTrack()
     }
 
     /// Band = root header (`color.rootHeader`): 56pt track, 5pt padding, 16/20 semibold labels.
@@ -58,12 +62,11 @@ public struct SegmentedControl: View {
         isSmall ? ComponentSize.segmentedSmall : isBand ? Tokens.Component.Segmented.bandHeight : ComponentSize.segmented
     }
 
-    @ViewBuilder private func label(_ text: String) -> some View {
-        if isBand {
-            Text(text).typeFace(.titleCard, size: 16, lineHeight: 20)
-        } else {
-            Text(text).typeStyle(.labelLarge)
-        }
+    /// Selected label 700 (the bold face), others 600.
+    @ViewBuilder private func label(_ text: String, isOn: Bool) -> some View {
+        let size: CGFloat = isBand ? 16 : TypeStyle.labelLarge.size
+        let line: CGFloat = isBand ? 20 : TypeStyle.labelLarge.lineHeight
+        Text(text).typeFace(isOn ? .figureMedium : .labelLarge, size: size, lineHeight: line)
     }
 }
 
@@ -113,7 +116,7 @@ public struct IconSegmentedControl: View {
                 } label: {
                     Image(systemName: options[index].icon)
                         .font(.system(size: ComponentSize.iconSmall))
-                        .foregroundStyle(isOn ? AppColor.onPrimary : AppColor.onSecondaryContainer)
+                        .foregroundStyle(isOn ? AppColor.primary : AppColor.onSurfaceVariant)
                         .frame(width: 36, height: 34)
                         .background { if isOn { SegmentThumb(namespace: thumb) } }
                         .contentShape(Capsule())
@@ -124,7 +127,7 @@ public struct IconSegmentedControl: View {
             }
         }
         .padding(3)
-        .segmentTrack(placement)
+        .segmentTrack()
     }
 }
 
@@ -132,29 +135,14 @@ private struct SegmentThumb: View {
     let namespace: Namespace.ID
 
     var body: some View {
-        Capsule().fill(AppColor.primary)
+        Capsule().fill(AppColor.segmentThumb)
             .elevation(.segment)
             .matchedGeometryEffect(id: "thumb", in: namespace)
     }
 }
 
 extension View {
-    fileprivate func segmentTrack(_ placement: SegmentPlacement) -> some View {
-        background {
-            switch placement {
-            case .tray:
-                Capsule().fill(AppColor.segmentTrackInCard)
-                    .overlay(Capsule().fill(AppColor.segmentTrack))
-                    .overlay(Capsule().strokeBorder(AppColor.segmentTrackStroke, lineWidth: 1))
-            case .band:
-                Capsule().fill(AppColor.segmentTrackOnBand)
-                    .shadow(color: AppColor.dynamic(0x004F54, 0x000000, lightAlpha: 0.10, darkAlpha: 0), radius: 7, y: 4)
-            case .card:
-                Capsule().fill(AppColor.segmentTrackInCard)
-                    .overlay(Capsule().strokeBorder(AppColor.outlineVariant, lineWidth: 1))
-            }
-        }
-    }
+    fileprivate func segmentTrack() -> some View { background(Capsule().fill(AppColor.segmentTrack)) }
 }
 
 #Preview("Segments") {

@@ -12,7 +12,8 @@ extension AppNavigator {
 
     private var syncDependencies: SyncDependencies {
         SyncDependencies(
-            observeState: container.observeSyncState, discard: container.discardSyncItem, trips: container.trips,
+            observeState: container.observeSyncState, discard: container.discardSyncItem, retry: container.retrySyncItem,
+            trips: container.trips,
             connectivity: container.connectivity
         )
     }
@@ -26,7 +27,7 @@ extension AppNavigator {
             switch item.entity {
             case .expense: router.present(.expense(.form(tripId, expenseId: ExpenseID(item.entityId), prefill: nil)), onDismiss: requeue)
             case .place: router.present(.itinerary(.editItem(tripId, PlaceID(item.entityId))), onDismiss: requeue)
-            case .placeVote, .tripFavorite: break
+            case .placeVote, .tripFavorite, .chatMessage: break
             }
         })
     }

@@ -83,16 +83,16 @@ struct TripCalendarScreen: View {
         }
         ForEach(trips) { trip in
             Button { onIntent(.openTrip(trip.id)) } label: {
-                TripCard(icon: trip.icon, color: trip.color, title: trip.title, statusTag: tag(for: trip), meta: [TripText.datesMeta(trip)])
+                TripCard(icon: trip.icon, color: trip.color, title: trip.title, status: tag(for: trip), meta: [TripText.datesMeta(trip)])
             }
             .buttonStyle(.plain)
         }
     }
 
-    private func tag(for trip: Trip) -> String {
-        if trip.phase(now: state.now) == .ongoing { return tr("trl_section_ongoing") }
-        if let days = trip.daysUntilStart(now: state.now) { return tr("cal_days_left", ["n": String(days)]) }
-        return trip.startDate == nil ? tr("trl_no_date") : TripText.status(trip)
+    private func tag(for trip: Trip) -> TripStatusChip {
+        if trip.phase(now: state.now) == .ongoing { return TripStatusChip(tr("trl_section_ongoing"), kind: .go) }
+        if let days = trip.daysUntilStart(now: state.now) { return TripStatusChip(tr("cal_days_left", ["n": String(days)]), kind: .up) }
+        return trip.startDate == nil ? TripStatusChip(tr("trl_no_date"), kind: .up) : TripText.statusChip(trip)
     }
 }
 

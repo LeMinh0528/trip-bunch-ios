@@ -90,8 +90,7 @@ private struct WelcomeCarousel: View {
             .ignoresSafeArea(edges: .top)
             OnboardingFooter {
                 PageDots(page: page, count: OnboardingUiState.pageCount)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 8)
+                    .frame(maxWidth: .infinity)
                     .padding(.bottom, 16)
                 if last {
                     PrimaryButton(tr("onb_get_started")) { onIntent(.getStartedTapped) }
@@ -205,9 +204,8 @@ struct GuestNameStep: View {
             }
             .snackbar(snackbar)
             StickyFooter {
-                PrimaryButton(
-                    tr(state.failure == nil ? "action_continue" : "onb_retry"), isLoading: state.isSubmitting
-                ) { onIntent(.continueTapped) }
+                // The label stays after an error: "Thử lại" lives in the E3 snackbar.
+                PrimaryButton(tr("action_continue"), isLoading: state.isSubmitting) { onIntent(.continueTapped) }
                 .disabled(!state.canContinue)
                 if !state.isOnline { OfflineNote(tr("onb_error_offline")) }
             }

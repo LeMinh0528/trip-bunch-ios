@@ -11,6 +11,7 @@ enum SyncText {
         case .place: tr("syn_entity_place")
         case .placeVote: tr("syn_entity_place_vote")
         case .tripFavorite: tr("syn_entity_trip_favorite")
+        case .chatMessage: tr("syn_entity_chat_message")
         }
     }
 
@@ -20,6 +21,7 @@ enum SyncText {
         case .place: Icon.pin
         case .placeVote: Icon.heart
         case .tripFavorite: Icon.star
+        case .chatMessage: Icon.chat
         }
     }
 
@@ -33,7 +35,8 @@ enum SyncText {
     static func reason(_ item: SyncItem) -> String {
         if item.isOrphan { return tr("syn_reason_not_member") }
         switch item.rejectReason {
-        case .tripLocked: return tr("syn_reason_trip_locked")
+        // A chat message is refused with TRIP_LOCKED when the chat is off or the trip archived (CHAT.md §8).
+        case .tripLocked: return tr(item.entity == .chatMessage ? "syn_reason_chat_closed" : "syn_reason_trip_locked")
         case .forbidden: return tr("syn_reason_forbidden")
         case .notMember: return tr("syn_reason_not_member")
         case .archived: return tr("err_reject_reason_archived")

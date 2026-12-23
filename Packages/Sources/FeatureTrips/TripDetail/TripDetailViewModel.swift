@@ -1,3 +1,4 @@
+import ChatDomain
 import CoreModel
 import CoreModelUI
 import Foundation
@@ -17,11 +18,13 @@ final class TripDetailViewModel: ObservableObject {
     private let toggleFavorite: ToggleFavoriteUseCase
     private let changeStatus: ChangeTripStatusUseCase
     private let getJoinLink: GetJoinLinkUseCase
+    private let chat: any ChatRepository
 
     init(
-        tripId: TripID, tab: TripTab, showCreatedDialog: Bool, trips: any TripRepository,
+        tripId: TripID, tab: TripTab, showCreatedDialog: Bool, openChat: Bool = false, trips: any TripRepository,
         members: any MembersRepository, observeSync: ObserveSyncStateUseCase, connectivity: any Connectivity,
-        toggleFavorite: ToggleFavoriteUseCase, changeStatus: ChangeTripStatusUseCase, getJoinLink: GetJoinLinkUseCase
+        toggleFavorite: ToggleFavoriteUseCase, changeStatus: ChangeTripStatusUseCase, getJoinLink: GetJoinLinkUseCase,
+        chat: any ChatRepository
     ) {
         self.trips = trips
         self.members = members
@@ -30,7 +33,10 @@ final class TripDetailViewModel: ObservableObject {
         self.toggleFavorite = toggleFavorite
         self.changeStatus = changeStatus
         self.getJoinLink = getJoinLink
+        self.chat = chat
         state = TripDetailUiState(tripId: tripId, selectedTab: tab, isCreatedDialogVisible: showCreatedDialog)
+        // Opened from a chat banner; closed again by `observeTrip` if the chat turns out to be off.
+        state.isChatOpen = openChat
     }
 
     func observeTrip() async {
@@ -39,6 +45,8 @@ final class TripDetailViewModel: ObservableObject {
             if let trip {
                 state.trip = trip
                 state.loadError = nil
+                // Chat turned off or trip archived while the room is open (CHT-14).
+                if state.isChatOpen, !trip.isChatOpen { closeChat(announce: true) }
             } else if let previous = state.trip {
                 // Deleted or no longer a member (FR-SYNC-08).
                 effects.send(.message(tr("trd_removed", ["trip": previous.title]), isError: false))
@@ -54,6 +62,10 @@ final class TripDetailViewModel: ObservableObject {
         for await requests in members.observeJoinRequests(state.tripId) {
             state.pendingJoinCount = state.trip?.isOwner == true ? requests.count : 0
         }
+    }
+
+    func observeUnreadChat() async {
+        for await unread in chat.observeHasUnread(state.tripId) { state.hasUnreadChat = unread }
     }
 
     func observeSyncState() async {
@@ -95,6 +107,17 @@ final class TripDetailViewModel: ObservableObject {
         case .cancelEnd: state.isEndConfirmVisible = false
         case .dismissPastEnd: state.pastEndDismissedOn = state.trip?.today(now: state.now)
         case .dismissCreatedDialog: state.isCreatedDialogVisible = false
+        case .openChat: if state.showsChatButton { state.isChatOpen = true }
+        case .chatExit(.close): state.isChatOpen = false
+        case .chatExit(.members):
+            state.isChatOpen = false
+            state.selectedTab = .members
+        case .chatExit(.syncStatus):
+            state.isChatOpen = false
+            effects.send(.navigate(.syncStatus))
+        case .chatExit(.closedRemotely):
+            closeChat(announce: true)
+            Task { try? await trips.refresh() } // this device had not seen the change yet
         case .retry:
             state.isLoading = true
             state.loadError = nil
@@ -103,6 +126,12 @@ final class TripDetailViewModel: ObservableObject {
                 state.isLoading = false
             }
         }
+    }
+
+    private func closeChat(announce: Bool) {
+        guard state.isChatOpen else { return }
+        state.isChatOpen = false
+        if announce { effects.send(.message(tr("cht_closed"), isError: false)) }
     }
 
     private func favorite() {
@@ -138,9 +167,9 @@ final class TripDetailViewModel: ObservableObject {
                 try await changeStatus(trip, .end)
                 state.selectedTab = .expenses
             } catch let error as AppError where error.code == .invalidTransition {
-                effects.send(.rule(title: tr("err_trip_changed_title"), message: tr("err_trip_changed_unknown")))
+                effects.send(.rule(title: tr("err_trip_changed_title"), message: TripText.changedElsewhere(error, attempted: .end)))
             } catch {
-                effects.send(.message(ErrorText.e3(tr("ext_err_end"), error: error), isError: true))
+                effects.send(.endFailed(ErrorText.e3(tr("ext_err_end"), error: error)))
             }
         }
     }

@@ -6,9 +6,10 @@ info:
     Hợp đồng REST duy nhất giữa backend (Go, oapi-codegen) và hai app độc lập (Android: openapi-generator Kotlin, iOS: swift-openapi-generator) — ADR-004, ADR-014.
     Phạm vi 1.0.0 (PDS §5): User (hồ sơ, xoá tài khoản, xuất dữ liệu), Trip (vòng đời, archive, tỉ giá),
     thành viên & tham gia trip, Lịch trình + Wishlist + ngân sách dự kiến (không check-in), Expense (gồm lịch sử sửa, thống kê),
-    Settlement (gồm xuất PDF), thống kê của tôi qua các trip, History, Sync (delta pull).
-    **Sau 1.0.0** (path, schema và trường đã gỡ nằm ở `api/openapi-later.yaml`, không sinh code): Check-in, Recap, Chat,
-    thông báo push, nhắc trước chuyến đi, gắn khoản chi với địa điểm, nút "Nhắc" trả tiền. Photo không thuộc 1.0.0.
+    Settlement (gồm xuất PDF), thống kê của tôi qua các trip, History, Sync (delta pull),
+    Chat nhóm bản text (CHAT.md; 2026-12-09: bản chat text vào 1.0.0).
+    **Sau 1.0.0** (path, schema và trường đã gỡ nằm ở `api/openapi-later.yaml`, không sinh code): Check-in, Recap,
+    phần chat ngoài bản text (push tin mới, tin hệ thống, ảnh), thông báo push, nhắc trước chuyến đi, gắn khoản chi với địa điểm, nút "Nhắc" trả tiền. Photo không thuộc 1.0.0.
     Chỗ ghi "Chưa chốt trong docs" là hình dạng tạm, chờ SRS chốt.
     Mô tả nghiệp vụ: docs/architecture/BACKEND_CONTRACTS.md; khi lệch, file này thắng về cú pháp,
     docs/srs/shared/domain-requirements.md thắng về nghiệp vụ.
@@ -23,7 +24,7 @@ info:
     - Bật/tắt theo người (`PUT` / `DELETE /trips/{tripId}/favorite`, "Muốn đi" của place): idempotent, không có `version`,
       ghi offline được qua outbox client; gửi lại → cùng kết quả.
     - Phân trang: `?cursor=&limit=` (mặc định 50, tối đa 200), response có `next_cursor` (null = hết).
-    - Lệnh ghi được offline (place và thứ tự, "Muốn đi", expense, yêu thích trip) gửi header `X-Client-At` = lúc người dùng thao tác.
+    - Lệnh ghi được offline (place và thứ tự, "Muốn đi", expense, yêu thích trip, tin nhắn chat) gửi header `X-Client-At` = lúc người dùng thao tác.
     - Mọi request gửi `X-App-Platform` (`android`/`ios`) và `X-App-Version` (`MAJOR.MINOR.PATCH`), kể cả handshake WebSocket.
       Bản thấp hơn bản tối thiểu của server → `426 UPGRADE_REQUIRED` ở mọi endpoint (không liệt kê từng endpoint); thiếu header → cho qua (FR-USER-17).
 
@@ -46,6 +47,7 @@ tags:
   - name: expenses
   - name: settlements
   - name: history
+  - name: chat
   - name: sync
 
 paths:
@@ -406,7 +408,9 @@ paths:
       tags: [trips]
       operationId: archiveTrip
       summary: Owner archive trip (FR-TRIP-08) — read-only với mọi thành viên
-      description: Còn số dư chưa tất toán vẫn cho phép (UI cảnh báo trước). Không phải Owner → `403 FORBIDDEN_ROLE`.
+      description: |
+        Còn số dư chưa tất toán vẫn cho phép (UI cảnh báo trước). Không phải Owner → `403 FORBIDDEN_ROLE`.
+        Xoá cứng toàn bộ tin chat của trip cùng transaction (BR-CHAT-04); bỏ archive không khôi phục.
       responses:
         '200':
           description: Trip đã archive
@@ -1347,6 +1351,87 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
+  # ───────────── Chat ─────────────
+  /trips/{tripId}/chat:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    put:
+      tags: [chat]
+      operationId: setTripChat
+      summary: Owner bật / tắt chat của trip (FR-CHAT-13); cần mạng, không ghi offline
+      description: |
+        Không phải Owner → `403 FORBIDDEN_ROLE`; trip archived → `409 TRIP_LOCKED`.
+        Đổi giá trị → `version + 1`, realtime `trip.upserted`; giá trị như cũ → trả trip, không ghi. Tắt không xoá tin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TripChatUpdate' }
+      responses:
+        '200':
+          description: Trip sau khi đổi (có `chat_enabled`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trip' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /trips/{tripId}/messages:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    get:
+      tags: [chat]
+      operationId: listMessages
+      summary: Tin nhắn, mới nhất trước, tối đa 50 / trang (FR-CHAT-04); member đang hoạt động
+      description: 'Chat tắt hoặc trip archived → `409 TRIP_LOCKED`; không phải member đang hoạt động → `403 FORBIDDEN_ROLE`.'
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 50 }
+      responses:
+        '200':
+          description: Trang tin nhắn
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessagePage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [chat]
+      operationId: sendMessage
+      summary: Gửi tin text 1–2.000 ký tự (FR-CHAT-03, FR-CHAT-06); idempotent theo `id`, ghi offline được
+      description: |
+        Chat tắt hoặc trip archived → `409 TRIP_LOCKED`; không phải Owner / Participant đang hoạt động → `403 FORBIDDEN_ROLE`;
+        body sau trim rỗng / > 2.000 ký tự, hoặc `id` trùng tin của trip / người khác → `422 VALIDATION_FAILED`;
+        > 30 tin / member / phút → `429 RATE_LIMITED` (client giữ tin chờ, gửi lại theo backoff).
+        `created_at` do server gán, dùng để sắp xếp. Realtime `chat.upserted`.
+      parameters:
+        - $ref: '#/components/parameters/ClientAt'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageCreate' }
+      responses:
+        '201':
+          description: Đã gửi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatMessage' }
+        '200':
+          description: Gửi lại cùng `id`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatMessage' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
   # ───────────── Sync ─────────────
   /trips/{tripId}/changes:
     parameters:
@@ -1359,8 +1444,8 @@ paths:
         **Có `since`**: mọi thay đổi có `seq > since` theo thứ tự `seq`, tối đa `limit`; `has_more = true` → gọi tiếp với `since = next_cursor`.
         Mỗi mục là bản **mới nhất** của entity (không phải từng lần sửa), `op = delete` có `data = null`.
         Cursor cũ hơn phần `change_log` đã dọn (> 30 ngày) hoặc lớn hơn `seq` hiện tại (server vừa khôi phục backup) → `410 CURSOR_EXPIRED`.
-        **Không có `since`** (mở trip lần đầu trên máy, hoặc sau `410`): trả mọi entity hiện có của trip (`op = upsert`, không gồm đã xoá
-        ), `next_cursor` = `seq` hiện tại, `has_more = false`; app thay toàn bộ
+        **Không có `since`** (mở trip lần đầu trên máy, hoặc sau `410`): trả mọi entity hiện có của trip (`op = upsert`, không gồm đã xoá;
+        không gồm `chat_messages` — tải qua `GET /trips/{tripId}/messages`), `next_cursor` = `seq` hiện tại, `has_more = false`; app thay toàn bộ
         dữ liệu trip trên máy (giữ `pending_mutations`) rồi delta pull từ `next_cursor`.
         Chỉ member đang hoạt động (FR-SYNC-23); khác → `403 FORBIDDEN_ROLE`.
         Tải toàn trip = gọi endpoint này không kèm `since` (Backend §4.2), không phân trang
@@ -1658,7 +1743,7 @@ components:
     Trip:
       type: object
       required: [id, title, description, icon, color,
-                 timezone, base_currency, status, created_at, updated_at, version, me]
+                 timezone, base_currency, status, created_at, updated_at, version, chat_enabled, me]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         title: { type: string, minLength: 1, maxLength: 100 }
@@ -1688,6 +1773,7 @@ components:
         archived_at: { type: string, format: date-time, nullable: true }
         deleted_at: { type: string, format: date-time, nullable: true }
         version: { type: integer }
+        chat_enabled: { type: boolean, default: false, description: 'Owner bật / tắt chat nhóm (FR-CHAT-13); chỉ đổi qua `PUT /trips/{tripId}/chat`, không có trong TripCreate / TripUpdate' }
         me: { $ref: '#/components/schemas/TripMe' }
     TripPage:
       type: object
@@ -2497,17 +2583,51 @@ components:
           items: { $ref: '#/components/schemas/HistoryEntry' }
         next_cursor: { type: string, nullable: true }
 
+    # ── Chat ──
+    TripChatUpdate:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    MessageCreate:
+      type: object
+      required: [id, body]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        body: { type: string, minLength: 1, maxLength: 2000, description: 'Text; sau trim phải còn ≥ 1 ký tự. Emoji gõ từ bàn phím là ký tự Unicode' }
+    MessagePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          description: Mới nhất trước (`created_at`, tie-break `id`)
+          type: array
+          items: { $ref: '#/components/schemas/ChatMessage' }
+        next_cursor: { type: string, nullable: true, description: 'Trang tin cũ hơn; mã hoá (created_at, id) của tin cuối trang' }
+        has_more: { type: boolean }
+    ChatMessage:
+      description: 'Bản chat text (CHAT.md). Tin hệ thống (FR-CHAT-12, Sau 1.0.0 — ngoài bản chat text): xem api/openapi-later.yaml.'
+      type: object
+      required: [id, trip_id, sender_member_id, body, created_at, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        trip_id: { $ref: '#/components/schemas/Uuid' }
+        sender_member_id: { $ref: '#/components/schemas/Uuid' }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+        created_at: { type: string, format: date-time, description: 'Server gán, dùng để sắp xếp' }
+        version: { type: integer }
+
     # ── Sync ──
     ChangeEntity:
       description: Tên bảng trong `change_log` (Backend §4.2)
       type: string
-      enum: [trips, trip_members, trip_fx_rates, trip_days, places, place_votes, expenses, settlements]
+      enum: [trips, trip_members, trip_fx_rates, trip_days, places, place_votes, expenses, settlements, chat_messages]
     ChangeItem:
       description: |
         Một mục delta pull; realtime dùng cùng dạng kèm `type` (`RealtimeMessage`). `data` là bản mới nhất theo `entity`:
         `trips` → Trip (theo người xem), `trip_members` → Member, `trip_fx_rates` → TripFxRates (cả bảng, `id` = trip_id),
         `trip_days` → TripDay, `places` → Place, `place_votes` → PlaceVotes (mọi lượt của place, `id` = place_id),
-        `expenses` → Expense, `settlements` → Settlement. `op = delete` → `data` null.
+        `expenses` → Expense, `settlements` → Settlement, `chat_messages` → ChatMessage (chỉ khi có `since`; tải toàn trip không gồm). `op = delete` → `data` null.
         Client bỏ qua nếu `version` ≤ version local, trừ ngoại lệ ở Local Data Model §2 (`version` null → thay toàn bộ).
       type: object
       required: [seq, entity, op, id]
@@ -2528,6 +2648,7 @@ components:
             - $ref: '#/components/schemas/PlaceVotes'
             - $ref: '#/components/schemas/Expense'
             - $ref: '#/components/schemas/Settlement'
+            - $ref: '#/components/schemas/ChatMessage'
     ChangePage:
       type: object
       required: [items, next_cursor, has_more]
@@ -2539,7 +2660,7 @@ components:
         has_more: { type: boolean }
     RealtimeMessage:
       description: |
-        Tin server gửi qua `WSS /v1/ws` (Backend Contracts §9.6). `type` vd `expense.upserted`, `settlement.updated`.
+        Tin server gửi qua `WSS /v1/ws` (Backend Contracts §9.6). `type` vd `expense.upserted`, `settlement.updated`, `chat.upserted` (tin chat mới).
         `join_request.changed` không qua `change_log`: `seq`, `entity`, `version`, `data` null, chỉ gửi tới Owner — app tải lại danh sách chờ duyệt.
       type: object
       required: [type, op, id]
@@ -2563,6 +2684,7 @@ components:
             - $ref: '#/components/schemas/PlaceVotes'
             - $ref: '#/components/schemas/Expense'
             - $ref: '#/components/schemas/Settlement'
+            - $ref: '#/components/schemas/ChatMessage'
     RealtimeSubscribe:
       description: Tin app gửi qua WebSocket sau khi mở trip; server kiểm tra membership (FR-SYNC-23). Gửi `unsubscribe` khi đóng trip.
       type: object

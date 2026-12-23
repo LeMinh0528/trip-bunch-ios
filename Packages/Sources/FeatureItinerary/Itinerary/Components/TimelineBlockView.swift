@@ -98,7 +98,7 @@ struct TimelineBlockView: View {
                     .foregroundStyle(AppColor.onPrimary)
                     .padding(.horizontal, 3)
                     .frame(minWidth: 15, minHeight: 15)
-                    .background(isPast ? AppColor.outline : AppColor.primary, in: Capsule())
+                    .background(isPast ? AppColor.onSurfaceVariant : AppColor.primary, in: Capsule())  // white on outline was 4.3:1
                     .offset(x: 4, y: 4)
             }
             .accessibilityHidden(true)

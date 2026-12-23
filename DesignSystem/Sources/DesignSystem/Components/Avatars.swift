@@ -169,7 +169,7 @@ public struct TripIconBadge: View {
         case row
         /// List thumb (40 / 12 / 22).
         case medium
-        /// Trip detail hero (48 / 14 / 26).
+        /// Trip detail hero (48 / 12 / 26; design-01 `.bar .hero .thumb` radius 12 = `shape.custom.tripIcon`).
         case hero
         /// Icon picker (40 / 12 / 24).
         case picker
@@ -180,7 +180,7 @@ public struct TripIconBadge: View {
             case .small: (S.FormTile.height, S.FormTile.radius, S.FormTile.glyph)
             case .row: (S.TripStat.size, S.TripStat.radius, S.TripStat.glyph)
             case .medium: (S.Thumb.size, S.Thumb.radius, S.Thumb.glyph)
-            case .hero: (S.Hero.size, S.Hero.radius, S.Hero.glyph)
+            case .hero: (S.Hero.size, Tokens.Shape.Custom.tripIcon, S.Hero.glyph)
             case .picker: (S.Picker.size, S.Picker.radius, S.Picker.glyph)
             }
         }

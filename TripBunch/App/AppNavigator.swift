@@ -24,17 +24,20 @@ struct AppNavigator {
         }
     }
 
-    /// Detail of a trip with a given tab, replacing an existing detail of that trip in the tab stack if any.
-    func showTrip(_ tripId: TripID, tab: TripTab, from router: Router) {
+    /// Detail of a trip with a given tab (and its chat room up), replacing an existing detail of that trip in the tab
+    /// stack if any.
+    /// ponytail: a replacement equal to the route already there changes nothing (e.g. a second chat banner while that
+    /// trip detail was opened by the first one); give the route a nonce if that matters.
+    func showTrip(_ tripId: TripID, tab: TripTab, openChat: Bool = false, from router: Router) {
         let base = router.base
         base.dismissModal()
         if let index = base.path.lastIndex(where: {
-            if case .trips(.detail(let id, _, _)) = $0 { return id == tripId }
+            if case .trips(.detail(let id, _, _, _)) = $0 { return id == tripId }
             return false
         }) {
-            base.path = Array(base.path.prefix(index)) + [.trips(.detail(tripId, tab: tab))]
+            base.path = Array(base.path.prefix(index)) + [.trips(.detail(tripId, tab: tab, openChat: openChat))]
         } else {
-            base.path.append(.trips(.detail(tripId, tab: tab)))
+            base.path.append(.trips(.detail(tripId, tab: tab, openChat: openChat)))
         }
     }
 }

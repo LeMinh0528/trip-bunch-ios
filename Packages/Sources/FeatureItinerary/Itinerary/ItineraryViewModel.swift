@@ -84,6 +84,13 @@ final class ItineraryViewModel: ObservableObject {
         case .dismissOverflow: state.overflow = nil
         case .openDaySheet(let day): state.daySheet = day
         case .dismissDaySheet: state.daySheet = nil
+        case .addToDay(let day):
+            state.addsToDayOnDismiss = day
+            state.daySheet = nil
+        case .daySheetDismissed:
+            guard let day = state.addsToDayOnDismiss else { return }
+            state.addsToDayOnDismiss = nil
+            effects.send(.navigate(.addItem(tripId, dayId: day)))
         case .requestSetTime(let place):
             state.overflow = nil
             state.daySheet = nil
@@ -105,6 +112,9 @@ final class ItineraryViewModel: ObservableObject {
             state.picker = nil
             move(picker.placeId, to: day, startMinute: picker.currentMinute)
         case .clearTime(let place): move(place, to: findPlace(place)?.dayId, startMinute: nil)
+        case .dropOnAxis(let place, let minute):
+            guard state.permissions?.canEditItinerary == true, let day = findPlace(place)?.dayId else { return }
+            move(place, to: day, startMinute: minute)
         case .moveToWishlist(let place): move(place, to: nil, startMinute: findPlace(place)?.startMinute)
         case .dismissPicker: state.picker = nil
         }

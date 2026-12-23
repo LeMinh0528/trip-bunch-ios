@@ -14,6 +14,7 @@ public struct ExpenseRow<Tags: View>: View {
     private let myDelta: String?
     private let isRejected: Bool
     private let tags: Tags
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(
         symbol: String, hue: Hue = .teal, isTransfer: Bool, title: String, amount: String, meta: String, myDelta: String? = nil,
@@ -39,7 +40,9 @@ public struct ExpenseRow<Tags: View>: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(title).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface).lineLimit(1)
+                    // Name: 1 line, 2 at accessibility text sizes (11-adapt), full name still read by VoiceOver.
+                    Text(title).typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                     Spacer(minLength: Spacing.sm)
                     MoneyText(amount, style: .titleSmall)
                 }

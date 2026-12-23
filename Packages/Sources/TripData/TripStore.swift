@@ -21,6 +21,23 @@ actor TripStore: TripRepository, MembersRepository, JoinRepository {
         self.api = api
         self.database = database
         self.sync = sync
+        Task { [weak self] in
+            for await change in sync.joinRequestChanged.stream() {
+                guard let change else { continue }
+                await self?.joinRequestChanged(TripID(change.tripId), JoinRequestID(change.requestId))
+            }
+        }
+    }
+
+    /// Realtime said a request of my trip changed: reload the pending list (Members tab, badge) and banner a new one.
+    private func joinRequestChanged(_ tripId: TripID, _ requestId: JoinRequestID) async {
+        let known = requests.current[tripId]?.contains { $0.id == requestId } ?? false
+        guard (try? await refreshJoinRequests(tripId)) != nil, !known,
+              let request = requests.current[tripId]?.first(where: { $0.id == requestId }),
+              let trip = try? await localTrip(tripId) else { return }
+        sync.emit(InAppEvent(tripId: tripId, tripTitle: trip.title, kind: .joinRequested(
+            requesterName: request.requesterName, claimName: request.claimName, newName: request.newDisplayName
+        )))
     }
 
     // MARK: TripRepository
@@ -160,6 +177,13 @@ actor TripStore: TripRepository, MembersRepository, JoinRepository {
             } else {
                 try await client.unarchiveTrip(path: .init(tripId: path)).ok.body.json
             }
+        }
+        try await database.writer.write { try TripLocal.save(trip, force: true, db: $0) }
+    }
+
+    func setChatEnabled(_ id: TripID, enabled: Bool) async throws {
+        let trip = try await api.call {
+            try await $0.setTripChat(path: .init(tripId: id.rawValue), body: .json(.init(enabled: enabled))).ok.body.json
         }
         try await database.writer.write { try TripLocal.save(trip, force: true, db: $0) }
     }

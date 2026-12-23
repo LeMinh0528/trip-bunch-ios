@@ -23,7 +23,9 @@ struct JoinScanView: View {
                 for await effect in viewModel.effects.stream() {
                     switch effect {
                     case .toast(let text): toast = SnackbarMessage(text)
-                    case .openJoin(let token): navigation.openJoin(token)
+                    case .openJoin(let token):
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()  // read a valid invite (SCR-031)
+                        navigation.openJoin(token)
                     case .openPasteLink: navigation.openPasteLink()
                     case .close: navigation.close()
                     case .openSettings:
@@ -48,7 +50,12 @@ struct JoinScanScreen: View {
 
     private var camera: some View {
         ZStack {
-            CameraSurface { onIntent(.qrRead($0)) }
+            // The session starts only once access is granted (an input cannot be added before).
+            if state.camera == .ready {
+                CameraSurface { onIntent(.qrRead($0)) }
+            } else {
+                Color.black.ignoresSafeArea()
+            }
             ScanWindow()
             VStack(spacing: Spacing.lg) {
                 topBar(onDark: true)

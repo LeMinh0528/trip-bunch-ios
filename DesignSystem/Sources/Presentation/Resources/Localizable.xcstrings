@@ -273,6 +273,74 @@
         }
       }
     },
+    "arc_count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{n, plural, one {# trip} other {# trips}}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{n} chuyến đi"
+          }
+        }
+      }
+    },
+    "arc_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View only. The trip leader can unarchive it in Trip settings."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ xem lại. Trưởng nhóm bỏ lưu trữ trong Cài đặt chuyến đi."
+          }
+        }
+      }
+    },
+    "arc_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archived"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã lưu trữ"
+          }
+        }
+      }
+    },
+    "arc_year": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{year}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Năm {year}"
+          }
+        }
+      }
+    },
     "auth_err_google": {
       "extractionState": "manual",
       "localizations": {
@@ -336,7 +404,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thử quá nhiều lần. Đợi 1 phút rồi thử lại."
+            "value": "Có quá nhiều lượt thử. Đợi 1 phút rồi thử lại."
           }
         }
       }
@@ -387,7 +455,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đăng nhập không thành công"
+            "value": "Chưa đăng nhập được"
           }
         }
       }
@@ -398,13 +466,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go online to sign in"
+            "value": "No internet connection"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cần mạng để đăng nhập"
+            "value": "Không có kết nối mạng"
           }
         }
       }
@@ -608,7 +676,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{title}, ngày {date}, đã trả {paid}, chịu {share}, tác động {delta}"
+            "value": "{title}, ngày {date}, đã trả {paid}, chịu {share}, thay đổi số dư {delta}"
           }
         }
       }
@@ -965,7 +1033,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thêm chi phí tại đây?"
+            "value": "Ghi khoản chi ở đây?"
           }
         }
       },
@@ -1202,8 +1270,24 @@
             "value": "Đóng"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
+    },
+    "cht_closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group chat was closed"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trò chuyện nhóm đã đóng"
+          }
+        }
+      }
     },
     "cht_composer_placeholder": {
       "extractionState": "manual",
@@ -1220,8 +1304,7 @@
             "value": "Nhắn tin…"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
     },
     "cht_deleted_user": {
       "extractionState": "manual",
@@ -1235,11 +1318,10 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Người dùng đã xoá"
+            "value": "Tài khoản đã xoá"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
     },
     "cht_emoji": {
       "extractionState": "manual",
@@ -1451,11 +1533,61 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chưa có tin nhắn nào. Gửi lời chào cả nhóm 👋"
+            "value": "Chưa có tin nhắn nào. Gửi lời chào cả nhóm nhé."
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
+    },
+    "cht_empty_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone in the trip can read it, even people who join later."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mọi người trong chuyến đi đều đọc được, kể cả người vào sau."
+          }
+        }
+      }
+    },
+    "cht_err_load_more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load older messages"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa tải được tin nhắn cũ hơn"
+          }
+        }
+      }
+    },
+    "cht_err_load_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load messages"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không tải được tin nhắn"
+          }
+        }
+      }
     },
     "cht_fab": {
       "extractionState": "manual",
@@ -1472,8 +1604,24 @@
             "value": "Trò chuyện nhóm"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
+    },
+    "cht_fab_unread": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group chat, new messages"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trò chuyện nhóm, có tin nhắn mới"
+          }
+        }
+      }
     },
     "cht_guest_left": {
       "extractionState": "manual",
@@ -1490,8 +1638,7 @@
             "value": "Khách đã rời"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
     },
     "cht_keyboard": {
       "extractionState": "manual",
@@ -1511,6 +1658,23 @@
       },
       "comment": "release: Sau 1.0.0"
     },
+    "cht_loading_older": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading older messages"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang tải tin cũ hơn"
+          }
+        }
+      }
+    },
     "cht_member_count": {
       "extractionState": "manual",
       "localizations": {
@@ -1526,26 +1690,24 @@
             "value": "{n} thành viên"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
     },
-    "cht_readonly_archived": {
+    "cht_offline": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This trip is archived. Chat is read-only."
+            "value": "You're offline. Messages will send when you're back online."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "TBD"
+            "value": "Không có mạng. Tin nhắn sẽ tự gửi khi có mạng lại."
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
     },
     "cht_rejected": {
       "extractionState": "manual",
@@ -1559,11 +1721,27 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "TBD"
+            "value": "Chưa gửi được"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
+    },
+    "cht_rejected_view": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xem"
+          }
+        }
+      }
     },
     "cht_retry": {
       "extractionState": "manual",
@@ -1577,11 +1755,10 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "TBD"
+            "value": "Thử lại"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
     },
     "cht_send": {
       "extractionState": "manual",
@@ -1595,11 +1772,10 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "TBD"
+            "value": "Gửi"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
     },
     "cht_sending": {
       "extractionState": "manual",
@@ -1616,8 +1792,7 @@
             "value": "đang gửi"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
     },
     "cht_system_member_joined": {
       "extractionState": "manual",
@@ -1652,8 +1827,7 @@
             "value": "Trò chuyện nhóm"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
     },
     "common_category_pick": {
       "extractionState": "manual",
@@ -2075,7 +2249,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Có {n} khoản chưa đồng bộ, file đã gồm các khoản đó"
+            "value": "File đã gồm cả {n} khoản chưa đồng bộ"
           }
         }
       }
@@ -2177,7 +2351,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Có lỗi khi tải, các phần khác vẫn dùng được"
+            "value": "Phần này chưa tải được, phần khác vẫn dùng được"
           }
         }
       }
@@ -2211,7 +2385,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{what}. Thử quá nhiều lần, đợi 1 phút rồi thử lại."
+            "value": "{what}. Có quá nhiều lượt thử, đợi 1 phút rồi thử lại."
           }
         }
       }
@@ -2279,7 +2453,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Phiên dùng thử cũ trên máy này đã bị xoá vì 90 ngày không mở app. Bạn đang dùng phiên dùng thử mới; đăng nhập để lưu lâu dài."
+            "value": "Phiên dùng thử cũ đã bị xoá vì 90 ngày không mở app. Đây là phiên mới, đăng nhập để giữ dữ liệu lâu dài."
           }
         }
       }
@@ -2398,7 +2572,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chưa lưu được trên máy. Bộ nhớ máy có thể đã đầy, giải phóng bớt rồi thử lại."
+            "value": "Chưa lưu được trên máy. Có thể bộ nhớ đã đầy, dọn bớt rồi thử lại."
           }
         }
       }
@@ -2415,7 +2589,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đã tải lại quyền mới nhất. Các thao tác chỉ Trưởng nhóm làm được sẽ không còn hiện."
+            "value": "Đã cập nhật quyền mới nhất. Các thao tác dành riêng cho Trưởng nhóm sẽ được ẩn."
           }
         }
       }
@@ -2670,7 +2844,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{actor} đã {change} trên máy khác trước bạn. Đã tải lại trạng thái mới nhất."
+            "value": "{actor} đã {change} ngay trước bạn. Đã tải lại trạng thái mới nhất."
           }
         }
       }
@@ -3775,7 +3949,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tổng người trả {sum} chưa bằng số tiền {amount}"
+            "value": "Tổng đã trả {sum} chưa khớp số tiền {amount}"
           }
         }
       }
@@ -3843,7 +4017,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tổng các phần {sum} chưa bằng số tiền {amount}"
+            "value": "Tổng đã chia {sum} chưa khớp số tiền {amount}"
           }
         }
       }
@@ -4744,7 +4918,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chi trung bình/người"
+            "value": "Trung bình mỗi người"
           }
         }
       }
@@ -4846,7 +5020,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đang gập"
+            "value": "Đã thu gọn"
           }
         }
       }
@@ -4863,7 +5037,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đang mở"
+            "value": "Đã mở rộng"
           }
         }
       }
@@ -5101,7 +5275,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Phải đóng"
+            "value": "Phải chịu"
           }
         }
       }
@@ -5152,7 +5326,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kết thúc"
+            "value": "Kết thúc hành trình"
           }
         }
       }
@@ -5169,7 +5343,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sau khi kết thúc, không ai thêm hay sửa khoản chi được nữa; ứng dụng chốt số dư và tạo danh sách ai trả ai. Bạn có thể mở lại nếu cần."
+            "value": "Sau khi kết thúc, không ai thêm hay sửa khoản chi được nữa. Số dư được chốt và app lập danh sách ai trả ai. Bạn có thể mở lại nếu cần."
           }
         }
       }
@@ -5220,7 +5394,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cần mạng để chốt sổ. Khoản chi vẫn ghi được, sẽ tự gửi khi có mạng."
+            "value": "Cần mạng để chốt sổ. Khoản chi vẫn ghi được và sẽ tự đồng bộ khi có mạng."
           }
         }
       }
@@ -5254,7 +5428,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chốt sổ và tính xem ai trả ai"
+            "value": "Chốt sổ và xem ai cần trả ai"
           }
         }
       }
@@ -6430,7 +6604,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Người dùng đã xoá"
+            "value": "Tài khoản đã xoá"
           }
         }
       }
@@ -7246,7 +7420,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Người tham gia cần Trưởng nhóm duyệt trước khi vào chuyến đi"
+            "value": "Bạn bè vào được chuyến đi sau khi Trưởng nhóm duyệt"
           }
         }
       }
@@ -7399,7 +7573,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Khoản dự kiến của ngày, {amount}"
+            "value": "Chi phí dự kiến trong ngày, {amount}"
           }
         }
       }
@@ -7824,7 +7998,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chia lịch trình theo ngày"
+            "value": "Đặt ngày để chia lịch trình"
           }
         }
       }
@@ -8011,7 +8185,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "qua ngày hôm sau"
+            "value": "sang ngày hôm sau"
           }
         }
       }
@@ -8811,7 +8985,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{owner} chưa đồng ý cho tên {name}. Có thể bạn chọn nhầm tên: kiểm tra lại rồi gửi lại."
+            "value": "{owner} chưa duyệt tên {name}. Có thể bạn chọn nhầm, kiểm tra rồi gửi lại."
           }
         }
       }
@@ -9015,7 +9189,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{owner} thấy yêu cầu ở thẻ Thành viên"
+            "value": "{owner} sẽ thấy yêu cầu ở thẻ Thành viên"
           }
         }
       }
@@ -9151,7 +9325,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Camera đang được ứng dụng khác dùng. Đóng ứng dụng đó rồi thử lại, hoặc chọn ảnh, dán link."
+            "value": "Ứng dụng khác đang dùng camera. Đóng ứng dụng đó rồi thử lại, hoặc chọn ảnh hay dán link."
           }
         }
       }
@@ -9718,7 +9892,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chuyến đi này đã đủ 2.000 khoản chi."
+            "value": "Chuyến đi đã đủ 2.000 khoản chi."
           }
         }
       },
@@ -9998,7 +10172,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Người dùng đã xoá"
+            "value": "Tài khoản đã xoá"
           }
         }
       }
@@ -10083,7 +10257,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chưa gộp được {placeholder} vào {member}, chưa có gì thay đổi"
+            "value": "Chưa gộp được {placeholder} vào {member}. Dữ liệu vẫn như cũ."
           }
         }
       }
@@ -10219,7 +10393,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{name} còn nợ {amount} trong chuyến đi. Ghi chuyển tiền hoặc tất toán xong rồi xoá lại."
+            "value": "{name} còn nợ {amount} trong chuyến đi. Tất toán hoặc ghi khoản chuyển tiền trước, rồi xoá lại."
           }
         }
       }
@@ -10236,7 +10410,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{name} còn được nợ {amount} trong chuyến đi. Ghi chuyển tiền hoặc tất toán xong rồi xoá lại."
+            "value": "{name} còn được nợ {amount} trong chuyến đi. Tất toán hoặc ghi khoản chuyển tiền trước, rồi xoá lại."
           }
         }
       }
@@ -10972,6 +11146,431 @@
         }
       }
     },
+    "ntf_action_view_payments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See how to pay"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xem cách trả"
+          }
+        }
+      }
+    },
+    "ntf_action_view_request": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View request"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xem yêu cầu"
+          }
+        }
+      }
+    },
+    "ntf_archived": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} archived the trip"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} đã lưu trữ chuyến đi"
+          }
+        }
+      }
+    },
+    "ntf_archived_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It's view-only now, no adding or editing."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giờ chỉ xem được, không thêm hay sửa."
+          }
+        }
+      }
+    },
+    "ntf_chat_many": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{n, plural, one {# new message} other {# new messages}}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{n} tin nhắn mới"
+          }
+        }
+      }
+    },
+    "ntf_chat_many_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}: {text}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name}: {text}"
+          }
+        }
+      }
+    },
+    "ntf_expense_created": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} added an expense"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} thêm khoản chi"
+          }
+        }
+      }
+    },
+    "ntf_expense_created_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{title} {amount} · your share {share}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{title} {amount} · phần của bạn {share}"
+          }
+        }
+      }
+    },
+    "ntf_join_requested": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} wants to join"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} muốn tham gia"
+          }
+        }
+      }
+    },
+    "ntf_join_requested_claim": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wants to take the placeholder \"{name}\"."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn nhận tên giữ chỗ \"{name}\"."
+          }
+        }
+      }
+    },
+    "ntf_join_requested_new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asks to join as \"{name}\"."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xin vào với tên mới \"{name}\"."
+          }
+        }
+      }
+    },
+    "ntf_paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} paid you {amount}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} đã trả bạn {amount}"
+          }
+        }
+      }
+    },
+    "ntf_paid_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marked as paid."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khoản này đã được đánh dấu đã trả."
+          }
+        }
+      }
+    },
+    "ntf_section_chat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trò chuyện"
+          }
+        }
+      }
+    },
+    "ntf_section_expenses": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expenses"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chi phí"
+          }
+        }
+      }
+    },
+    "ntf_section_members": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Members"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thành viên"
+          }
+        }
+      }
+    },
+    "ntf_settled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trip settled"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chuyến đi đã xong"
+          }
+        }
+      }
+    },
+    "ntf_settled_body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything is paid. Nobody owes anyone."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mọi khoản đã trả đủ. Cả nhóm hết nợ nhau."
+          }
+        }
+      }
+    },
+    "ntf_subline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{section} · {trip} · just now"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{section} · {trip} · vừa xong"
+          }
+        }
+      }
+    },
+    "ntf_subline_trip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{trip} · just now"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{trip} · vừa xong"
+          }
+        }
+      }
+    },
+    "ntf_trip_ended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} ended the trip"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{name} đã kết thúc hành trình"
+          }
+        }
+      }
+    },
+    "ntf_trip_ended_clear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settling up started, you don't owe anyone."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu tính tiền, bạn không phải trả ai."
+          }
+        }
+      }
+    },
+    "ntf_trip_ended_owe": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You need to pay {name} {amount}."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn cần trả {name} {amount}."
+          }
+        }
+      }
+    },
+    "ntf_trip_ended_owe_total": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You need to pay {amount} in total."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn cần trả tổng {amount}."
+          }
+        }
+      }
+    },
+    "ntf_trip_ended_receive": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settling up started, you will receive {amount}."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu tính tiền, bạn sẽ nhận {amount}."
+          }
+        }
+      }
+    },
     "onb_coming_soon": {
       "extractionState": "manual",
       "localizations": {
@@ -11086,7 +11685,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thử quá nhiều lần. Đợi 1 phút rồi thử lại."
+            "value": "Có quá nhiều lượt thử. Đợi 1 phút rồi thử lại."
           }
         }
       }
@@ -11171,7 +11770,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dữ liệu chỉ lưu trên máy này và bị xoá nếu 90 ngày không mở app. Đăng nhập để lưu lâu dài."
+            "value": "Dữ liệu chỉ lưu trên máy này, sẽ bị xoá nếu bạn không mở app trong 90 ngày. Đăng nhập để giữ lâu dài."
           }
         }
       }
@@ -11222,7 +11821,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bạn có một lời mời tham gia chuyến đi"
+            "value": "Bạn được mời tham gia chuyến đi"
           }
         }
       }
@@ -11495,7 +12094,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Theo đầu người"
+            "value": "Mỗi người"
           }
         }
       }
@@ -11580,7 +12179,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mục sẽ biến mất khỏi lịch trình Ngày {day} của cả nhóm, kèm chi phí dự kiến. Không hoàn tác được."
+            "value": "Mục này sẽ bị xoá khỏi lịch trình Ngày {day} của cả nhóm, cùng chi phí dự kiến. Không hoàn tác được."
           }
         }
       }
@@ -11614,7 +12213,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{n, plural, =0 {Mục sẽ biến mất khỏi Muốn đi của cả nhóm, kèm chi phí dự kiến. Không hoàn tác được.} other {Mục sẽ biến mất khỏi Muốn đi của cả nhóm, kèm chi phí dự kiến và # lượt muốn đi. Không hoàn tác được.}}"
+            "value": "{n, plural, =0 {Mục này sẽ bị xoá khỏi Muốn đi của cả nhóm, cùng chi phí dự kiến. Không hoàn tác được.} other {Mục này sẽ bị xoá khỏi Muốn đi của cả nhóm, cùng chi phí dự kiến và # lượt muốn đi. Không hoàn tác được.}}"
           }
         }
       }
@@ -11631,7 +12230,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đang có {n} lượt đánh dấu đã đến/chi phí liên quan"
+            "value": "Có {n} lượt đánh dấu đã đến hoặc chi phí liên quan"
           }
         }
       },
@@ -11769,6 +12368,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Đưa vào lịch trình"
+          }
+        }
+      }
+    },
+    "plc_moved_snackbar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added to Day {k}"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã đưa vào Ngày {k}"
           }
         }
       }
@@ -12023,7 +12639,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Không sửa ở đây"
+            "value": "Không sửa được ở đây"
           }
         }
       }
@@ -12244,7 +12860,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Người dùng đã xoá"
+            "value": "Tài khoản đã xoá"
           }
         }
       }
@@ -12329,7 +12945,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chưa xoá được dữ liệu, dữ liệu vẫn còn nguyên"
+            "value": "Chưa xoá được, dữ liệu vẫn còn nguyên"
           }
         }
       }
@@ -12824,7 +13440,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{n} thay đổi chưa gửi sẽ mất nếu đăng xuất"
+            "value": "{n} thay đổi chưa đồng bộ sẽ mất nếu đăng xuất"
           }
         }
       }
@@ -13221,7 +13837,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Khoản dự kiến không gắn với nơi nào, vd vé máy bay, thuê xe."
+            "value": "Khoản dự kiến không gắn với địa điểm nào, như vé máy bay, thuê xe."
           }
         }
       }
@@ -13306,7 +13922,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Theo đầu người"
+            "value": "Mỗi người"
           }
         }
       }
@@ -13340,7 +13956,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chỉ để tham khảo, chưa tính vào ngân sách cho tới khi được đưa vào lịch trình"
+            "value": "Chỉ để tham khảo. Đưa vào lịch trình mới tính vào ngân sách."
           }
         }
       }
@@ -13459,7 +14075,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nhập nhãn và số tiền lớn hơn 0"
+            "value": "Nhập tên và số tiền lớn hơn 0"
           }
         }
       }
@@ -14399,7 +15015,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cần mạng để tải lần đầu. Các kỳ đã xem trước đó vẫn xem được khi không có mạng."
+            "value": "Cần mạng để tải lần đầu. Các kỳ đã xem vẫn mở được khi không có mạng."
           }
         }
       }
@@ -15233,7 +15849,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{item} chưa được gửi lên. Huỷ thì thay đổi này bị bỏ khỏi máy."
+            "value": "{item} chưa đồng bộ. Huỷ thì thay đổi này sẽ bị xoá khỏi máy."
           }
         }
       }
@@ -15338,8 +15954,7 @@
             "value": "tin nhắn"
           }
         }
-      },
-      "comment": "release: Sau 1.0.0"
+      }
     },
     "syn_entity_check_in": {
       "extractionState": "manual",
@@ -15405,7 +16020,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "vote Muốn đi"
+            "value": "lượt muốn đi"
           }
         }
       }
@@ -15563,6 +16178,23 @@
         }
       }
     },
+    "syn_reason_chat_closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "group chat is closed"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "trò chuyện nhóm đã đóng"
+          }
+        }
+      }
+    },
     "syn_reason_forbidden": {
       "extractionState": "manual",
       "localizations": {
@@ -15645,6 +16277,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "dữ liệu không hợp lệ"
+          }
+        }
+      }
+    },
+    "syn_resend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resend"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi lại"
           }
         }
       }
@@ -15831,7 +16480,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mục này vừa được sửa ở nơi khác, đã cập nhật bản mới nhất"
+            "value": "Mục này vừa được sửa ở nơi khác. Đã tải bản mới nhất."
           }
         }
       }
@@ -16376,7 +17025,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{count} điểm trong lịch trình sẽ về Muốn đi, giữ giờ và chi phí."
+            "value": "{count} điểm trong lịch trình sẽ chuyển về Muốn đi, kèm giờ và chi phí."
           }
         }
       }
@@ -16801,7 +17450,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tạo chuyến đi thành công!"
+            "value": "Đã tạo chuyến đi"
           }
         }
       }
@@ -18747,7 +19396,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Các ngày còn lại giữ nguyên điểm, chỉ đổi ngày. {count} điểm ở {dropped} ngày cuối sẽ về Muốn đi, giữ giờ và chi phí."
+            "value": "Các ngày còn lại giữ nguyên điểm, chỉ đổi ngày. {count} điểm của {dropped} ngày cuối sẽ chuyển về Muốn đi, kèm giờ và chi phí."
           }
         }
       }
@@ -18815,7 +19464,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Giờ lịch trình tính theo múi này, không đổi sau khi tạo."
+            "value": "Lịch trình tính giờ theo múi này. Không đổi được sau khi tạo."
           }
         }
       }
@@ -18939,6 +19588,23 @@
         }
       }
     },
+    "trl_archive_row_sub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{n, plural, one {# trip} other {# trips}} · view only"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "{n} chuyến · chỉ xem"
+          }
+        }
+      }
+    },
     "trl_archived_empty_body": {
       "extractionState": "manual",
       "localizations": {
@@ -18951,7 +19617,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chuyến đã xong có thể lưu trữ trong Cài đặt chuyến đi để danh sách gọn hơn"
+            "value": "Lưu trữ chuyến đã xong trong Cài đặt chuyến đi để danh sách gọn hơn"
           }
         }
       }
@@ -19268,13 +19934,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Data is deleted after 90 days without opening the app. Sign in to keep it."
+            "value": "Data is deleted after 90 days without opening the app."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Không mở app 90 ngày, dữ liệu sẽ bị xoá. Đăng nhập để lưu lâu dài."
+            "value": "Dữ liệu sẽ bị xoá nếu 90 ngày không mở app."
           }
         }
       }
@@ -19449,6 +20115,23 @@
         }
       }
     },
+    "trl_section_favorites": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorites"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yêu thích"
+          }
+        }
+      }
+    },
     "trl_section_ongoing": {
       "extractionState": "manual",
       "localizations": {
@@ -19614,7 +20297,41 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Còn khoản chưa tất toán xong. Sau khi lưu trữ, chuyến đi chỉ xem được cho tới khi bỏ lưu trữ."
+            "value": "Vẫn còn khoản chưa tất toán. Sau khi lưu trữ, chuyến đi chỉ xem được cho tới khi bỏ lưu trữ."
+          }
+        }
+      }
+    },
+    "tse_archive_chat_warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All group chat messages will be deleted and can't be restored, even if you unarchive."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toàn bộ tin nhắn trong Trò chuyện nhóm sẽ bị xoá, không khôi phục được kể cả khi bỏ lưu trữ."
+          }
+        }
+      }
+    },
+    "tse_archive_confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu trữ"
           }
         }
       }
@@ -19625,13 +20342,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The trip becomes read-only for every member until it is unarchived."
+            "value": "The trip becomes view-only."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chuyến đi sẽ chỉ xem được với mọi thành viên cho tới khi bỏ lưu trữ."
+            "value": "Chuyến đi chuyển sang chỉ xem."
           }
         }
       }
@@ -19649,6 +20366,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lưu trữ chuyến đi?"
+          }
+        }
+      }
+    },
+    "tse_chat_toggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let the group chat"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cho phép cả nhóm nhắn tin"
           }
         }
       }
@@ -19772,6 +20506,23 @@
         }
       }
     },
+    "tse_err_chat_toggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't change chat settings"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa đổi được cài đặt trò chuyện"
+          }
+        }
+      }
+    },
     "tse_err_delete": {
       "extractionState": "manual",
       "localizations": {
@@ -19869,7 +20620,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bạn còn nợ {amount} trong chuyến đi. Ghi chuyển tiền hoặc tất toán xong rồi rời."
+            "value": "Bạn còn nợ {amount} trong chuyến đi. Tất toán hoặc ghi khoản chuyển tiền trước, rồi rời."
           }
         }
       }
@@ -19971,7 +20722,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nhận nhắc chung của chuyến đi"
+            "value": "Dùng lời nhắc chung của chuyến đi"
           }
         }
       },
@@ -20302,6 +21053,23 @@
         }
       }
     },
+    "tse_section_chat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group chat"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trò chuyện nhóm"
+          }
+        }
+      }
+    },
     "tse_section_lifecycle": {
       "extractionState": "manual",
       "localizations": {
@@ -20501,7 +21269,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Phiên bản này không còn dùng được. Cập nhật để tiếp tục, dữ liệu trên máy vẫn được giữ."
+            "value": "Phiên bản này đã ngừng hỗ trợ. Cập nhật để dùng tiếp, dữ liệu trên máy vẫn còn nguyên."
           }
         }
       }
@@ -20909,7 +21677,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "{n, select, 1 {Mục này} 2 {Hai mục} other {{n} mục}} vào nhóm \"Chưa xếp giờ\" của ngày đó."
+            "value": "{n, select, 1 {Mục này} 2 {Hai mục} other {{n} mục}} sẽ vào nhóm \"Chưa xếp giờ\" của ngày đó."
           }
         }
       }
@@ -20926,7 +21694,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mục đã có giờ vào đúng giờ đó; mục chưa có giờ vào nhóm \"Chưa xếp giờ\"."
+            "value": "Mục có giờ giữ đúng giờ đó, mục chưa có giờ vào nhóm \"Chưa xếp giờ\"."
           }
         }
       }
@@ -20943,7 +21711,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vào lúc {start} – {end} của ngày đó."
+            "value": "Xếp vào {start} – {end} của ngày đó."
           }
         }
       }

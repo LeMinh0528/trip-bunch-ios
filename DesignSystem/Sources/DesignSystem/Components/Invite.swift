@@ -123,7 +123,7 @@ public struct QrCodeScreen: View {
             if let dates { Text(dates).typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant) }
             Spacer()
             VStack(spacing: Spacing.sm) {
-                if let image = QrCodeImage.render(url) {
+                if let image = shareImage {
                     ShareLink(item: Image(uiImage: image), preview: SharePreview(tripTitle, image: Image(uiImage: image))) {
                         ButtonLabel(title: tr("inv_share_qr_image"), icon: Icon.share, isLoading: false)
                     }
@@ -146,6 +146,32 @@ public struct QrCodeScreen: View {
 
     private static var screen: UIScreen? {
         (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen
+    }
+
+    /// "Chia sẻ ảnh QR" PNG (03-trip-create): the QR with the trip name under it.
+    private var shareImage: UIImage? {
+        let renderer = ImageRenderer(content: QrShareCard(url: url, tripTitle: tripTitle))
+        renderer.scale = 3
+        return renderer.uiImage
+    }
+}
+
+/// Content of the shared QR image: always light (white card, on-surface name) so it reads anywhere it is sent.
+private struct QrShareCard: View {
+    let url: URL
+    let tripTitle: String
+
+    var body: some View {
+        VStack(spacing: Spacing.md) {
+            QrCodeImage(url: url).frame(width: 260, height: 260)
+            Text(tripTitle).typeStyle(.titleSheet).foregroundStyle(AppColor.onSurface)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 260)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Spacing.xl)
+        .background(Color.white)
+        .environment(\.colorScheme, .light)
     }
 }
 

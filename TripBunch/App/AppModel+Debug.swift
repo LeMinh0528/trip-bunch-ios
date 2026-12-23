@@ -5,6 +5,7 @@ import CoreModel
 import CoreModelUI
 import DesignSystem
 import FeatureAuth
+import FeatureChat
 import FeatureExpense
 import FeatureHistory
 import FeatureItinerary
@@ -41,6 +42,7 @@ extension AppModel {
             DesignSystemDebugCatalog.view,
             CoreModelUIDebugCatalog.view,
             FeatureAuthDebugCatalog.view,
+            FeatureChatDebugCatalog.view,
             FeatureExpenseDebugCatalog.view,
             FeatureHistoryDebugCatalog.view,
             FeatureItineraryDebugCatalog.view,

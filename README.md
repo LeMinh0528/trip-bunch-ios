@@ -155,8 +155,7 @@ module's `import` in `AppModel+Debug.swift`).
   unformatted), `<x>_member_id` gives `<x>` = member name (`HistoryText`).
 - Still `TODO(api)`: profile edit, delete account, data export (`UserData`, backend returns 501). `Fixtures` remains
   only for the DEBUG deep links in `AppModel+Debug.swift`.
-- `// TODO(setup):` prod Google OAuth client (`GOOGLE_IOS_CLIENT_ID` empty in `Prod.xcconfig`), AVFoundation/Vision QR
-  scanning (FeatureMembers), Crashlytics (`TripBunch/App/Platform/BackgroundSync.swift`), the official
+- `// TODO(setup):` prod Google OAuth client (`GOOGLE_IOS_CLIENT_ID` empty in `Prod.xcconfig`), Crashlytics (`TripBunch/App/Platform/BackgroundSync.swift`), the official
   Google "G" asset, App Store id for SCR-030.
 - `// TODO(setup):` Firebase — one `GoogleService-Info.plist` per environment (git-ignored), picked by build
   configuration (note in `Prod.xcconfig`). Apple Developer: App ID `com.capybanana.tripbunch.alpha` with Associated

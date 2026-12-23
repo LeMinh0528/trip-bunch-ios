@@ -93,7 +93,8 @@ public struct KeyValueRow<Value: View>: View {
 }
 
 /// Secondary line made of icon + text items (DESIGN "Dòng phụ có biểu tượng"): 12/16 on-surface-variant, one line,
-/// 14pt icons 4pt from their text, items 10pt apart, the last one truncates.
+/// 14pt icons 4pt from their text, items 10pt apart, the last one truncates. Accessibility text sizes (200 %): one
+/// item per line, each wrapping instead of truncating (11-adapt `.mi` wrap).
 public struct IconMetaLine: View {
     public struct Item: Hashable, Sendable {
         public let icon: String
@@ -106,17 +107,20 @@ public struct IconMetaLine: View {
     }
 
     private let items: [Item]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     public init(_ items: [Item]) { self.items = items }
 
     public var body: some View {
-        HStack(spacing: 10) {
+        let wraps = typeSize.isAccessibilitySize
+        let layout = wraps ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                HStack(spacing: Spacing.xs) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
                     Image(systemName: item.icon).font(.system(size: ComponentSize.iconMeta))
-                    if !item.text.isEmpty { Text(item.text).lineLimit(1) }
+                    if !item.text.isEmpty { Text(item.text).lineLimit(wraps ? nil : 1) }
                 }
-                .fixedSize(horizontal: index < items.count - 1, vertical: false)
+                .fixedSize(horizontal: !wraps && index < items.count - 1, vertical: wraps)
             }
         }
         .typeStyle(.bodySmall)

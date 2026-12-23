@@ -235,8 +235,8 @@ private struct WheelPicker: UIViewRepresentable {
             return label
         }
 
-        private static let valueFont = UIFont(name: "BeVietnamPro-SemiBold", size: 24) ?? .monospacedDigitSystemFont(ofSize: 24, weight: .semibold)
-        private static let unitFont = UIFont(name: "BeVietnamPro-Medium", size: 15) ?? .systemFont(ofSize: 15, weight: .medium)
+        private static let valueFont = UIFont(name: "Lexend-SemiBold", size: 24) ?? .monospacedDigitSystemFont(ofSize: 24, weight: .semibold)
+        private static let unitFont = UIFont(name: "Lexend-Medium", size: 15) ?? .systemFont(ofSize: 15, weight: .medium)
     }
 }
 

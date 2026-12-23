@@ -1,3 +1,4 @@
+import ChatDomain
 import ExpenseDomain
 import HistoryDomain
 import ItineraryDomain
@@ -32,6 +33,7 @@ extension AppContainer {
     public var toggleFavorite: ToggleFavoriteUseCase { ToggleFavoriteUseCase(trips: trips) }
     public var changeTripStatus: ChangeTripStatusUseCase { ChangeTripStatusUseCase(trips: trips) }
     public var setTripArchived: SetTripArchivedUseCase { SetTripArchivedUseCase(trips: trips) }
+    public var setTripChat: SetTripChatUseCase { SetTripChatUseCase(trips: trips) }
     public var deleteTrip: DeleteTripUseCase { DeleteTripUseCase(trips: trips) }
     public var leaveTrip: LeaveTripUseCase { LeaveTripUseCase(trips: trips) }
     public var transferOwner: TransferOwnerUseCase { TransferOwnerUseCase(trips: trips) }
@@ -84,6 +86,10 @@ extension AppContainer {
     // MARK: History
 
     public var loadHistory: LoadHistoryUseCase { LoadHistoryUseCase(history: history) }
+
+    // MARK: Chat
+
+    public var sendChatMessage: SendChatMessageUseCase { SendChatMessageUseCase(chat: chat) }
 
     // MARK: Sync
 

@@ -23,6 +23,7 @@ struct SyncStatusUiState: Equatable {
 
 enum SyncStatusIntent {
     case editTapped(SyncItem)
+    case resendTapped(SyncItem)
     case discardTapped(SyncItem)
     case discardConfirmed
     case discardCancelled

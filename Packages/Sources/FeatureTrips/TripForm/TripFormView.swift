@@ -51,6 +51,13 @@ struct TripFormScreen: View {
             .tripDialog(isPresented: Binding(get: { state.shrink != nil }, set: { if !$0 { onIntent(.cancelShrink) } })) {
                 shrinkDialog(state.shrink)
             }
+            .tripDialog(isPresented: Binding(get: { !state.movedToWishlist.isEmpty }, set: { if !$0 { onIntent(.movedToWishlistSeen) } })) {
+                TripDialog(
+                    icon: Icon.heart, title: tr("trf_moved_to_wishlist", ["count": String(state.movedToWishlist.count)]),
+                    message: state.movedToWishlist.joined(separator: "\n"), primary: nil,
+                    cancel: .init(tr("action_ok")) { onIntent(.movedToWishlistSeen) }
+                )
+            }
             .sheet(item: Binding(get: { state.sheet }, set: { if $0 == nil { onIntent(.dismissSheet) } })) { sheet in
                 switch sheet {
                 case .icon:

@@ -3,8 +3,16 @@ import SwiftUI
 /// M3 button heights (DESIGN "Buttons"): 40 by default, 56 ("medium") inside `StickyFooter`.
 public enum ButtonSize: Sendable {
     case regular, medium
+    /// 48pt, label type: the full-width pills of the trip list empty state (`component.emptyTrips.buttonHeight`).
+    case large
 
-    var height: CGFloat { self == .medium ? ComponentSize.buttonMedium : ComponentSize.button }
+    var height: CGFloat {
+        switch self {
+        case .regular: ComponentSize.button
+        case .medium: ComponentSize.buttonMedium
+        case .large: Tokens.Component.EmptyTrips.buttonHeight
+        }
+    }
     var type: TypeStyle { self == .medium ? .titleMedium : .labelLarge }
 }
 
@@ -179,7 +187,7 @@ public struct GoogleButton: View {
             .frame(maxWidth: .infinity, minHeight: size.height)
             .padding(.horizontal, Spacing.xl)
         }
-        .buttonStyle(PillButtonStyle(background: AppColor.card, foreground: AppColor.onSurface, stroke: AppColor.outline))
+        .buttonStyle(PillButtonStyle(background: AppColor.googleButton, foreground: AppColor.onGoogleButton, stroke: AppColor.googleButtonStroke))
         .disabled(isLoading)
     }
 }

@@ -21,6 +21,7 @@ struct SignInView: View {
                     switch effect {
                     case .openGuest: navigation.openGuest()
                     case .finished: navigation.finished()
+                    case .offline: snackbar = SnackbarMessage(tr("auth_error_offline"), icon: Icon.offline)
                     case .failed(let failure, let retry):
                         snackbar = SignInScreen.failureSnackbar(failure) { viewModel.send(retry) }
                     }
@@ -59,10 +60,8 @@ struct SignInScreen: View {
                 .ignoresSafeArea(edges: .top)
                 .snackbar(snackbar)
                 OnboardingFooter(spacing: Spacing.md) {
-                    if !state.isOnline { OfflineNote(tr("auth_error_offline")) }
-                    GoogleButton(
-                        tr(state.failure == nil ? "auth_google" : "auth_retry_google"), isLoading: state.isAuthenticating
-                    ) { onIntent(.googleTapped) }
+                    // The label stays after an error: "Thử lại" lives in the E3 snackbar.
+                    GoogleButton(tr("auth_google"), isLoading: state.isAuthenticating) { onIntent(.googleTapped) }
                     .disabled(!state.canStart)
                     if state.mode == .signIn {
                         OnboardingTextButton(title: tr("onb_try_guest"), color: AppColor.primary) { onIntent(.guestTapped) }
@@ -94,7 +93,7 @@ struct SignInScreen: View {
     }
 
     /// Hero photo under the status bar and the clear top bar; wave bottom edge cut by code (tokens `assets.onboarding`).
-    /// Leading X only when the upgrade is presented modally (keeps the guest); sign-in is a root.
+    /// White Back on the left only in upgrade mode (keeps the guest); sign-in is a root (Back leaves the app).
     private func hero(width: CGFloat, safeTop: CGFloat) -> some View {
         Image("OnboardingSignInHero", bundle: .module)
             .resizable()
@@ -108,13 +107,13 @@ struct SignInScreen: View {
                     if state.mode == .upgrade {
                         HStack {
                             Button(action: onClose) {
-                                Image(systemName: Icon.close)
+                                Image(systemName: Icon.back)
                                     .font(.system(size: ComponentSize.iconSmall, weight: .semibold))
                                     .frame(width: ComponentSize.iconButton, height: ComponentSize.iconButton)
                                     .contentShape(Circle())
                             }
                             .foregroundStyle(.white)
-                            .accessibilityLabel(tr("action_close"))
+                            .accessibilityLabel(tr("action_back"))
                             Spacer()
                         }
                     }

@@ -2,6 +2,7 @@ import CoreModel
 import CoreModelUI
 import Foundation
 import Presentation
+import SettlementDomain
 import Sync
 import TripDomain
 
@@ -16,17 +17,22 @@ final class TripSettingsViewModel: ObservableObject {
     private let connectivity: any Connectivity
     private let changeStatus: ChangeTripStatusUseCase
     private let setArchived: SetTripArchivedUseCase
+    private let setChat: SetTripChatUseCase
     private let deleteTrip: DeleteTripUseCase
     private let leaveTrip: LeaveTripUseCase
     private let transferOwner: TransferOwnerUseCase
     private let setFxRate: SetFxRateUseCase
+    private let balances: ObserveBalancesUseCase
 
     init(
         tripId: TripID, trips: any TripRepository, members: any MembersRepository,
         observeSync: ObserveSyncStateUseCase, connectivity: any Connectivity, changeStatus: ChangeTripStatusUseCase,
-        setArchived: SetTripArchivedUseCase, deleteTrip: DeleteTripUseCase, leaveTrip: LeaveTripUseCase,
-        transferOwner: TransferOwnerUseCase, setFxRate: SetFxRateUseCase
+        setArchived: SetTripArchivedUseCase, setChat: SetTripChatUseCase, deleteTrip: DeleteTripUseCase,
+        leaveTrip: LeaveTripUseCase, transferOwner: TransferOwnerUseCase, setFxRate: SetFxRateUseCase,
+        observeBalances: ObserveBalancesUseCase
     ) {
+        self.balances = observeBalances
+        self.setChat = setChat
         self.trips = trips
         self.members = members
         self.observeSync = observeSync
@@ -60,6 +66,11 @@ final class TripSettingsViewModel: ObservableObject {
         for await sync in observeSync() {
             state.pendingExpenseCount = sync.trip(state.tripId)?.items.filter { $0.entity == .expense }.count ?? 0
         }
+    }
+
+    /// Archive warns about money only while a balance ≠ 0.
+    func observeBalances() async {
+        for await balances in balances(state.tripId) { state.hasOpenBalance = balances.map { !$0.isSettledUp } ?? false }
     }
 
     func observeConnectivity() async {
@@ -96,6 +107,25 @@ final class TripSettingsViewModel: ObservableObject {
         case .dismissSheet: state.sheet = nil
         case .viewMyBalance:
             if let me = state.trip?.myMemberId { effects.send(.myBalance(me)) }
+        case .chatToggled(let enabled): toggleChat(enabled)
+        }
+    }
+
+    /// TSE-14: online only, no confirmation; a failure puts the switch back.
+    private func toggleChat(_ enabled: Bool) {
+        guard let trip = state.trip, state.canToggleChat, enabled != trip.chatEnabled else { return }
+        state.chatSwitch = enabled
+        Task {
+            defer { state.chatSwitch = nil }
+            do {
+                try await setChat(trip.id, enabled: enabled)
+            } catch let error as AppError where error.code == .forbidden {
+                effects.send(.explain(TripSettingsExplain(title: tr("err_not_owner_title"), message: tr("err_not_owner_body"))))
+            } catch let error as AppError where error.code == .tripLocked {
+                try? await trips.refresh() // archived on another device: the group disappears
+            } catch {
+                effects.send(.error(ErrorText.e3(tr("tse_err_chat_toggle"), error: error)))
+            }
         }
     }
 
@@ -136,7 +166,7 @@ final class TripSettingsViewModel: ObservableObject {
             case .end: "ext_err_end"
             case .reopen: "tse_err_reopen"
             }
-            run(errorKey: key) { [changeStatus] in try await changeStatus(trip, transition) }
+            run(errorKey: key, transition: transition) { [changeStatus] in try await changeStatus(trip, transition) }
         case .archive:
             run(errorKey: "tse_err_archive") { [setArchived] in try await setArchived(trip.id, archived: true) }
         case .unarchive:
@@ -154,7 +184,7 @@ final class TripSettingsViewModel: ObservableObject {
 
     /// Online-only write: one at a time, E4 for rule refusals, E3 snackbar otherwise.
     private func run(
-        errorKey: String, args: [String: String] = [:],
+        errorKey: String, args: [String: String] = [:], transition: TripTransition? = nil,
         _ work: @escaping @Sendable () async throws -> Void,
         onSuccess: @escaping @MainActor (TripSettingsViewModel) -> Void = { _ in }
     ) {
@@ -167,7 +197,13 @@ final class TripSettingsViewModel: ObservableObject {
                 onSuccess(self)
             } catch let error as AppError where error.code == .invalidTransition {
                 effects.send(.explain(TripSettingsExplain(
-                    title: tr("err_trip_changed_title"), message: tr("err_trip_changed_unknown"), tripChanged: true
+                    title: tr("err_trip_changed_title"), message: TripText.changedElsewhere(error, attempted: transition),
+                    tripChanged: true
+                )))
+            } catch let error as AppError where error.code == .tripLocked && transition == .reopen {
+                // Archived on another device: unarchive first, then reopen.
+                effects.send(.explain(TripSettingsExplain(
+                    title: nil, message: tr("tse_err_reopen_archived"), showsUnarchiveAction: true
                 )))
             } catch let error as AppError where error.code == .memberHasBalance {
                 let amount = error.details["amount"] ?? ""

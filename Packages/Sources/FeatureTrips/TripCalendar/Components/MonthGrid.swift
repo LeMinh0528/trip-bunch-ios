@@ -8,6 +8,7 @@ struct MonthGrid: View {
     let state: TripCalendarUiState
     let onIntent: (TripCalendarIntent) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private static let laneHeight: CGFloat = 16
 
@@ -72,24 +73,17 @@ struct MonthGrid: View {
                 HStack(spacing: 0) {
                     ForEach(week.days, id: \.self) { day in dayNumber(day) }
                 }
-                GeometryReader { proxy in
-                    let width = proxy.size.width / 7
-                    ZStack(alignment: .topLeading) {
-                        ForEach(week.segments) { segment in
-                            band(segment)
-                                .frame(width: width * CGFloat(segment.endColumn - segment.startColumn + 1) - 2, height: Self.laneHeight - 2)
-                                .offset(x: width * CGFloat(segment.startColumn) + 1, y: CGFloat(segment.lane) * Self.laneHeight)
-                        }
-                        ForEach(week.overflow.keys.sorted(), id: \.self) { column in
-                            Text(tr("cal_more", ["n": String(week.overflow[column] ?? 0)]))
-                                .typeStyle(.labelSmall).foregroundStyle(AppColor.onSurfaceVariant)
-                                .frame(width: width)
-                                .offset(x: width * CGFloat(column), y: CGFloat(CalendarLayout.maxLanes) * Self.laneHeight)
+                // 200 % text: no room for labelled bands, only a colour dot under the number (SCR-027).
+                if typeSize.isAccessibilitySize {
+                    HStack(spacing: 0) {
+                        ForEach(0..<7, id: \.self) { column in
+                            dot(week.segments.first { $0.startColumn <= column && column <= $0.endColumn })
                         }
                     }
+                    .accessibilityHidden(true)
+                } else {
+                    bands(week, lanes: lanes)
                 }
-                .frame(height: Self.laneHeight * CGFloat(lanes))
-                .accessibilityHidden(true)
             }
             .padding(.top, Spacing.xs)
             .padding(.bottom, 6)
@@ -104,12 +98,40 @@ struct MonthGrid: View {
         }
     }
 
+    private func dot(_ segment: CalendarSegment?) -> some View {
+        Circle()
+            .fill(segment.map { $0.isPast ? AppColor.onSurfaceVariant : AppColor.tripGlyph($0.trip.color) } ?? .clear)
+            .frame(width: 6, height: 6)
+            .frame(maxWidth: .infinity)
+    }
+
+    private func bands(_ week: CalendarWeek, lanes: Int) -> some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width / 7
+            ZStack(alignment: .topLeading) {
+                ForEach(week.segments) { segment in
+                    band(segment)
+                        .frame(width: width * CGFloat(segment.endColumn - segment.startColumn + 1) - 2, height: Self.laneHeight - 2)
+                        .offset(x: width * CGFloat(segment.startColumn) + 1, y: CGFloat(segment.lane) * Self.laneHeight)
+                }
+                ForEach(week.overflow.keys.sorted(), id: \.self) { column in
+                    Text(tr("cal_more", ["n": String(week.overflow[column] ?? 0)]))
+                        .typeStyle(.labelSmall).foregroundStyle(AppColor.onSurfaceVariant)
+                        .frame(width: width)
+                        .offset(x: width * CGFloat(column), y: CGFloat(CalendarLayout.maxLanes) * Self.laneHeight)
+                }
+            }
+        }
+        .frame(height: Self.laneHeight * CGFloat(lanes))
+        .accessibilityHidden(true)
+    }
+
     private func dayNumber(_ day: LocalDate) -> some View {
         let isToday = day == state.today
         let isSelected = day == state.selectedDate
         return Text(String(day.day))
             .typeStyle(.labelMedium)
-            .foregroundStyle(isToday ? AppColor.onPrimary : (state.month.contains(day) ? AppColor.onSurface : AppColor.outline))
+            .foregroundStyle(isToday ? AppColor.onPrimary : (state.month.contains(day) ? AppColor.onSurface : AppColor.onSurfaceVariant))
             .frame(width: Tokens.Component.MonthCalendar.day, height: Tokens.Component.MonthCalendar.day)
             .background { if isToday { Circle().fill(AppColor.primary) } }
             .overlay { if isSelected && !isToday { Circle().strokeBorder(AppColor.primary, lineWidth: 2) } }

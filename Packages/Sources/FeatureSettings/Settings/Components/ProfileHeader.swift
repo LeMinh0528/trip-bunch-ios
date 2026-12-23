@@ -39,7 +39,7 @@ struct GuestSignInCard: View {
     let onUpgrade: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.md)
+        let shape = RoundedRectangle(cornerRadius: Radius.card)
         VStack(alignment: .leading, spacing: Spacing.md) {
             HStack(alignment: .top, spacing: Spacing.md) {
                 IconTile(Icon.warning, isWarning: true)
@@ -54,7 +54,7 @@ struct GuestSignInCard: View {
         .padding(Spacing.lg)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background { shape.fill(AppColor.card).overlay(shape.fill(AppColor.guestCard)) }
-        .panelShadow()
+        .cardOutline()
     }
 }
 

@@ -41,11 +41,11 @@ final class TripListViewModel: ObservableObject {
 
     func send(_ intent: TripListIntent) {
         switch intent {
-        case .selectFilter(let filter): state.filter = filter
         case .openTrip(let id): effects.send(.navigate(.trip(id)))
         case .toggleFavorite(let trip): setFavorite(trip.id, !trip.isFavorite)
         case .undoUnfavorite(let id): setFavorite(id, true)
         case .openCalendar: effects.send(.navigate(.calendar))
+        case .openArchive: effects.send(.navigate(.archive))
         case .toggleFabMenu: state.isFabMenuOpen.toggle()
         case .dismissFabMenu: state.isFabMenuOpen = false
         case .scanTapped: closeMenu(then: .scan)
@@ -66,7 +66,7 @@ final class TripListViewModel: ObservableObject {
         Task {
             do {
                 try await toggleFavorite(id, isFavorite: isFavorite)
-                if !isFavorite && state.filter == .favorites { effects.send(.unfavorited(id)) }
+                if !isFavorite { effects.send(.unfavorited(id)) }
             } catch {
                 effects.send(.error(tr("err_local_write_failed")))
             }

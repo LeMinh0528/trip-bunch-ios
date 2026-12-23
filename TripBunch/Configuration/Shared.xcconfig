@@ -16,7 +16,6 @@ GENERATE_INFOPLIST_FILE = YES
 // Info.plist must stay plain XML (no #ifdef): Xcode rewrites an unparsable plist as an empty dict. NSAllowsLocalNetworking
 // lets debug builds reach http://localhost; release builds only use the https API_BASE_URL.
 INFOPLIST_KEY_NSCameraUsageDescription = TripBunch dùng camera để quét mã QR mời tham gia trip.
-INFOPLIST_KEY_UILaunchScreen_Generation = YES
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait
 DEVELOPMENT_TEAM =
 CODE_SIGN_STYLE = Automatic

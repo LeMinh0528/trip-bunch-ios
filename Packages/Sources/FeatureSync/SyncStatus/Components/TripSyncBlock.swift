@@ -60,8 +60,12 @@ private struct RejectedItemRow: View {
                     if item.canEdit {
                         SmallButton(tr("syn_edit"), kind: .secondary) { onIntent(.editTapped(item)) }
                     }
+                    if item.canResend {
+                        SmallButton(tr("syn_resend"), kind: .secondary) { onIntent(.resendTapped(item)) }
+                    }
+                    // A chat message is only dropped from the device: no network needed (SCR-025 FR-11).
                     SmallButton(tr("syn_discard")) { onIntent(.discardTapped(item)) }
-                        .disabled(!isOnline || isDiscarding)
+                        .disabled((!isOnline && item.entity != .chatMessage) || isDiscarding)
                 }
             }
             Spacer(minLength: 0)

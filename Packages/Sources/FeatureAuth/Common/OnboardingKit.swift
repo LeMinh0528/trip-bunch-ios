@@ -35,8 +35,8 @@ struct OnboardingText: ViewModifier {
 }
 
 extension View {
-    /// Title 32/36 700 −0.02em (`assets.onboarding.typography.title`).
-    func onboardingTitle(size: CGFloat = 32, lineHeight: CGFloat = 36) -> some View {
+    /// Title 28/32 700 −0.02em (`assets.onboarding.typography.title`).
+    func onboardingTitle(size: CGFloat = 28, lineHeight: CGFloat = 32) -> some View {
         modifier(OnboardingText(face: .displaySmall, size: size, lineHeight: lineHeight, tracking: -0.02 * size, relativeTo: .largeTitle))
             .foregroundStyle(AppColor.onOnboarding)
             .accessibilityAddTraits(.isHeader)

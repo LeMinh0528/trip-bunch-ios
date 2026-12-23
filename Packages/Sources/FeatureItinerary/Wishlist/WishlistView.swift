@@ -59,7 +59,7 @@ struct WishlistScreen: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if state.canAdd && state.phase == .content {
+                if state.canAdd && state.phase == .content && !state.isEmpty {
                     ExtendedFab(tr("iti_fab_add")) { onIntent(.add) }.padding(Spacing.lg)
                 }
             }
@@ -71,6 +71,9 @@ struct WishlistScreen: View {
                 CategoryPickerSheet(selected: state.category, allTitle: tr("flt_category_all"),
                                     onSelect: { onIntent(.setCategory($0)) }, onClose: { onIntent(.closeCategory) })
                     .fullHeightSheet()
+            }
+            .sheet(isPresented: Binding(get: { state.votersPlaceId != nil }, set: { if !$0 { onIntent(.closeVoters) } })) {
+                if let snapshot = state.snapshot { VotersSheet(voters: state.voters, me: state.me?.id, snapshot: snapshot) }
             }
             .sheet(
                 isPresented: Binding(get: { state.isDayPickerOpen }, set: { if !$0 { onIntent(.closeDayPicker) } }),
@@ -108,18 +111,24 @@ struct WishlistScreen: View {
     }
 
     private func list(_ snapshot: ItinerarySnapshot) -> some View {
-        // Nothing to list: the empty state centres under the chips.
+        // Nothing to list: the empty state centres (under the chips when filtering).
         ScreenBody(clearsFab: true, fillsViewport: state.pending.isEmpty && state.scheduled.isEmpty) {
-            if !state.isSelecting { WishlistFilters(state: state, onIntent: onIntent) }
-            if state.allPending.isEmpty {
-                EmptyState(illustration: Illustration(.emptyFavorites), title: tr("wsh_empty")) {
-                    if state.canAdd { PrimaryButton(tr("wsh_add")) { onIntent(.add) } }
+            if state.isEmpty {
+                // In-block tonal "+ Thêm" stands in for the FAB; no chips or "Chọn" with nothing to filter.
+                EmptyState(illustration: Illustration(.emptyFavorites), title: tr("wsh_empty"), message: tr("wsh_empty_body")) {
+                    if state.canAdd { GhostButton(tr("wsh_add")) { onIntent(.add) } }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if state.pending.isEmpty {
-                // "Của tôi" / category left nothing: say so instead of a lone "Chờ Trưởng nhóm chọn" header.
-                EmptyState(illustration: Illustration(.emptyFavorites), title: tr("wsh_filter_empty"))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if !state.isSelecting {
+                WishlistFilters(state: state, onIntent: onIntent)
+            }
+            if state.pending.isEmpty {
+                if !state.allPending.isEmpty {
+                    // "Của tôi" / category left nothing: say so instead of a lone "Chờ Trưởng nhóm chọn" header.
+                    EmptyState(illustration: Illustration(.emptyFavorites), title: tr("wsh_filter_empty"),
+                               message: tr("wsh_filter_empty_body"))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             } else {
                 SectionHeader(tr("wsh_section_pending"))
                 ForEach(state.pending) { place in
@@ -128,7 +137,8 @@ struct WishlistScreen: View {
                         mode: state.isSelecting ? .selecting(isSelected: state.selected.contains(place.id))
                             : .normal(canVote: state.permissions?.canVote == true && state.me?.isPlaceholder == false),
                         onTap: { onIntent(state.isSelecting ? .toggleSelect(place.id) : .openPlace(place.id)) },
-                        onVote: { onIntent(.toggleVote(place.id)) }
+                        onVote: { onIntent(.toggleVote(place.id)) },
+                        onVoters: { onIntent(.openVoters(place.id)) }
                     )
                 }
             }
@@ -143,7 +153,7 @@ struct WishlistScreen: View {
                 if state.isScheduledExpanded {
                     ForEach(state.scheduled) { place in
                         WishlistCard(place: place, snapshot: snapshot, mode: .scheduled(snapshot.day(place.dayId)),
-                                     onTap: { if !state.isSelecting { onIntent(.openPlace(place.id)) } }, onVote: {})
+                                     onTap: { if !state.isSelecting { onIntent(.openPlace(place.id)) } }, onVote: {}, onVoters: {})
                     }
                 }
             }
@@ -178,6 +188,35 @@ private struct WishlistFilters: View {
                 Chip(tr("flt_category"), trailingIcon: Icon.chevronDown) { onIntent(.openCategory) }
             }
         }
+    }
+}
+
+/// "Ai muốn đi": every voter, view only; drag down or tap the scrim to close.
+private struct VotersSheet: View {
+    let voters: [MemberID]
+    let me: MemberID?
+    let snapshot: ItinerarySnapshot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            SheetTitle(tr("wsh_voters_title"))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(voters, id: \.self) { id in
+                        HStack(spacing: Spacing.md) {
+                            MemberAvatar(name: snapshot.name(of: id), seed: id.rawValue)
+                            Text(id == me ? "\(snapshot.name(of: id)) \(tr("common_you_suffix"))" : snapshot.name(of: id))
+                                .typeStyle(.bodyMedium).foregroundStyle(AppColor.onSurface)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: TouchTarget.row)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, Spacing.lg)
+        .shortSheet()
     }
 }
 

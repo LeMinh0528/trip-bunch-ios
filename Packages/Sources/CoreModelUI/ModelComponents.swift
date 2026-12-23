@@ -85,14 +85,14 @@ extension TripIconBadge {
 extension TripCard {
     /// `meta`: one icon line per inner array (DESIGN "Dòng phụ có biểu tượng"); `people`: avatar stack bottom-right.
     public init(
-        icon: TripIconKey, color: TripColorKey, title: String, statusTag: String? = nil, meta: [[IconMetaLine.Item]],
+        icon: TripIconKey, color: TripColorKey, title: String, status: TripStatusChip? = nil, meta: [[IconMetaLine.Item]],
         people: [(name: String, seed: String)] = [], memberCount: Int? = nil, placeholders: Set<String> = [],
-        isOngoing: Bool = false, dayChip: String? = nil,
+        dayChip: String? = nil,
         @ViewBuilder accessory: () -> Accessory = { EmptyView() }
     ) {
         self.init(
-            symbol: icon.symbol, tint: color.tint, title: title, statusTag: statusTag, meta: meta, people: people,
-            memberCount: memberCount, placeholders: placeholders, isOngoing: isOngoing, dayChip: dayChip, accessory: accessory
+            symbol: icon.symbol, tint: color.tint, title: title, status: status, meta: meta, people: people,
+            memberCount: memberCount, placeholders: placeholders, dayChip: dayChip, accessory: accessory
         )
     }
 }

@@ -170,9 +170,9 @@ NavigationStack {
 let snapshot = PreviewData.snapshot()
     ScrollView {
         VStack(spacing: Spacing.sm) {
-            WishlistCard(place: PreviewData.places[11], snapshot: snapshot, mode: .normal(canVote: true), onTap: {}, onVote: {})
-            WishlistCard(place: PreviewData.places[11], snapshot: snapshot, mode: .selecting(isSelected: true), onTap: {}, onVote: {})
-            WishlistCard(place: PreviewData.places[1], snapshot: snapshot, mode: .scheduled(PreviewData.days[1]), onTap: {}, onVote: {})
+            WishlistCard(place: PreviewData.places[11], snapshot: snapshot, mode: .normal(canVote: true), onTap: {}, onVote: {}, onVoters: {})
+            WishlistCard(place: PreviewData.places[11], snapshot: snapshot, mode: .selecting(isSelected: true), onTap: {}, onVote: {}, onVoters: {})
+            WishlistCard(place: PreviewData.places[1], snapshot: snapshot, mode: .scheduled(PreviewData.days[1]), onTap: {}, onVote: {}, onVoters: {})
         }
         .padding()
     }

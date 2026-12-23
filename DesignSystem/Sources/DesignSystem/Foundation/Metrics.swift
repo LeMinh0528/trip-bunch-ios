@@ -25,8 +25,10 @@ public enum Radius {
     public static let invite = Tokens.Shape.Custom.invite
     /// Ticket, profile card, ⋯ menu (`custom.ticket` / `custom.profileCard` / `custom.menu`).
     public static let xl = Tokens.Shape.Custom.menu
-    /// Top corners of the content tray (`custom.contentTray`).
+    /// Top corners of the content tray (`custom.contentTray`; 0 since design-01: flat header, no tray).
     public static let tray = Tokens.Shape.Custom.contentTray
+    /// Cards, groups and lists on the surface (`custom.card`).
+    public static let card = Tokens.Shape.Custom.card
     /// Dialog, top corners of bottom sheets (M3 extra large).
     public static let sheet = Tokens.Shape.extraLarge
 }
@@ -211,16 +213,54 @@ extension View {
     /// Card shadow (`elevation.card`): cards and grouped lists on the tray. Not inside sheets/dialogs.
     public func panelShadow(cornerRadius: CGFloat = Radius.md) -> some View { elevation(.card, cornerRadius: cornerRadius) }
 
-    /// Main FAB shadow (DESIGN "FAB", 2026-11-29): `0 6 16` primary 34 % + `0 2 4` black 14 %. FAB menu items keep
-    /// `elevation(.level3)`.
-    public func fabShadow() -> some View {
-        compositingGroup()
-            .shadow(color: AppColor.primary.opacity(0.34), radius: 8, x: 0, y: 6)
-            .shadow(color: .black.opacity(0.14), radius: 2, x: 0, y: 2)
+    /// Card chrome of design-01 (DESIGN "Thẻ"): 1pt outline-variant inner border, no shadow. Cards, groups and lists
+    /// on the surface only; inside sheets and dialogs cards have no border.
+    public func cardOutline(cornerRadius: CGFloat = Radius.card) -> some View {
+        overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(AppColor.outlineVariant, lineWidth: 1))
     }
+
+    /// FAB shadow (`elevation.fab`: primary 30 % + ink 20 %; dark: black 45 %). Secondary FABs (chat) use it alone.
+    public func fabShadow() -> some View { modifier(FabShadowModifier(ring: Circle?.none)) }
+
+    /// Snackbar shadow (`color.snackbar.derived.shadow`; dark: black 45 %).
+    func snackbarShadow() -> some View {
+        modifier(FabShadowModifier(ring: Circle?.none, light: Tokens.Elevation.snackbar, dark: Tokens.Elevation.Dark.snackbar))
+    }
+
+    /// In-app banner shadow (`elevation.inAppBanner`; dark: black 45 %).
+    func inAppBannerShadow() -> some View {
+        modifier(FabShadowModifier(ring: Circle?.none, light: Tokens.Elevation.inAppBanner, dark: Tokens.Elevation.Dark.inAppBanner))
+    }
+
+    /// Main FAB chrome (`component.fab`): a 2pt ring in the surface colour around `ring` that separates the FAB from
+    /// the blue balance card it floats over, then the FAB shadow.
+    public func fabShadow<S: InsettableShape>(ring: S) -> some View { modifier(FabShadowModifier(ring: ring)) }
 
     /// 1pt white 5 % rim of dialogs, menus and sheets in dark (`elevation.dark.overlayRim`); nothing in light.
     public func overlayRim(cornerRadius: CGFloat) -> some View {
         overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(AppColor.overlayRim, lineWidth: Tokens.Elevation.Dark.overlayRimWidth))
     }
 }
+
+private struct FabShadowModifier<S: InsettableShape>: ViewModifier {
+    let ring: S?
+    var light = Tokens.Elevation.fab
+    var dark = Tokens.Elevation.Dark.fab
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let layers = colorScheme == .dark ? dark : light
+        content
+            .background { if let ring { ring.inset(by: -Tokens.Component.Fab.ring).fill(AppColor.surface) } }
+            .compositingGroup()
+            .shadow(color: color(layers, 0), radius: radius(layers, 0), x: 0, y: y(layers, 0))
+            .shadow(color: color(layers, 1), radius: radius(layers, 1), x: 0, y: y(layers, 1))
+    }
+
+    private func color(_ layers: [ShadowLayer], _ i: Int) -> Color {
+        i < layers.count ? Color(uiColor: UIColor(hex: layers[i].color)).opacity(layers[i].alpha) : .clear
+    }
+    private func radius(_ layers: [ShadowLayer], _ i: Int) -> CGFloat { i < layers.count ? layers[i].blur / 2 : 0 }
+    private func y(_ layers: [ShadowLayer], _ i: Int) -> CGFloat { i < layers.count ? layers[i].y : 0 }
+}
+
