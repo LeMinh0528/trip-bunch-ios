@@ -62,6 +62,7 @@ actor ItineraryStore: ItineraryRepository, TripDaysRepository {
                 }
                 row.apply(draft)
                 try Self.write(row, before: before, db: db)
+                try Self.markLocateLater(row, draft, db: db)
                 return row
             }
             let position = try Self.endPosition(db, tripId: tripId.rawValue, dayId: draft.dayId?.rawValue)
@@ -71,6 +72,7 @@ actor ItineraryStore: ItineraryRepository, TripDaysRepository {
             let payload = row.fields.filter { !($0.value is NSNull) } // create: an omitted field takes its default
             try PendingMutation.enqueue(db, tripId: row.tripId, entity: .place, entityId: row.id, op: .create,
                                         payload: payload, label: row.name)
+            try Self.markLocateLater(row, draft, db: db)
             return row
         }
         sync.kick(tripId.rawValue)
@@ -154,6 +156,41 @@ actor ItineraryStore: ItineraryRepository, TripDaysRepository {
             return row.tripId
         }
         sync.kick(tripId)
+    }
+
+    func locatePending() async {
+        let pending = (try? await database.writer.read { db in
+            try Row.fetchAll(db, sql: "SELECT place_id, address FROM place_locate_pending").map { ($0["place_id"] as String, $0["address"] as String) }
+        }) ?? []
+        for (id, address) in pending {
+            let row = try? await database.writer.read { try PlaceRow.fetchOne($0, key: id) }
+            // Still unlocated with the same address (nobody pinned or edited it meanwhile): look it up once.
+            guard let row, row.deletedAt == nil, row.location == nil, row.address == address else {
+                try? await clearLocateLater(id)
+                continue
+            }
+            switch await Geocoding.locate(address) {
+            case .offline: return // keep them all for the next time the network is back
+            case .notFound: try? await clearLocateLater(id)
+            case .found(let point):
+                try? await setLocation(PlaceID(id), point)
+                try? await clearLocateLater(id)
+            }
+        }
+    }
+
+    private func clearLocateLater(_ id: String) async throws {
+        try await database.writer.write { try $0.execute(sql: "DELETE FROM place_locate_pending WHERE place_id = ?", arguments: [id]) }
+    }
+
+    /// Remembers an address the form could not look up offline; any later save without that state forgets it.
+    private static func markLocateLater(_ row: PlaceRow, _ draft: PlaceDraft, db: GRDB.Database) throws {
+        if draft.locateLater, row.location == nil, let address = row.address {
+            try db.execute(sql: "INSERT OR REPLACE INTO place_locate_pending (place_id, address) VALUES (?, ?)",
+                           arguments: [row.id, address])
+        } else {
+            try db.execute(sql: "DELETE FROM place_locate_pending WHERE place_id = ?", arguments: [row.id])
+        }
     }
 
     // MARK: Online-only

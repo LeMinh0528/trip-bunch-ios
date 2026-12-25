@@ -62,8 +62,8 @@ final class PlaceFormViewModel: ObservableObject {
             state.url = place.url?.absoluteString ?? ""
             state.address = place.address ?? ""
             state.location = place.location
-            // A stored pin may be hand-placed: never overwrite it from the address unasked.
-            state.isPinManual = place.location != nil
+            // A hand-placed pin is never overwritten from the address unasked; an auto one follows address edits.
+            state.isPinManual = place.location?.manual == true
             state.geoStatus = place.location != nil ? .found : .idle
             state.category = place.category
             state.startMinute = place.startMinute
@@ -89,10 +89,22 @@ final class PlaceFormViewModel: ObservableObject {
         case .setNote(let text): state.note = text
         case .setURL(let text): state.url = text
         case .setAddress(let text): setAddress(text)
-        case .geocoded(let address, let point):
+        case .geocoded(let address, let result):
             guard address == state.address, !state.isPinManual else { return }
-            state.location = point
-            state.geoStatus = point == nil ? .notFound : .found
+            switch result {
+            case .found(let point):
+                state.location = point
+                state.geoStatus = .found
+            case .notFound:
+                state.location = nil
+                state.geoStatus = .notFound
+            case .offline:
+                state.location = nil
+                state.geoStatus = .offline
+            }
+        case .addressFocusLost:
+            // Leaving the field looks up at once instead of waiting for the 1 s pause.
+            if state.geoStatus == .searching && !state.isPinManual { geocode(after: 0) }
         case .relocate:
             state.isPinManual = false
             geocode(after: 0)
@@ -162,9 +174,9 @@ final class PlaceFormViewModel: ObservableObject {
         geocodeTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
-            let point = await Geocoding.locate(address)
+            let result = await Geocoding.locate(address)
             guard !Task.isCancelled else { return }
-            self?.send(.geocoded(address: address, point))
+            self?.send(.geocoded(address: address, result))
         }
     }
 

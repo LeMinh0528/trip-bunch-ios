@@ -1,27 +1,9 @@
 import CoreLocation
+import CoreModel
 import DesignSystem
 import ItineraryDomain
 import MapKit
 import SwiftUI
-
-/// Address ↔ coordinate on the device (CLGeocoder): free, no key, no web API. One call per address change.
-enum Geocoding {
-    /// First match of the address; nil when not found or offline.
-    static func locate(_ address: String) async -> GeoPoint? {
-        let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return nil }
-        let placemarks = try? await CLGeocoder().geocodeAddressString(text)
-        return placemarks?.first?.location.map { GeoPoint(lat: $0.coordinate.latitude, lng: $0.coordinate.longitude) }
-    }
-
-    /// "Phường 1, Đà Lạt" under the pin picker; only for checking, never written into the address.
-    static func label(_ point: GeoPoint) async -> String? {
-        let placemarks = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: point.lat, longitude: point.lng))
-        guard let mark = placemarks?.first else { return nil }
-        let parts = [mark.subLocality ?? mark.name, mark.locality ?? mark.administrativeArea].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
-    }
-}
 
 extension GeoPoint {
     var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lng) }
@@ -29,6 +11,8 @@ extension GeoPoint {
 }
 
 /// Pin colours (SCR-038): day n takes the n-th identity hue (the "-on" ink), Wishlist is outline grey.
+/// Same order as Android's DAY_PIN_COLORS: teal, rose (token `.violet`, 0x8E2B4D), ochre (`.amber`), green, blue,
+/// rust (`.coral`), taupe (`.pink`); the token names are older than their colours.
 enum MapHue {
     private static let days: [Hue] = [.teal, .violet, .amber, .green, .blue, .coral, .pink]
 
@@ -112,6 +96,19 @@ struct MapBadge: View {
         .foregroundStyle(MapHue.ink(dayIndex: dayIndex))
         .frame(width: size, height: size)
     }
+}
+
+/// How many earlier stops sit on the same spot (≈1 m), per stop: the pin is nudged by that many steps so each
+/// stays tappable (display only; the stored location is unchanged).
+func stackIndexes(_ stops: [MapStop]) -> [PlaceID: Int] {
+    var out: [PlaceID: Int] = [:]
+    var seen: [GeoPoint] = []
+    for stop in stops {
+        guard let p = stop.place.location else { continue }
+        out[stop.id] = seen.filter { abs($0.lat - p.lat) < 1e-5 && abs($0.lng - p.lng) < 1e-5 }.count
+        seen.append(p)
+    }
+    return out
 }
 
 /// Where a map with nothing on it opens: Vietnam.

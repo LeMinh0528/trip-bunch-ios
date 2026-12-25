@@ -24,7 +24,8 @@ struct CostLineInput: Identifiable, Equatable {
 
 struct PlaceFormUiState: Equatable {
     /// Address → map pin on the device (SCR-007 "Toạ độ"): none yet, looking up, found / pinned, or no match.
-    enum GeoStatus: Equatable { case idle, searching, found, notFound }
+    /// `offline`: the lookup needs the network; saved places are looked up once it is back.
+    enum GeoStatus: Equatable { case idle, searching, found, notFound, offline }
 
     enum TimeSheet: Hashable, Identifiable {
         case start, duration
@@ -95,7 +96,8 @@ struct PlaceFormUiState: Equatable {
             urlText: isBudgetItem ? "" : url,
             category: isBudgetItem ? .other : category,
             address: isBudgetItem ? "" : address,
-            location: isBudgetItem ? nil : location,
+            location: isBudgetItem ? nil : location.map { GeoPoint(lat: $0.lat, lng: $0.lng, manual: isPinManual) },
+            locateLater: !isBudgetItem && geoStatus == .offline,
             dayId: target,
             startMinute: isBudgetItem ? nil : startMinute,
             durationMinutes: isBudgetItem ? nil : durationMinutes,
@@ -138,8 +140,9 @@ enum PlaceFormIntent {
     case setNote(String)
     case setURL(String)
     case setAddress(String)
-    /// Debounced geocode result for `address` (nil = no match / offline).
-    case geocoded(address: String, GeoPoint?)
+    /// Debounced geocode result for `address`.
+    case geocoded(address: String, Geocoding.Result)
+    case addressFocusLost
     case relocate
     case openPinPicker
     case closePinPicker

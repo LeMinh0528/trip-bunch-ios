@@ -37,10 +37,13 @@ public struct EstimatedCost: Sendable, Equatable, Hashable {
 public struct GeoPoint: Sendable, Equatable, Hashable {
     public var lat: Double
     public var lng: Double
+    /// A hand-placed pin (API `location.manual`): later address edits no longer re-geocode it (SCR-007).
+    public var manual: Bool
 
-    public init(lat: Double, lng: Double) {
+    public init(lat: Double, lng: Double, manual: Bool = false) {
         self.lat = lat
         self.lng = lng
+        self.manual = manual
     }
 }
 
@@ -112,6 +115,8 @@ public struct PlaceDraft: Sendable, Equatable {
     public var category: ExpenseCategory
     public var address: String
     public var location: GeoPoint?
+    /// The address could not be looked up (offline): find its pin once the network is back (SCR-007, local only).
+    public var locateLater: Bool
     /// nil ⇒ Wishlist.
     public var dayId: DayID?
     public var startMinute: Int?
@@ -120,8 +125,8 @@ public struct PlaceDraft: Sendable, Equatable {
 
     public init(
         kind: PlaceKind = .place, name: String = "", note: String = "", urlText: String = "",
-        category: ExpenseCategory = .food, address: String = "", location: GeoPoint? = nil, dayId: DayID? = nil,
-        startMinute: Int? = nil, durationMinutes: Int? = nil, estimatedCosts: [EstimatedCost] = []
+        category: ExpenseCategory = .food, address: String = "", location: GeoPoint? = nil, locateLater: Bool = false,
+        dayId: DayID? = nil, startMinute: Int? = nil, durationMinutes: Int? = nil, estimatedCosts: [EstimatedCost] = []
     ) {
         self.kind = kind
         self.name = name
@@ -130,6 +135,7 @@ public struct PlaceDraft: Sendable, Equatable {
         self.category = category
         self.address = address
         self.location = location
+        self.locateLater = locateLater
         self.dayId = dayId
         self.startMinute = startMinute
         self.durationMinutes = durationMinutes

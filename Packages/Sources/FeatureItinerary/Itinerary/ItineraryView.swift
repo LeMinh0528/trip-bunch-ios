@@ -32,7 +32,7 @@ struct ItineraryView: View {
     }
 }
 
-/// Round tonal button beside the view switch, same height as the segmented track.
+/// Round tonal 48 button beside the view switch (or alone when the trip has no dates).
 private struct MapEntryButton: View {
     let action: () -> Void
 
@@ -41,7 +41,7 @@ private struct MapEntryButton: View {
             Image(systemName: Icon.map)
                 .font(.system(size: ComponentSize.iconSmall))
                 .foregroundStyle(AppColor.primary)
-                .frame(width: ComponentSize.segmented, height: ComponentSize.segmented)
+                .frame(width: ComponentSize.iconButton, height: ComponentSize.iconButton)
                 .background(AppColor.segmentTrack, in: Circle())
                 .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
                 .contentShape(Circle())
@@ -128,6 +128,9 @@ struct ItineraryScreen: View {
                     // SCR-038 needs the iOS 17 MapKit views.
                     if #available(iOS 17, *) { MapEntryButton { onIntent(.openMap) } }
                 }
+            } else if #available(iOS 17, *) {
+                // No dates: the map still shows the Wishlist pins ("Tất cả").
+                HStack { Spacer(); MapEntryButton { onIntent(.openMap) } }
             }
             if state.viewMode == .trip || !state.hasDates {
                 BudgetLine(budget: overview.budget)

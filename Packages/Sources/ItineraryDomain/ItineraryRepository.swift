@@ -16,4 +16,6 @@ public protocol ItineraryRepository: Sendable {
     func setLocation(_ id: PlaceID, _ location: GeoPoint?) async throws
     func setVote(_ id: PlaceID, member: MemberID, isOn: Bool) async throws
     func addDay(_ tripId: TripID) async throws
+    /// Looks up the pins of places saved offline with `PlaceDraft.locateLater`; run when the network is back.
+    func locatePending() async
 }

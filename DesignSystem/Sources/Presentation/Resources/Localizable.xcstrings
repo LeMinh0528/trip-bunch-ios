@@ -10381,6 +10381,23 @@
         }
       }
     },
+    "map_geo_offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We'll find the location once you're online"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sẽ tìm vị trí khi có mạng"
+          }
+        }
+      }
+    },
     "map_geo_retry": {
       "extractionState": "manual",
       "localizations": {

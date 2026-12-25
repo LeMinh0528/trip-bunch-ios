@@ -51,13 +51,16 @@ struct TripMapScreen: View {
                     .stroke(MapHue.fill(dayIndex: state.filterDay?.index),
                             style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [2, 6]))
             }
+            let stacked = stackIndexes(state.visible)
             ForEach(state.visible) { stop in
                 if let location = stop.place.location {
                     Annotation(stop.place.name, coordinate: location.coordinate, anchor: .bottom) {
+                        let step = CGFloat(stacked[stop.id] ?? 0)
                         Button { onIntent(.select(stop.id)) } label: {
                             MapPinView(dayIndex: stop.dayIndex, number: stop.number, isSelected: stop.id == state.selected)
                         }
                         .buttonStyle(.plain)
+                        .offset(x: step * 14, y: -step * 6) // same spot: fan out so each pin stays tappable
                         .accessibilityLabel(stop.place.name)
                     }
                     .annotationTitles(.hidden)
@@ -65,11 +68,14 @@ struct TripMapScreen: View {
             }
         }
         .mapControls { MapCompass() }
+        // "Tất cả" / "Muốn đi": a tap on empty map closes the pin card (pins are buttons and take their own taps).
+        .onTapGesture { if state.filterDay == nil, state.selected != nil { onIntent(.select(nil)) } }
         .onMapCameraChange(frequency: .onEnd) { distance = $0.camera.distance }
         .ignoresSafeArea(edges: .bottom)
         .overlay(alignment: .top) { header }
         .overlay(alignment: .bottom) { footer }
-        .onChange(of: state.filter) { camera = .automatic }
+        // A day with nothing on the map keeps the current frame (SCR-038 "Ngày X chưa có điểm nào").
+        .onChange(of: state.filter) { if !state.visible.isEmpty { camera = .automatic } }
         .onChange(of: state.selected) {
             // Day pager: follow the card; elsewhere a tapped pin stays where it is.
             if state.filterDay != nil, let point = state.selectedStop?.place.location {

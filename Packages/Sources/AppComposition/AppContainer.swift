@@ -139,6 +139,7 @@ public final class AppContainer {
         await resetIfOwnerChanged()
         try? await trips.refresh()
         await outbox.syncAll()
+        await itinerary.locatePending() // places saved offline get their pin (SCR-007), then sync as an edit
     }
 
     /// Wipes the local data (outbox included) when it belongs to another user than the session's.

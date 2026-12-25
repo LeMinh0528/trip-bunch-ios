@@ -106,11 +106,13 @@ public struct FormField: View {
     private let maxLength: Int?
     private let leadingIcon: String?
     private let keyboard: UIKeyboardType
+    private let onFocusLost: (() -> Void)?
     @FocusState private var isFocused: Bool
 
     public init(
         _ label: String?, placeholder: String = "", text: Binding<String>, error: String? = nil, help: String? = nil,
-        maxLength: Int? = nil, leadingIcon: String? = nil, keyboard: UIKeyboardType = .default
+        maxLength: Int? = nil, leadingIcon: String? = nil, keyboard: UIKeyboardType = .default,
+        onFocusLost: (() -> Void)? = nil
     ) {
         self.label = label
         self.placeholder = placeholder
@@ -120,6 +122,7 @@ public struct FormField: View {
         self.maxLength = maxLength
         self.leadingIcon = leadingIcon
         self.keyboard = keyboard
+        self.onFocusLost = onFocusLost
     }
 
     public var body: some View {
@@ -136,6 +139,7 @@ public struct FormField: View {
                         .tint(AppColor.primary)
                         .keyboardType(keyboard)
                         .focused($isFocused)
+                        .onChange(of: isFocused) { if !$0 { onFocusLost?() } }
                         .accessibilityLabel(label ?? placeholder)
                 }
                 .padding(.vertical, Spacing.sm)

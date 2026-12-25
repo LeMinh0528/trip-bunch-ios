@@ -61,7 +61,7 @@ final class TripMapViewModel: ObservableObject {
         let useCase = setLocation
         Task {
             do {
-                try await useCase(trip: trip, place: place, location: point)
+                try await useCase(trip: trip, place: place, location: GeoPoint(lat: point.lat, lng: point.lng, manual: true))
                 state.selected = place.id
             } catch {
                 effects.send(.snackbar(ItineraryText.writeError(error, what: place.name)))

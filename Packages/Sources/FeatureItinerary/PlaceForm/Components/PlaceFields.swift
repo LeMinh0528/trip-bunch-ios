@@ -21,7 +21,8 @@ struct PlaceFields: View {
         CategoryQuickRow(selected: state.category, onSelect: { onIntent(.setCategory($0)) },
                          onShowAll: { onIntent(.openCategorySheet) })
         FormField(tr("psr_field_address"), placeholder: tr("psr_field_address_placeholder"),
-                  text: bind(state.address) { .setAddress($0) }, maxLength: 200)
+                  text: bind(state.address) { .setAddress($0) }, maxLength: 200,
+                  onFocusLost: { onIntent(.addressFocusLost) })
         LocationSection(state: state, onIntent: onIntent)
         // wireframe SCR-007: one "Giờ bắt đầu / Thời lượng" card, also for Wishlist items.
         TimeCard(state: state, onIntent: onIntent)

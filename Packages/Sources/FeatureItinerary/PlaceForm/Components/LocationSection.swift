@@ -49,7 +49,7 @@ struct LocationSection: View {
                 .background(AppColor.surfaceContainerLow, in: shape)
                 .overlay(shape.strokeBorder(AppColor.outlineVariant, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
                 .overlay(alignment: .bottomTrailing) { pinButton(tr("map_drop_pin")) }
-        case .idle, .searching:
+        case .idle, .searching, .offline:
             EmptyView()
         }
     }
@@ -75,6 +75,9 @@ struct LocationSection: View {
             if state.isPinManual && hasAddress { TextButton(tr("map_geo_retry"), icon: Icon.retry) { onIntent(.relocate) } }
         case .notFound:
             Label(tr("map_geo_not_found_hint"), systemImage: Icon.info)
+                .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
+        case .offline:
+            Label(tr("map_geo_offline"), systemImage: Icon.info)
                 .typeStyle(.bodySmall).foregroundStyle(AppColor.onSurfaceVariant)
         case .idle:
             // An address saved before pins existed: offer the lookup instead of running it unasked.

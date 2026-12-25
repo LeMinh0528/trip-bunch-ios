@@ -2208,6 +2208,7 @@ components:
       properties:
         lat: { type: number, format: double, minimum: -90, maximum: 90 }
         lng: { type: number, format: double, minimum: -180, maximum: 180 }
+        manual: { type: boolean, default: false, description: 'Ghim đặt tay (SCR-007): đổi `address` sau đó không tự tìm lại vị trí; false = tìm từ địa chỉ' }
     PlaceVotes:
       description: 'Mọi lượt "Muốn đi" của một place (FR-MAP-11); client thay toàn bộ lượt của place khi nhận. `votes` sắp theo `created_at` giảm dần (người bấm gần nhất trước, SCR-029 FR-12); `member_ids` giữ để tương thích, cùng thứ tự với `votes`'
       type: object

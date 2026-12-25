@@ -45,6 +45,7 @@ struct PlaceRow: Codable, Equatable, Sendable, FetchableRecord, PersistableRecor
     var address: String?
     /// `Place.location` flattened; both nil or both set.
     var lat, lng: Double?
+    var locationManual: Bool
     var fromWishlist: Bool
     var createdByMemberId: String
     var createdAt, updatedAt: Date
@@ -67,6 +68,7 @@ struct PlaceRow: Codable, Equatable, Sendable, FetchableRecord, PersistableRecor
         address = p.address
         lat = p.location?.value1.lat
         lng = p.location?.value1.lng
+        locationManual = p.location?.value1.manual ?? false
         fromWishlist = p.fromWishlist
         createdByMemberId = p.createdByMemberId
         createdAt = p.createdAt
@@ -89,6 +91,7 @@ struct PlaceRow: Codable, Equatable, Sendable, FetchableRecord, PersistableRecor
         kind = PlaceKind.place.rawValue
         estimatedCosts = "[]"
         category = ExpenseCategory.food.rawValue
+        locationManual = false
         apply(draft)
     }
 
@@ -114,17 +117,18 @@ struct PlaceRow: Codable, Equatable, Sendable, FetchableRecord, PersistableRecor
             "planned_start_time": plannedStartTime ?? NSNull(), "planned_duration_min": plannedDurationMin ?? NSNull(),
             "estimated_costs": (try? JSONSerialization.jsonObject(with: Data(estimatedCosts.utf8))) ?? [],
             "note": note ?? NSNull(), "url": url ?? NSNull(), "category": category, "address": address ?? NSNull(),
-            "location": location.map { ["lat": $0.lat, "lng": $0.lng] as [String: Any] } ?? NSNull(),
+            "location": location.map { ["lat": $0.lat, "lng": $0.lng, "manual": $0.manual] as [String: Any] } ?? NSNull(),
         ]
         out["id"] = id
         return out
     }
 
     var location: GeoPoint? {
-        get { lat.flatMap { lat in lng.map { GeoPoint(lat: lat, lng: $0) } } }
+        get { lat.flatMap { lat in lng.map { GeoPoint(lat: lat, lng: $0, manual: locationManual) } } }
         set {
             lat = newValue?.lat
             lng = newValue?.lng
+            locationManual = newValue?.manual ?? false
         }
     }
 
@@ -226,6 +230,7 @@ enum ItineraryLocal {
 
     static func removePlace(_ id: String, db: GRDB.Database) throws {
         try PlaceRow.deleteOne(db, key: id)
+        try db.execute(sql: "DELETE FROM place_locate_pending WHERE place_id = ?", arguments: [id])
         try VoteRow.filter(sql: "place_id = ?", arguments: [id]).deleteAll(db)
     }
 

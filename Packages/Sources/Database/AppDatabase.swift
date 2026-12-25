@@ -57,6 +57,7 @@ package final class AppDatabase: Sendable {
     private static let dataTables = [
         "trips", "trip_members", "trip_fx_rates", "pending_mutations", "sync_state", "trip_days", "places", "place_votes",
         "expenses", "expense_payers", "expense_splits", "settlements", "history_page", "chat_messages", "prep_items",
+        "place_locate_pending",
     ]
 
     private static var migrator: DatabaseMigrator {
@@ -302,6 +303,15 @@ package final class AppDatabase: Sendable {
                 BEGIN DELETE FROM prep_items WHERE trip_id = OLD.id; END;
                 -- Cursors taken before this table existed skipped prep items: pull every trip in full again.
                 DELETE FROM sync_state;
+                """)
+        }
+        migrator.registerMigration("v8_place_location_manual") { db in
+            // Trip map: hand-placed pins (`location.manual`) and addresses to look up once online (SCR-007).
+            // Pins stored before the flag may be hand-placed: keep them, like the server migration does.
+            try db.execute(sql: """
+                ALTER TABLE places ADD COLUMN location_manual INTEGER NOT NULL DEFAULT 0;
+                UPDATE places SET location_manual = 1 WHERE lat IS NOT NULL;
+                CREATE TABLE place_locate_pending (place_id TEXT NOT NULL PRIMARY KEY, address TEXT NOT NULL);
                 """)
         }
         return migrator
