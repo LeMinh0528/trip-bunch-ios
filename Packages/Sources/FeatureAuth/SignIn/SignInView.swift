@@ -113,6 +113,7 @@ struct SignInScreen: View {
                                     .contentShape(Circle())
                             }
                             .foregroundStyle(.white)
+                            .topBarButtonDisc()
                             .accessibilityLabel(tr("action_back"))
                             Spacer()
                         }

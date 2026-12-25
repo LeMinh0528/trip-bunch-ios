@@ -129,6 +129,17 @@ actor ItineraryStore: ItineraryRepository, TripDaysRepository {
         tripIds.forEach(sync.kick)
     }
 
+    func setLocation(_ id: PlaceID, _ location: GeoPoint?) async throws {
+        let tripId = try await database.writer.write { db -> String in
+            guard var row = try PlaceRow.fetchOne(db, key: id.rawValue) else { throw AppError(.notFound) }
+            let before = row.fields
+            row.location = location
+            try Self.write(row, before: before, db: db)
+            return row.tripId
+        }
+        sync.kick(tripId)
+    }
+
     func setVote(_ id: PlaceID, member: MemberID, isOn: Bool) async throws {
         let tripId = try await database.writer.write { db -> String in
             guard let row = try PlaceRow.fetchOne(db, key: id.rawValue) else { throw AppError(.notFound) }

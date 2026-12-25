@@ -60,10 +60,10 @@ struct ChatScreen: View {
         } else if state.showsError, let code = state.loadError {
             ErrorState(
                 title: tr("cht_err_load_title"), message: ErrorText.loadBody(AppError(code)), retryTitle: tr("cht_retry"),
-                illustration: code == .offline || code == .network ? .offline : .loadError
+                illustration: .chatError  // chat's own picture (bubble + retry + alert) for server and network alike
             ) { onIntent(.retry) }
         } else if state.messages.isEmpty {
-            EmptyState(illustration: Illustration(.emptyMembers), title: tr("cht_empty"), message: tr("cht_empty_body"))
+            EmptyState(illustration: Illustration(.emptyChat), title: tr("cht_empty"), message: tr("cht_empty_body"))
         } else {
             ChatMessageList(state: state, onIntent: onIntent)
         }

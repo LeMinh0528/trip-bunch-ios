@@ -13,6 +13,7 @@ final class PlaceFormViewModel: ObservableObject {
     private let observeItinerary: ObserveItineraryUseCase
     private let savePlace: SavePlaceUseCase
     private let deletePlace: DeletePlaceUseCase
+    private var geocodeTask: Task<Void, Never>?
 
     init(
         tripId: TripID, mode: PlaceFormMode, observeItinerary: ObserveItineraryUseCase, savePlace: SavePlaceUseCase,
@@ -60,6 +61,10 @@ final class PlaceFormViewModel: ObservableObject {
             state.note = place.note ?? ""
             state.url = place.url?.absoluteString ?? ""
             state.address = place.address ?? ""
+            state.location = place.location
+            // A stored pin may be hand-placed: never overwrite it from the address unasked.
+            state.isPinManual = place.location != nil
+            state.geoStatus = place.location != nil ? .found : .idle
             state.category = place.category
             state.startMinute = place.startMinute
             state.durationMinutes = place.kind == .place ? place.durationMinutes ?? 60 : nil
@@ -83,7 +88,22 @@ final class PlaceFormViewModel: ObservableObject {
         case .setName(let text): state.name = text
         case .setNote(let text): state.note = text
         case .setURL(let text): state.url = text
-        case .setAddress(let text): state.address = text
+        case .setAddress(let text): setAddress(text)
+        case .geocoded(let address, let point):
+            guard address == state.address, !state.isPinManual else { return }
+            state.location = point
+            state.geoStatus = point == nil ? .notFound : .found
+        case .relocate:
+            state.isPinManual = false
+            geocode(after: 0)
+        case .openPinPicker: state.isPinPickerOpen = true
+        case .closePinPicker: state.isPinPickerOpen = false
+        case .pickPin(let point):
+            geocodeTask?.cancel()
+            state.location = point
+            state.isPinManual = true
+            state.geoStatus = .found
+            state.isPinPickerOpen = false
         case .setCategory(let category):
             state.category = category
             state.isCategorySheetOpen = false
@@ -118,6 +138,33 @@ final class PlaceFormViewModel: ObservableObject {
         case .requestDelete: state.isConfirmingDelete = true
         case .cancelDelete: state.isConfirmingDelete = false
         case .confirmDelete: delete()
+        }
+    }
+
+    /// Clearing the address clears the pin; otherwise look it up 1 s after typing stops (unless the pin is manual).
+    private func setAddress(_ text: String) {
+        state.address = text
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            geocodeTask?.cancel()
+            state.location = nil
+            state.isPinManual = false
+            state.geoStatus = .idle
+        } else if !state.isPinManual {
+            geocode(after: 1)
+        }
+    }
+
+    private func geocode(after seconds: Double) {
+        geocodeTask?.cancel()
+        let address = state.address
+        guard !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        state.geoStatus = .searching
+        geocodeTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            let point = await Geocoding.locate(address)
+            guard !Task.isCancelled else { return }
+            self?.send(.geocoded(address: address, point))
         }
     }
 

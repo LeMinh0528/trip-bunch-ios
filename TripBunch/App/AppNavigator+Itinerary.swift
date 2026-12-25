@@ -14,7 +14,7 @@ extension AppNavigator {
         return ItineraryDependencies(
             observeItinerary: c.observeItinerary, savePlace: c.savePlace, deletePlace: c.deletePlace, movePlace: c.movePlace,
             scheduleWishlist: c.scheduleWishlistItems, toggleVote: c.togglePlaceVote, addDay: c.addTripDay,
-            connectivity: c.connectivity
+            setLocation: c.setPlaceLocation, connectivity: c.connectivity
         )
     }
 
@@ -22,7 +22,7 @@ extension AppNavigator {
         ItineraryNavigation(
             open: { route in
                 switch route {
-                case .addItem, .editItem: router.present(.itinerary(route))
+                case .addItem, .editItem, .map: router.present(.itinerary(route))
                 // ponytail: back to the trip's itinerary tab; the requested day is not preselected yet.
                 case .tab(let tripId, _): showTrip(tripId, tab: .itinerary, from: router)
                 case .place, .wishlist: router.push(.itinerary(route))

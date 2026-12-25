@@ -113,9 +113,6 @@ struct TripFormScreen: View {
     }
 
     @ViewBuilder private var fields: some View {
-        IconQuickRow(items: state.iconRow, selected: state.draft.icon, color: state.draft.color, onSelect: { onIntent(.iconSelected($0)) }) {
-            onIntent(.openSheet(.icon))
-        }
         FormField(
             tr("trf_field_title"), placeholder: tr("trf_title_placeholder"),
             text: Binding(get: { state.draft.title }, set: { onIntent(.titleChanged($0)) }), maxLength: 100
@@ -125,6 +122,10 @@ struct TripFormScreen: View {
             text: Binding(get: { state.draft.description }, set: { onIntent(.messageChanged($0)) }), maxLength: 2000,
             showsCounter: true
         )
+        // 2026-12-23: name and notes first, the icon row third.
+        IconQuickRow(items: state.iconRow, selected: state.draft.icon, color: state.draft.color, onSelect: { onIntent(.iconSelected($0)) }) {
+            onIntent(.openSheet(.icon))
+        }
         dates
         SelectField(
             tr("trf_field_currency"), value: currencyLabel, isLocked: state.currencyLocked
@@ -172,7 +173,8 @@ struct TripFormScreen: View {
             message: cleared ? tr("trf_clear_dates_body", ["count": count])
                 : tr("trf_shrink_body", ["count": count, "dropped": String(shrink?.droppedDays ?? 0)]),
             primary: .init(tr("action_save")) { onIntent(.confirmShrink) },
-            cancel: .init(tr("action_cancel")) { onIntent(.cancelShrink) }
+            cancel: .init(tr("action_cancel")) { onIntent(.cancelShrink) },
+            art: "dialog-shrink"  // calendar losing its last day, the pin flies to Muốn đi (2026-12-24)
         )
     }
 

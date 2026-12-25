@@ -63,7 +63,7 @@ final class PlaceDetailViewModel: ObservableObject {
             let useCase = toggleVote
             perform(what: place.name) { try await useCase(trip: trip, place: place, me: me) }
         case .openMap:
-            if let address = state.place?.address, let url = Self.mapsURL(address) { effects.send(.openURL(url, isMap: true)) }
+            if let place = state.place, let url = Self.mapsURL(place) { effects.send(.openURL(url, isMap: true)) }
         case .openLink:
             if let url = state.place?.url { effects.send(.openURL(url, isMap: false)) }
         case .openFailed(let map):
@@ -105,12 +105,20 @@ final class PlaceDetailViewModel: ObservableObject {
         }
     }
 
-    /// Apple Maps search by address (`maps://?q=`, SCR-006 §2).
-    static func mapsURL(_ address: String) -> URL? {
+    /// Apple Maps at the place's pin (`maps://?ll=&q=name`), else a search by address (`maps://?q=`, SCR-006 §2).
+    static func mapsURL(_ place: Place) -> URL? {
         var components = URLComponents()
         components.scheme = "maps"
         components.host = ""
-        components.queryItems = [URLQueryItem(name: "q", value: address)]
+        if let location = place.location {
+            components.queryItems = [
+                URLQueryItem(name: "ll", value: "\(location.lat),\(location.lng)"), URLQueryItem(name: "q", value: place.name),
+            ]
+        } else if let address = place.address {
+            components.queryItems = [URLQueryItem(name: "q", value: address)]
+        } else {
+            return nil
+        }
         return components.url
     }
 }

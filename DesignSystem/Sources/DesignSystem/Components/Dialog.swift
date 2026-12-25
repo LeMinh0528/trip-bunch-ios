@@ -51,7 +51,10 @@ public struct TripDialog {
         dismissesOnScrim: Bool = true, art: String? = nil
     ) {
         self.dismissesOnScrim = dismissesOnScrim
-        self.art = art
+        // Delete confirmations (danger + trash icon) get the trash-can header art instead of the small icon tile
+        // (2026-12-23: the tile read cheap next to the art dialogs); same look as "Bỏ … đang nhập?".
+        // "Kết thúc hành trình?" (flag icon, every entry point) gets the finish-flag header (2026-12-24).
+        self.art = art ?? (kind == .danger && icon == Icon.delete ? "dialog-discard" : icon == Icon.flag ? "dialog-end" : nil)
         self.kind = kind
         self.icon = icon
         self.title = title
@@ -237,15 +240,17 @@ private struct TripDialogModifier<Accessory: View>: ViewModifier {
     @State private var lastShown = LastShown()
 
     func body(content: Content) -> some View {
-        content.overCurrentContext(isPresented: $isPresented) {
-            let model = currentModel()
-            ZStack {
-                AppColor.scrimOverlay.ignoresSafeArea()
-                    .onTapGesture { if model.dismissesOnScrim { dismiss(runningCancelOf: model) } }
-                    .accessibilityHidden(true)
-                TripDialogCard(model, dismiss: { isPresented = false }, accessory: accessory)
-                    .padding(.horizontal, Tokens.Component.Dialog.margin)
-            }
+        // Scrim as the cover's backdrop: shown at once, no fade / scale (2026-12-24); only the card animates.
+        content.overCurrentContext(isPresented: $isPresented, backdrop: {
+            AppColor.scrimOverlay.ignoresSafeArea()
+                .onTapGesture {
+                    let model = currentModel()
+                    if model.dismissesOnScrim { dismiss(runningCancelOf: model) }
+                }
+                .accessibilityHidden(true)
+        }) {
+            TripDialogCard(currentModel(), dismiss: { isPresented = false }, accessory: accessory)
+                .padding(.horizontal, Tokens.Component.Dialog.margin)
         }
     }
 

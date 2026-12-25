@@ -15,6 +15,8 @@ public enum ItineraryRoute: Hashable, Sendable {
     case editItem(TripID, PlaceID)
     /// SCR-029. `targetDay` + `targetStartMinute` when opened from an empty timeline slot (pick exactly one).
     case wishlist(TripID, targetDay: DayID? = nil, targetStartMinute: Int? = nil)
+    /// SCR-038 trip map (iOS 17+), full screen. `day` opens on that day's filter.
+    case map(TripID, day: DayID? = nil)
 }
 
 /// What the itinerary screens read and write; built by the App from `AppContainer` (use cases are built there).
@@ -26,12 +28,13 @@ public struct ItineraryDependencies {
     let scheduleWishlist: ScheduleWishlistItemsUseCase
     let toggleVote: TogglePlaceVoteUseCase
     let addDay: AddTripDayUseCase
+    let setLocation: SetPlaceLocationUseCase
     let connectivity: any Connectivity
 
     public init(
         observeItinerary: ObserveItineraryUseCase, savePlace: SavePlaceUseCase, deletePlace: DeletePlaceUseCase,
         movePlace: MovePlaceUseCase, scheduleWishlist: ScheduleWishlistItemsUseCase, toggleVote: TogglePlaceVoteUseCase,
-        addDay: AddTripDayUseCase, connectivity: any Connectivity
+        addDay: AddTripDayUseCase, setLocation: SetPlaceLocationUseCase, connectivity: any Connectivity
     ) {
         self.observeItinerary = observeItinerary
         self.savePlace = savePlace
@@ -40,6 +43,7 @@ public struct ItineraryDependencies {
         self.scheduleWishlist = scheduleWishlist
         self.toggleVote = toggleVote
         self.addDay = addDay
+        self.setLocation = setLocation
         self.connectivity = connectivity
     }
 }
@@ -117,5 +121,14 @@ public func itineraryView(
             ),
             navigation: navigation
         )
+    case .map(let tripId, let day):
+        if #available(iOS 17, *) {
+            TripMapView(
+                viewModel: TripMapViewModel(
+                    tripId: tripId, initialDay: day, observeItinerary: d.observeItinerary, setLocation: d.setLocation
+                ),
+                navigation: navigation
+            )
+        }
     }
 }

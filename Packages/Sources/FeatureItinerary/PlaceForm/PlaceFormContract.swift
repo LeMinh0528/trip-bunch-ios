@@ -23,6 +23,9 @@ struct CostLineInput: Identifiable, Equatable {
 }
 
 struct PlaceFormUiState: Equatable {
+    /// Address → map pin on the device (SCR-007 "Toạ độ"): none yet, looking up, found / pinned, or no match.
+    enum GeoStatus: Equatable { case idle, searching, found, notFound }
+
     enum TimeSheet: Hashable, Identifiable {
         case start, duration
         var id: Self { self }
@@ -42,6 +45,11 @@ struct PlaceFormUiState: Equatable {
     var note = ""
     var url = ""
     var address = ""
+    var location: GeoPoint?
+    var geoStatus: GeoStatus = .idle
+    /// A dropped / adjusted pin: later address edits no longer move it ("Tìm lại theo địa chỉ" does).
+    var isPinManual = false
+    var isPinPickerOpen = false
     var category: ExpenseCategory = .food
     var startMinute: Int?
     var durationMinutes: Int?
@@ -87,6 +95,7 @@ struct PlaceFormUiState: Equatable {
             urlText: isBudgetItem ? "" : url,
             category: isBudgetItem ? .other : category,
             address: isBudgetItem ? "" : address,
+            location: isBudgetItem ? nil : location,
             dayId: target,
             startMinute: isBudgetItem ? nil : startMinute,
             durationMinutes: isBudgetItem ? nil : durationMinutes,
@@ -129,6 +138,12 @@ enum PlaceFormIntent {
     case setNote(String)
     case setURL(String)
     case setAddress(String)
+    /// Debounced geocode result for `address` (nil = no match / offline).
+    case geocoded(address: String, GeoPoint?)
+    case relocate
+    case openPinPicker
+    case closePinPicker
+    case pickPin(GeoPoint)
     case setCategory(ExpenseCategory)
     case openCategorySheet
     case closeCategorySheet

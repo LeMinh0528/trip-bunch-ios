@@ -57,6 +57,11 @@ public enum Icon {
     public static let clock = "clock"
     public static let hourglass = "hourglass"
     public static let map = "map"
+    /// Trip map (SCR-038): "Chỉ đường", "Vừa mọi điểm", "Chỉnh ghim" / "Đặt ghim", "Chưa có vị trí".
+    public static let directions = "arrow.triangle.turn.up.right.diamond"
+    public static let fitAll = "arrow.up.left.and.arrow.down.right"
+    public static let pinEdit = "mappin.and.ellipse"
+    public static let pinMissing = "mappin.slash"
     public static let heart = "heart"
     public static let heartFilled = "heart.fill"
     public static let grip = "line.3.horizontal"

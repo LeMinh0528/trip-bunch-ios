@@ -8,6 +8,8 @@ public enum SyncEntity: String, Sendable, Codable {
     case tripFavorite = "trip_favorite"
     /// Create only (CHAT.md §7.2).
     case chatMessage = "chat_message"
+    /// Chuẩn bị (SCR-036): create / fields / done / assignee / delete.
+    case prepItem = "prep_item"
 }
 
 public enum SyncOperation: String, Sendable, Codable {

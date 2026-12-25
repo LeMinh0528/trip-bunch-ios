@@ -18,13 +18,16 @@ public struct AppInfo: Sendable, Equatable {
     public let osVersion: String
     /// e.g. "iPhone".
     public let deviceModel: String
+    /// Numeric Apple ID: "Đánh giá" and the share text link to the App Store page.
+    public let appStoreID: String
 
-    public init(version: String, build: String, supportEmail: String, osVersion: String, deviceModel: String) {
+    public init(version: String, build: String, supportEmail: String, osVersion: String, deviceModel: String, appStoreID: String) {
         self.version = version
         self.build = build
         self.supportEmail = supportEmail
         self.osVersion = osVersion
         self.deviceModel = deviceModel
+        self.appStoreID = appStoreID
     }
 }
 

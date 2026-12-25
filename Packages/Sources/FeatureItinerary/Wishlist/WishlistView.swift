@@ -49,7 +49,7 @@ struct WishlistScreen: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     if state.isSelecting {
-                        TopBarIconButton(Icon.close, accessibilityLabel: tr("wsh_exit_selection")) { onIntent(.exitSelection) }
+                        TopBarIconButton(Icon.close, accessibilityLabel: tr("wsh_exit_selection"), inToolbar: true) { onIntent(.exitSelection) }
                     }
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {

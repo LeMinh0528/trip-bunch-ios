@@ -55,6 +55,8 @@ final class ItineraryViewModel: ObservableObject {
             state.selectedDayId = day
             state.viewMode = .day
         case .openWishlist: effects.send(.navigate(.wishlist(tripId)))
+        case .openMap:
+            effects.send(.navigate(.map(tripId, day: state.viewMode == .day ? state.selectedDay?.id : nil)))
         case .openPlace(let place):
             state.overflow = nil
             state.daySheet = nil

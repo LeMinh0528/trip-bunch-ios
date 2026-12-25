@@ -12,6 +12,8 @@ public protocol ItineraryRepository: Sendable {
     func movePlace(_ id: PlaceID, to dayId: DayID?, startMinute: Int?) async throws
     /// Bulk Wishlist → day, one transaction: timed items keep their start time, the rest go to "Chưa xếp giờ".
     func schedule(_ ids: [PlaceID], to dayId: DayID) async throws
+    /// A dropped pin on the trip map (nil clears it); one offline PATCH field `location`.
+    func setLocation(_ id: PlaceID, _ location: GeoPoint?) async throws
     func setVote(_ id: PlaceID, member: MemberID, isOn: Bool) async throws
     func addDay(_ tripId: TripID) async throws
 }

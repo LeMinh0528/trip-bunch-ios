@@ -9,14 +9,24 @@ extension View {
     func overCurrentContext<Overlay: View>(
         isPresented: Binding<Bool>, scales: Bool = true, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> Overlay
     ) -> some View {
-        modifier(OverCurrentContext(isPresented: isPresented, scales: scales, onDismiss: onDismiss, overlay: content))
+        overCurrentContext(isPresented: isPresented, scales: scales, onDismiss: onDismiss, backdrop: { EmptyView() }, content: content)
+    }
+
+    /// Same, with a `backdrop` (dialog scrim) drawn behind the content without any animation: it is there as soon as
+    /// the cover is, and goes with it; only `content` fades / scales.
+    func overCurrentContext<Backdrop: View, Overlay: View>(
+        isPresented: Binding<Bool>, scales: Bool = true, onDismiss: (() -> Void)? = nil,
+        @ViewBuilder backdrop: @escaping () -> Backdrop, @ViewBuilder content: @escaping () -> Overlay
+    ) -> some View {
+        modifier(OverCurrentContext(isPresented: isPresented, scales: scales, onDismiss: onDismiss, backdrop: backdrop, overlay: content))
     }
 }
 
-private struct OverCurrentContext<Overlay: View>: ViewModifier {
+private struct OverCurrentContext<Backdrop: View, Overlay: View>: ViewModifier {
     @Binding var isPresented: Bool
     let scales: Bool
     let onDismiss: (() -> Void)?
+    let backdrop: () -> Backdrop
     let overlay: () -> Overlay
     @State private var isCoverShown = false
     /// Closing: the content fades out (short3) before the cover goes away without its slide.
@@ -37,10 +47,13 @@ private struct OverCurrentContext<Overlay: View>: ViewModifier {
                 isCoverShown = value
                 if !value { isPresented = false }
             }), onDismiss: onDismiss) {
-                FadeIn(scales: scales, isClosing: isClosing, onClosed: {
-                    withoutAnimation { isCoverShown = false }
-                    isClosing = false
-                }, content: overlay)
+                ZStack {
+                    backdrop()
+                    FadeIn(scales: scales, isClosing: isClosing, onClosed: {
+                        withoutAnimation { isCoverShown = false }
+                        isClosing = false
+                    }, content: overlay)
+                }
                 .transparentPresentation()
             }
     }

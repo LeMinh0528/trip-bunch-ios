@@ -645,7 +645,7 @@ public enum Tokens {
             public enum FormTile {
                 public static let height: CGFloat = 30
                 public static let radius: CGFloat = 10
-                public static let glyph: CGFloat = 18
+                public static let glyph: CGFloat = 16
             }
             public enum Picker {
                 public static let size: CGFloat = 40

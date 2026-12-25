@@ -1,5 +1,4 @@
 {
-  "images" : [ { "filename" : "request-declined.svg", "idiom" : "universal" } ],
-  "info" : { "author" : "xcode", "version" : 1 },
-  "properties" : { "preserves-vector-representation" : true }
+  "images" : [ { "filename" : "request-declined@3x.png", "idiom" : "universal", "scale" : "3x" } ],
+  "info" : { "author" : "xcode", "version" : 1 }
 }

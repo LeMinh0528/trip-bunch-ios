@@ -33,6 +33,17 @@ public struct EstimatedCost: Sendable, Equatable, Hashable {
     }
 }
 
+/// A spot on the map (WGS84 degrees): geocoded from the address on the device, or a dropped pin (SCR-038).
+public struct GeoPoint: Sendable, Equatable, Hashable {
+    public var lat: Double
+    public var lng: Double
+
+    public init(lat: Double, lng: Double) {
+        self.lat = lat
+        self.lng = lng
+    }
+}
+
 /// A place in a day, a Wishlist item (`dayId == nil`) or a budget item (`kind == .budgetItem`).
 public struct Place: Identifiable, Sendable, Equatable {
     public let id: PlaceID
@@ -45,6 +56,8 @@ public struct Place: Identifiable, Sendable, Equatable {
     public var url: URL?
     public var category: ExpenseCategory
     public var address: String?
+    /// nil ⇒ not on the trip map yet ("Chưa có vị trí").
+    public var location: GeoPoint?
     public var kind: PlaceKind
     /// Minutes after midnight (trip timezone); nil ⇒ "Chưa xếp giờ".
     public var startMinute: Int?
@@ -59,8 +72,8 @@ public struct Place: Identifiable, Sendable, Equatable {
 
     public init(
         id: PlaceID, tripId: TripID, dayId: DayID?, position: Int, name: String, note: String? = nil, url: URL? = nil,
-        category: ExpenseCategory = .food, address: String? = nil, kind: PlaceKind = .place, startMinute: Int? = nil,
-        durationMinutes: Int? = nil, estimatedCosts: [EstimatedCost] = [], fromWishlist: Bool = false,
+        category: ExpenseCategory = .food, address: String? = nil, location: GeoPoint? = nil, kind: PlaceKind = .place,
+        startMinute: Int? = nil, durationMinutes: Int? = nil, estimatedCosts: [EstimatedCost] = [], fromWishlist: Bool = false,
         createdBy: MemberID, createdAt: Date, voterIds: [MemberID] = [], syncStatus: SyncStatus = .synced, version: Int = 1
     ) {
         self.id = id
@@ -72,6 +85,7 @@ public struct Place: Identifiable, Sendable, Equatable {
         self.url = url
         self.category = category
         self.address = address
+        self.location = location
         self.kind = kind
         self.startMinute = startMinute
         self.durationMinutes = durationMinutes
@@ -97,6 +111,7 @@ public struct PlaceDraft: Sendable, Equatable {
     public var urlText: String
     public var category: ExpenseCategory
     public var address: String
+    public var location: GeoPoint?
     /// nil ⇒ Wishlist.
     public var dayId: DayID?
     public var startMinute: Int?
@@ -105,8 +120,8 @@ public struct PlaceDraft: Sendable, Equatable {
 
     public init(
         kind: PlaceKind = .place, name: String = "", note: String = "", urlText: String = "",
-        category: ExpenseCategory = .food, address: String = "", dayId: DayID? = nil, startMinute: Int? = nil,
-        durationMinutes: Int? = nil, estimatedCosts: [EstimatedCost] = []
+        category: ExpenseCategory = .food, address: String = "", location: GeoPoint? = nil, dayId: DayID? = nil,
+        startMinute: Int? = nil, durationMinutes: Int? = nil, estimatedCosts: [EstimatedCost] = []
     ) {
         self.kind = kind
         self.name = name
@@ -114,6 +129,7 @@ public struct PlaceDraft: Sendable, Equatable {
         self.urlText = urlText
         self.category = category
         self.address = address
+        self.location = location
         self.dayId = dayId
         self.startMinute = startMinute
         self.durationMinutes = durationMinutes
@@ -123,7 +139,8 @@ public struct PlaceDraft: Sendable, Equatable {
     public init(editing place: Place) {
         self.init(
             kind: place.kind, name: place.name, note: place.note ?? "", urlText: place.url?.absoluteString ?? "",
-            category: place.category, address: place.address ?? "", dayId: place.dayId, startMinute: place.startMinute,
+            category: place.category, address: place.address ?? "", location: place.location, dayId: place.dayId,
+            startMinute: place.startMinute,
             durationMinutes: place.durationMinutes, estimatedCosts: place.estimatedCosts
         )
     }

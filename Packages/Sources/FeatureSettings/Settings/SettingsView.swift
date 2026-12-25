@@ -62,7 +62,7 @@ struct SettingsScreen: View {
                     if user.isGuest { GuestSignInCard { onIntent(.upgradeTapped) } }
                     GeneralSection(state: state, user: user, onIntent: onIntent)
                     AccountSection(state: state, onIntent: onIntent)
-                    SupportSection(email: state.supportEmail) { onIntent(.supportTapped) }
+                    SupportSection(state: state, onIntent: onIntent)
                     if !user.isGuest { SignOutSection(state: state, onIntent: onIntent) }
                     Text(tr("prf_app_version", ["version": state.appVersion, "build": state.buildNumber]))
                         .typeStyle(.bodySmall)
@@ -119,18 +119,37 @@ private struct GeneralSection: View {
     }
 }
 
+/// "Hỗ trợ & góp ý": rate (App Store review form), share (system sheet, its own Copy), contact support (mail).
 private struct SupportSection: View {
-    let email: String
-    let onTap: () -> Void
+    let state: SettingsUiState
+    let onIntent: (SettingsIntent) -> Void
 
     var body: some View {
         SectionHeader(tr("prf_section_support"))
         GroupedSection {
-            Button(action: onTap) {
-                ListRow(title: tr("prf_contact_support"), subtitle: email, leadingIcon: Icon.mail, leadingTile: true, showsChevron: true)
+            Button { onIntent(.rateTapped) } label: {
+                ListRow(title: tr("prf_rate_app"), subtitle: tr("prf_rate_app_body"), leadingIcon: Icon.star, leadingTile: true,
+                        showsChevron: true)
+            }
+            .buttonStyle(.plain)
+            RowDivider()
+            // Plain text, links last so chat apps keep both; ShareLink anchors the iPad popover to the row.
+            ShareLink(item: shareText, subject: Text(tr("prf_share_subject"))) {
+                ListRow(title: tr("prf_share_app"), subtitle: tr("prf_share_app_body"), leadingIcon: Icon.share, leadingTile: true,
+                        showsChevron: true)
+            }
+            .buttonStyle(.plain)
+            RowDivider()
+            Button { onIntent(.supportTapped) } label: {
+                ListRow(title: tr("prf_contact_support"), subtitle: state.supportEmail, leadingIcon: Icon.mail, leadingTile: true,
+                        showsChevron: true)
             }
             .buttonStyle(.plain)
         }
+    }
+
+    private var shareText: String {
+        tr("prf_share_message") + "\n\nApp Store: \(StoreLinks.appStore(state.appStoreID))\nGoogle Play: \(StoreLinks.googlePlay)"
     }
 }
 

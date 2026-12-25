@@ -199,6 +199,16 @@ public struct ScheduleWishlistItemsUseCase: Sendable {
     }
 }
 
+/// "Đặt ghim" on the trip map (SCR-038): same edit rule as the place form.
+public struct SetPlaceLocationUseCase: Sendable {
+    private let itinerary: any ItineraryRepository
+    public init(itinerary: any ItineraryRepository) { self.itinerary = itinerary }
+    public func callAsFunction(trip: Trip, place: Place, location: GeoPoint?) async throws {
+        guard ItineraryPermissions(trip: trip).canEdit(place, me: trip.myMemberId) else { throw AppError(.forbidden) }
+        try await itinerary.setLocation(place.id, location)
+    }
+}
+
 public struct TogglePlaceVoteUseCase: Sendable {
     private let itinerary: any ItineraryRepository
     public init(itinerary: any ItineraryRepository) { self.itinerary = itinerary }

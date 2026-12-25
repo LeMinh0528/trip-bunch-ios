@@ -100,14 +100,37 @@ extension View {
     /// Short fit-content sheet: keeps handle and swipe (CODING_RULES §7.3); M3 bottom sheet colour.
     /// No bottom padding of its own: the safe area already holds the home indicator, and a footer adds its 8
     /// (`sheet.paddingBottom` 28 is the wireframe's gesture area, it was added on top of the inset).
-    public func shortSheet() -> some View {
-        // Content from the top (under the handle), the sheet colour filling the whole detent — it used to sit
-        // centred on a white sheet.
-        padding(.top, Spacing.lg)
+    public func shortSheet() -> some View { modifier(FitContentSheet()) }
+}
+
+/// The detent is the content's own height (it was a fixed `.medium`: a few rows rose to mid-screen with blank below).
+/// Taller than ~85% of the screen (a long member list): large detent and the content's ScrollView scrolls.
+private struct FitContentSheet: ViewModifier {
+    @State private var height: CGFloat = 0
+    @State private var overflows = false
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.top, Spacing.lg)
+            .fixedSize(horizontal: false, vertical: !overflows)
+            .background {
+                GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { measured(proxy.size.height) }
+                        .onChange(of: proxy.size.height) { measured($0) }
+                }
+            }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(AppColor.surfaceContainerLow.ignoresSafeArea())
-            .presentationDetents([.medium])
+            .presentationDetents(overflows ? [.large] : [height > 0 ? .height(height) : .medium])
             .presentationDragIndicator(.visible)
+    }
+
+    // ponytail: overflow is sticky for the sheet's life; a list that shrinks back stays large.
+    private func measured(_ value: CGFloat) {
+        guard !overflows, value > 0 else { return }
+        let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 800
+        if value > screen * 0.85 { overflows = true } else { height = value }
     }
 }
 

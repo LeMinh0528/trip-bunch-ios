@@ -43,6 +43,8 @@ struct PlaceRow: Codable, Equatable, Sendable, FetchableRecord, PersistableRecor
     var note, url: String?
     var category: String
     var address: String?
+    /// `Place.location` flattened; both nil or both set.
+    var lat, lng: Double?
     var fromWishlist: Bool
     var createdByMemberId: String
     var createdAt, updatedAt: Date
@@ -63,6 +65,8 @@ struct PlaceRow: Codable, Equatable, Sendable, FetchableRecord, PersistableRecor
         url = p.url
         category = p.category.value1.rawValue
         address = p.address
+        lat = p.location?.value1.lat
+        lng = p.location?.value1.lng
         fromWishlist = p.fromWishlist
         createdByMemberId = p.createdByMemberId
         createdAt = p.createdAt
@@ -97,6 +101,7 @@ struct PlaceRow: Codable, Equatable, Sendable, FetchableRecord, PersistableRecor
         url = link.isEmpty ? nil : link
         category = draft.category.rawValue
         address = draft.address.isEmpty ? nil : draft.address
+        location = draft.location
         plannedStartTime = draft.startMinute.map(Clock.text)
         plannedDurationMin = draft.durationMinutes
         estimatedCosts = Cost.json(draft.estimatedCosts.map(Cost.init))
@@ -109,16 +114,25 @@ struct PlaceRow: Codable, Equatable, Sendable, FetchableRecord, PersistableRecor
             "planned_start_time": plannedStartTime ?? NSNull(), "planned_duration_min": plannedDurationMin ?? NSNull(),
             "estimated_costs": (try? JSONSerialization.jsonObject(with: Data(estimatedCosts.utf8))) ?? [],
             "note": note ?? NSNull(), "url": url ?? NSNull(), "category": category, "address": address ?? NSNull(),
+            "location": location.map { ["lat": $0.lat, "lng": $0.lng] as [String: Any] } ?? NSNull(),
         ]
         out["id"] = id
         return out
+    }
+
+    var location: GeoPoint? {
+        get { lat.flatMap { lat in lng.map { GeoPoint(lat: lat, lng: $0) } } }
+        set {
+            lat = newValue?.lat
+            lng = newValue?.lng
+        }
     }
 
     func domain(rank: Int, votes: [MemberID], status: SyncStatus) -> Place {
         Place(
             id: PlaceID(id), tripId: TripID(tripId), dayId: dayId.map { DayID($0) }, position: rank, name: name, note: note,
             url: url.flatMap(URL.init(string:)), category: ExpenseCategory(rawValue: category) ?? .other, address: address,
-            kind: PlaceKind(rawValue: kind) ?? .place, startMinute: plannedStartTime.flatMap(Clock.minutes),
+            location: location, kind: PlaceKind(rawValue: kind) ?? .place, startMinute: plannedStartTime.flatMap(Clock.minutes),
             durationMinutes: plannedDurationMin, estimatedCosts: Cost.parse(estimatedCosts).map(\.domain),
             fromWishlist: fromWishlist, createdBy: MemberID(createdByMemberId), createdAt: createdAt, voterIds: votes,
             syncStatus: status, version: version

@@ -56,7 +56,7 @@ package final class AppDatabase: Sendable {
     /// Tables `resetIfOwnerChanged` empties; later migrations append theirs.
     private static let dataTables = [
         "trips", "trip_members", "trip_fx_rates", "pending_mutations", "sync_state", "trip_days", "places", "place_votes",
-        "expenses", "expense_payers", "expense_splits", "settlements", "history_page", "chat_messages",
+        "expenses", "expense_payers", "expense_splits", "settlements", "history_page", "chat_messages", "prep_items",
     ]
 
     private static var migrator: DatabaseMigrator {
@@ -267,6 +267,40 @@ package final class AppDatabase: Sendable {
                 CREATE TRIGGER chat_messages_trip_archived AFTER UPDATE OF archived_at ON trips WHEN NEW.archived_at IS NOT NULL
                 BEGIN DELETE FROM chat_messages WHERE trip_id = NEW.id; END;
                 -- Local trips have no `chat_enabled` yet: pull every trip in full again.
+                DELETE FROM sync_state;
+                """)
+        }
+        migrator.registerMigration("v6_place_location") { db in
+            // Trip map (SCR-038): `Place.location` flattened to two columns, both null or both set.
+            try db.execute(sql: """
+                ALTER TABLE places ADD COLUMN lat REAL;
+                ALTER TABLE places ADD COLUMN lng REAL;
+                -- Local places have no location yet: pull every trip in full again.
+                DELETE FROM sync_state;
+                """)
+        }
+        migrator.registerMigration("v7_prep_items") { db in
+            // Thẻ Chuẩn bị (SCR-036): shared tasks / items of a trip, one assignee each. Rows go with their trip.
+            try db.execute(sql: """
+                CREATE TABLE prep_items (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    trip_id TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    note TEXT,
+                    assignee_member_id TEXT,
+                    due_date TEXT,
+                    done_at TEXT,
+                    done_by_member_id TEXT,
+                    created_by_member_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    version INTEGER NOT NULL
+                );
+                CREATE INDEX prep_items_trip_idx ON prep_items (trip_id, created_at);
+                CREATE TRIGGER prep_items_trip_deleted AFTER DELETE ON trips
+                BEGIN DELETE FROM prep_items WHERE trip_id = OLD.id; END;
+                -- Cursors taken before this table existed skipped prep items: pull every trip in full again.
                 DELETE FROM sync_state;
                 """)
         }

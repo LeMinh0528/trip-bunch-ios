@@ -55,6 +55,7 @@ struct TripDetailUiState: Equatable {
         case .placeVote: tr("syn_entity_place_vote")
         case .tripFavorite: tr("syn_entity_trip_favorite")
         case .chatMessage: tr("syn_entity_chat_message")
+        case .prepItem: tr("syn_entity_prep_item")
         }
         return tr("trd_sync_paused_items", ["n": String(sync.rejected.count), "entity": entity])
     }

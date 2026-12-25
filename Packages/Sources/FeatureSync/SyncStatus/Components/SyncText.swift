@@ -12,6 +12,7 @@ enum SyncText {
         case .placeVote: tr("syn_entity_place_vote")
         case .tripFavorite: tr("syn_entity_trip_favorite")
         case .chatMessage: tr("syn_entity_chat_message")
+        case .prepItem: tr("syn_entity_prep_item")
         }
     }
 
@@ -22,6 +23,7 @@ enum SyncText {
         case .placeVote: Icon.heart
         case .tripFavorite: Icon.star
         case .chatMessage: Icon.chat
+        case .prepItem: "checklist"
         }
     }
 

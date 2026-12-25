@@ -81,12 +81,11 @@ private struct WelcomeCarousel: View {
     var body: some View {
         let last = page == OnboardingUiState.pageCount - 1
         VStack(spacing: 0) {
-            TabView(selection: Binding(get: { page }, set: { onIntent(.pageChanged($0)) })) {
-                ForEach(welcomePages.indices, id: \.self) { index in
-                    WelcomePageView(index: index, frame: frame).tag(index)
-                }
+            // Own pager, not TabView(.page): on iOS 26 the paged TabView stopped following its selection (Tiếp tục
+            // moved the dots but not the page) and swipes no longer reported back (dots and button stuck).
+            WelcomePager(page: page, count: welcomePages.count, onPage: { onIntent(.pageChanged($0)) }) { index in
+                WelcomePageView(index: index, frame: frame)
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
             .ignoresSafeArea(edges: .top)
             OnboardingFooter {
                 PageDots(page: page, count: OnboardingUiState.pageCount)
@@ -103,6 +102,45 @@ private struct WelcomeCarousel: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Horizontal pager driven only by `page` (the ViewModel's): a sideways swipe reports the next / previous page,
+/// buttons change `page`; either way the content, dots and button follow the same value. Rubber band at the ends.
+private struct WelcomePager<Content: View>: View {
+    let page: Int
+    let count: Int
+    let onPage: (Int) -> Void
+    @ViewBuilder let content: (Int) -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @GestureState(resetTransaction: Transaction(animation: .easeOut(duration: 0.25))) private var drag: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            HStack(spacing: 0) {
+                ForEach(0..<count, id: \.self) { index in content(index).frame(width: width) }
+            }
+            .offset(x: -CGFloat(page) * width + drag)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: page)
+            .contentShape(Rectangle())
+            // Simultaneous: each page keeps its vertical ScrollView; only a mostly-horizontal drag pages.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 12)
+                    .updating($drag) { value, state, _ in
+                        let dx = value.translation.width
+                        guard abs(dx) > abs(value.translation.height) else { return }
+                        let atEdge = (page == 0 && dx > 0) || (page == count - 1 && dx < 0)
+                        state = atEdge ? dx / 3 : dx
+                    }
+                    .onEnded { value in
+                        let dx = value.predictedEndTranslation.width
+                        guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                        let target = dx < -width / 3 ? page + 1 : dx > width / 3 ? page - 1 : page
+                        if target != page, (0..<count).contains(target) { onPage(target) }
+                    }
+            )
         }
     }
 }

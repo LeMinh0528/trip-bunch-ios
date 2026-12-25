@@ -1,4 +1,5 @@
 import AppComposition
+import FeaturePrep
 import FeatureTrips
 import SwiftUI
 
@@ -20,6 +21,9 @@ extension AppNavigator {
             getJoinLink: c.getJoinLink, chat: c.chat,
             tabs: TripTabsContent(
                 itinerary: { tripId in view(.itinerary(.tab(tripId)), router: router) },
+                prep: { tripId in
+                    AnyView(prepView(tripId, dependencies: PrepDependencies(prep: c.prep, observeTripMembers: c.observeTripMembers)))
+                },
                 expenses: { tripId in view(.expense(.tab(tripId)), router: router) },
                 members: { tripId in view(.members(.tab(tripId)), router: router) },
                 chat: { tripId, exit in chat(tripId, exit: exit) }

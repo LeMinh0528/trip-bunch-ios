@@ -27,7 +27,7 @@ extension AppNavigator {
             switch item.entity {
             case .expense: router.present(.expense(.form(tripId, expenseId: ExpenseID(item.entityId), prefill: nil)), onDismiss: requeue)
             case .place: router.present(.itinerary(.editItem(tripId, PlaceID(item.entityId))), onDismiss: requeue)
-            case .placeVote, .tripFavorite, .chatMessage: break
+            case .placeVote, .tripFavorite, .chatMessage, .prepItem: break
             }
         })
     }

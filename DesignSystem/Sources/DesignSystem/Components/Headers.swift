@@ -132,19 +132,38 @@ public struct BandIconButton: View {
     public var body: some View { IconButton(icon, accessibilityLabel: accessibilityLabel, action: action) }
 }
 
-/// Leading icon button of a top app bar (close, back): 48pt, on-surface.
+/// Leading icon button of a top app bar (close, back): 48pt, on-surface, on a round glass disc (iOS 26+) like the
+/// system bar's back button, so custom headers (trip detail, sheets, onboarding) match the system ones.
+/// `inToolbar`: inside a navigation-bar toolbar item the system already draws the disc.
 public struct TopBarIconButton: View {
     private let icon: String
     private let accessibilityLabel: String
+    private let inToolbar: Bool
     private let action: () -> Void
 
-    public init(_ icon: String, accessibilityLabel: String, action: @escaping () -> Void) {
+    public init(_ icon: String, accessibilityLabel: String, inToolbar: Bool = false, action: @escaping () -> Void) {
         self.icon = icon
         self.accessibilityLabel = accessibilityLabel
+        self.inToolbar = inToolbar
         self.action = action
     }
 
-    public var body: some View { IconButton(icon, accessibilityLabel: accessibilityLabel, isLeading: true, action: action) }
+    public var body: some View {
+        let button = IconButton(icon, accessibilityLabel: accessibilityLabel, isLeading: true, action: action)
+        if inToolbar { button } else { button.topBarButtonDisc() }
+    }
+}
+
+extension View {
+    /// The round glass disc of a system bar button (44pt inside the 48pt target), iOS 26+; earlier systems draw bar
+    /// buttons bare, so nothing is added there.
+    @ViewBuilder public func topBarButtonDisc() -> some View {
+        if #available(iOS 26, *) {
+            glassEffect(.regular.interactive(), in: Circle().inset(by: (ComponentSize.iconButton - TouchTarget.minimum) / 2))
+        } else {
+            self
+        }
+    }
 }
 
 /// M3 primary tabs inside the header band (design-01): 15/500 labels, the active one 700 primary with a 3pt primary
@@ -186,8 +205,12 @@ public struct PrimaryTabs: View {
     }
 
     private func tabs(scrolls: Bool) -> some View {
-        ForEach(titles.indices, id: \.self) { index in
+        // 4 tabs (Lịch trình · Chuẩn bị · Chi phí · Thành viên): each as wide as its label at 14pt, the free width
+        // shared between them, so "Thành viên" + badge fits 375pt (design-01 wireframe.css, same on Android).
+        let compact = !scrolls && titles.count > 3
+        return ForEach(titles.indices, id: \.self) { index in
             let isOn = index == selection
+            if compact && index > 0 { Spacer(minLength: 0) }
             Button {
                 withAnimation(Motion.standard(reduceMotion: reduceMotion)) { selection = index }
             } label: {
@@ -195,7 +218,7 @@ public struct PrimaryTabs: View {
                     Spacer(minLength: 0)
                     HStack(spacing: Spacing.xs) {
                         Text(titles[index])
-                            .typeFace(isOn ? .figureMedium : .titleSmall, size: TypeStyle.titleSmall.size,
+                            .typeFace(isOn ? .figureMedium : .titleSmall, size: compact ? 14 : TypeStyle.titleSmall.size,
                                       lineHeight: TypeStyle.titleSmall.lineHeight)
                             .lineLimit(1)
                         if let count = badges[index], count > 0 { CountBadge(count) }
@@ -213,8 +236,8 @@ public struct PrimaryTabs: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, scrolls ? Spacing.md : Spacing.sm)
-                .frame(maxWidth: scrolls ? nil : .infinity, minHeight: ComponentSize.tab)
+                .padding(.horizontal, scrolls ? Spacing.md : compact ? 0 : Spacing.sm)
+                .frame(maxWidth: scrolls || compact ? nil : .infinity, minHeight: ComponentSize.tab)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -302,7 +325,7 @@ extension View {
         toolbar {
             // Same placement as the title so the X leads it (cancellationAction would sort after leading items).
             ToolbarItem(placement: .navigationBarLeading) {
-                TopBarIconButton(Icon.close, accessibilityLabel: tr("action_close"), action: action)
+                TopBarIconButton(Icon.close, accessibilityLabel: tr("action_close"), inToolbar: true, action: action)
             }
         }
     }
@@ -318,7 +341,7 @@ extension View {
         }, bottom: {
             BandSegmentedControl(options: ["Tất cả", "Yêu thích", "Đã lưu trữ"], selection: .constant(0))
         })
-        PrimaryTabs(["Lịch trình", "Chi phí", "Thành viên"], badges: [2: 2], selection: .constant(1))
+        PrimaryTabs(["Lịch trình", "Chuẩn bị", "Chi phí", "Thành viên"], badges: [3: 2], selection: .constant(2))
         ScreenBody { Card { Text("Nội dung trong khay") } }
     }
 }

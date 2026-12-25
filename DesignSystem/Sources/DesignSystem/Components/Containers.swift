@@ -133,7 +133,10 @@ public struct ScreenBody<Content: View>: View {
                     .padding(.top, Spacing.lg + headerGap)
                     .padding(.bottom, bottomPadding)
                     // Header mode: tall enough to collapse the header fully, even on a short tab (blank space below).
-                    .frame(minHeight: header.map { viewportHeight - headerGap + $0.distance }, alignment: .top)
+                    // The viewport grows as the header shrinks and the top padding already holds headerGap, so
+                    // viewport + distance always leaves `distance` to scroll (minus headerGap stopped at distance / 2,
+                    // and HeaderSnap sent it back open).
+                    .frame(minHeight: header.map { viewportHeight + $0.distance }, alignment: .top)
                     .background(alignment: .bottom) { Color.clear.frame(height: 1).id(Self.endID) }
                     .background(alignment: .top) {
                         if let header {

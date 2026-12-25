@@ -12,8 +12,8 @@ struct IconQuickRow: View {
     let onShowAll: () -> Void
 
     var body: some View {
-        // wireframe SCR-004: 9 equal columns (8 icons + grid), 30pt trip-icon tiles (radius 10, glyph 18) 4pt apart,
-        // all on the trip colour; selected = 2pt primary ring; the grid cell white with an outline. 44pt touch height.
+        // wireframe SCR-004: 9 equal columns (8 icons + grid) 4pt apart, square tiles as wide as a column (radius 10,
+        // glyph 16), all on the trip colour; selected = 2pt primary ring; the grid cell white with an outline.
         VStack(alignment: .leading, spacing: Spacing.xs) {
             FieldLabel(tr("trf_field_icon"))
             HStack(spacing: Spacing.xs) {
@@ -41,8 +41,8 @@ struct IconQuickRow: View {
         return image
             .font(.system(size: Tile.glyph))
             .foregroundStyle(ink)
-            .frame(maxWidth: .infinity)
-            .frame(height: Tile.height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .aspectRatio(1, contentMode: .fit)
             .background(fill, in: shape)
             .overlay {
                 if isSelected { shape.strokeBorder(AppColor.primary, lineWidth: 2) }

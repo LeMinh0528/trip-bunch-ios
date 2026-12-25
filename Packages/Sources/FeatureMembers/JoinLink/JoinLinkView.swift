@@ -17,7 +17,7 @@ struct JoinLinkView: View {
             // wireframe: back arrow (the route is a cover with no system back).
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    TopBarIconButton(Icon.back, accessibilityLabel: tr("action_back")) { navigation.close() }
+                    TopBarIconButton(Icon.back, accessibilityLabel: tr("action_back"), inToolbar: true) { navigation.close() }
                 }
             }
             .task { await viewModel.observe() }

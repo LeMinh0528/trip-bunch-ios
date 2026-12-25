@@ -65,7 +65,9 @@ struct TripSettingsScreen: View {
                 TripDialog(
                     kind: confirmKind, icon: confirmIcon, title: confirmTitle, message: confirmMessage.isEmpty ? nil : confirmMessage,
                     primary: .init(confirmButton, isDestructive: confirmKind == .danger) { onIntent(.confirm) },
-                    cancel: .init(tr("action_cancel")) { onIntent(.cancelConfirm) }
+                    cancel: .init(tr("action_cancel")) { onIntent(.cancelConfirm) },
+                    // Archive / unarchive: suitcase-of-photos header art instead of the small box tile (2026-12-24).
+                    art: state.confirm == .archive || state.confirm == .unarchive ? "dialog-archive" : nil
                 )
             } accessory: {
                 // Archive: amber warnings inside the dialog, balance only while a balance ≠ 0, chat only when on.

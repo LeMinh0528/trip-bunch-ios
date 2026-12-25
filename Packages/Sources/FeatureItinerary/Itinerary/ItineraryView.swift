@@ -32,6 +32,25 @@ struct ItineraryView: View {
     }
 }
 
+/// Round tonal button beside the view switch, same height as the segmented track.
+private struct MapEntryButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: Icon.map)
+                .font(.system(size: ComponentSize.iconSmall))
+                .foregroundStyle(AppColor.primary)
+                .frame(width: ComponentSize.segmented, height: ComponentSize.segmented)
+                .background(AppColor.segmentTrack, in: Circle())
+                .frame(minWidth: TouchTarget.minimum, minHeight: TouchTarget.minimum)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tr("iti_open_map"))
+    }
+}
+
 struct ItineraryScreen: View {
     let state: ItineraryUiState
     let onIntent: (ItineraryIntent) -> Void
@@ -100,11 +119,15 @@ struct ItineraryScreen: View {
         return ScreenBody(clearsFab: true, fillsViewport: emptyDay) {
             // No dates: no Theo ngày / Toàn chuyến switch, day strip or time axis (wireframe 04 "chưa có ngày").
             if state.hasDates {
-                SegmentedControl(
-                    options: [tr("iti_view_day"), tr("iti_view_trip")],
-                    selection: Binding(get: { state.viewMode.rawValue },
-                                       set: { onIntent(.selectMode(ItineraryViewMode(rawValue: $0) ?? .day)) })
-                )
+                HStack(spacing: Spacing.sm) {
+                    SegmentedControl(
+                        options: [tr("iti_view_day"), tr("iti_view_trip")],
+                        selection: Binding(get: { state.viewMode.rawValue },
+                                           set: { onIntent(.selectMode(ItineraryViewMode(rawValue: $0) ?? .day)) })
+                    )
+                    // SCR-038 needs the iOS 17 MapKit views.
+                    if #available(iOS 17, *) { MapEntryButton { onIntent(.openMap) } }
+                }
             }
             if state.viewMode == .trip || !state.hasDates {
                 BudgetLine(budget: overview.budget)

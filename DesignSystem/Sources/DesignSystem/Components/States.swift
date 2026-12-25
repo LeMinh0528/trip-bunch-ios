@@ -9,7 +9,7 @@ public struct Illustration: View {
         case emptyTrips = "empty-trips", emptyTripsScene = "empty-trips-scene", emptyFavoritesScene = "empty-favorites-scene"
         case emptyArchiveScene = "empty-archive-scene", emptyFavorites = "empty-favorites", emptyArchive = "empty-archive"
         case emptyItinerary = "empty-itinerary", emptyExpenses = "empty-expenses", emptyMembers = "empty-members"
-        case emptyNoDates = "empty-no-dates"
+        case emptyNoDates = "empty-no-dates", emptyChat = "empty-chat", chatError = "chat-error"
         /// SCR-005 "Chưa có ngày đi" card art, mint tile baked in: calendar + pencil (owner) / calendar + × (member).
         case noDatesOwner = "no-dates-owner", noDatesMember = "no-dates-member"
         case tripCreated = "trip-created", offline, loadError = "load-error", linkExpired = "link-expired"
@@ -26,6 +26,10 @@ public struct Illustration: View {
             case .statsEmptyExpensesMini, .statsEmptyTripsMini:
                 CGSize(width: Tokens.Component.EmptyCard.mini[0], height: Tokens.Component.EmptyCard.mini[1])
             case .noDatesOwner, .noDatesMember: CGSize(width: 44, height: 44)
+            // Wide designer scenes (2026-12-23/24: itinerary, wishlist, no dates, expenses, paste link, chat, camera denied, request declined, link expired, members, chat error): 588×348
+            // art, wider frame so it is not squeezed; 2026-12-24 ×1.14 (224×132, was 196×116) so it reads at a glance.
+            case .emptyItinerary, .emptyFavorites, .emptyNoDates, .emptyExpenses, .pasteLink, .emptyChat, .cameraDenied, .requestDeclined, .linkExpired, .emptyMembers, .chatError:
+                CGSize(width: 224, height: 132)
             case .emptyTripsScene:
                 CGSize(width: Tokens.Component.EmptyTrips.illustrationWidth, height: Tokens.Component.EmptyTrips.illustrationHeight)
             case .emptyFavoritesScene, .emptyArchiveScene:

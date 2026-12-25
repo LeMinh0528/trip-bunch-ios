@@ -163,7 +163,7 @@ public struct CategoryThumb: View {
 /// large text sizes.
 public struct TripIconBadge: View {
     public enum Size: Sendable {
-        /// Form tile (30, radius 10, glyph 18): invite sheet header, form quick row.
+        /// Small tile (30, radius 10, glyph 16): invite sheet header, QR screen.
         case small
         /// "Theo chuyến đi" rows (36 / 12 / 20).
         case row

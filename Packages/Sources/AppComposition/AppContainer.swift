@@ -10,6 +10,8 @@ import HistoryDomain
 import ItineraryData
 import ItineraryDomain
 import NetworkClient
+import PrepData
+import PrepDomain
 import SettlementData
 import SettlementDomain
 import Sync
@@ -46,6 +48,8 @@ public final class AppContainer {
     public let settlements: any SettlementRepository
     public let history: any HistoryRepository
     public let chat: any ChatRepository
+    /// Thẻ Chuẩn bị (SCR-036).
+    public let prep: any PrepRepository
 
     public init(environment: AppEnvironment) {
         self.environment = environment
@@ -61,7 +65,7 @@ public final class AppContainer {
         database = AppDatabase.openDefault()
         outbox = SyncEngine(database: database, api: api, handlers: [
             makeTripSyncHandler(), makeItinerarySyncHandler(), makeExpenseSyncHandler(), makeSettlementSyncHandler(),
-            makeChatSyncHandler(),
+            makeChatSyncHandler(), makePrepSyncHandler(),
         ])
         realtime = RealtimeClient(api: api, database: database, engine: outbox)
         let userData = makeUserData(api: api)
@@ -78,6 +82,7 @@ public final class AppContainer {
         settlements = makeSettlementRepository(api: api, database: database, sync: outbox)
         history = makeHistoryRepository(api: api, database: database)
         chat = makeChatRepository(api: api, database: database, sync: outbox)
+        prep = makePrepRepository(database: database, sync: outbox)
     }
 
     // MARK: Sync triggers (MOBILE §2.1 "Kích hoạt")
@@ -153,7 +158,8 @@ public final class AppContainer {
     public var buildNumber: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "" }
     public var osVersion: String { "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)" }
     public var deviceModel: String { UIDevice.current.model }
-    /// TODO(setup): real App Store id once the app record exists.
-    public let appStoreURL = URL(string: "itms-apps://apps.apple.com/app/id0000000000") ?? URL(fileURLWithPath: "/")
+    /// TODO(setup): real App Store id (App Store Connect → App Information → Apple ID) once the app record exists.
+    public let appStoreID = "0000000000"
+    public var appStoreURL: URL { URL(string: "itms-apps://apps.apple.com/app/id\(appStoreID)") ?? URL(fileURLWithPath: "/") }
     public let supportEmail = "capybanana.dev@gmail.com"
 }

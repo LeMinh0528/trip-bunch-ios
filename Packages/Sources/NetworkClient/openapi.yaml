@@ -48,6 +48,7 @@ tags:
   - name: settlements
   - name: history
   - name: chat
+  - name: prep
   - name: sync
 
 paths:
@@ -1432,6 +1433,132 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
 
+  # ───────────── Prep (SCR-036) ─────────────
+  /trips/{tripId}/prep-items:
+    parameters:
+      - $ref: '#/components/parameters/TripId'
+    post:
+      tags: [prep]
+      operationId: createPrepItem
+      summary: Thêm mục Chuẩn bị (mọi member đang hoạt động); ghi offline được
+      description: |
+        Idempotent theo `id` client (FR-SYNC-20): cùng `id` + cùng nội dung → `200` bản đã lưu; nội dung khác → `409 VERSION_CONFLICT`.
+        Participant chỉ gán được chính mình (`assignee_member_id`), người khác → `403 FORBIDDEN_ROLE`. Trip archived → `409 TRIP_LOCKED`.
+        Đã có 300 mục (gồm mục đã xong) → `422 VALIDATION_FAILED` (`trip`). `kind = item` bỏ qua `due_date`.
+        Gợi ý (Trưởng nhóm) = nhiều `POST` liên tiếp.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PrepItemCreate' }
+      responses:
+        '201':
+          description: Đã tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrepItem' }
+        '200':
+          description: Gửi lại cùng `id`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrepItem' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /prep-items/{itemId}:
+    parameters:
+      - $ref: '#/components/parameters/PrepItemId'
+    patch:
+      tags: [prep]
+      operationId: updatePrepItem
+      summary: Sửa tên / loại / ghi chú / hạn (mọi member); ghi sau thắng, không có `version`
+      description: Chỉ gửi field cần đổi; `null` để xoá `note` / `due_date`. Đổi sang `kind = item` thì `due_date` về null.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PrepItemUpdate' }
+      responses:
+        '200':
+          description: Mục sau khi sửa
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrepItem' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [prep]
+      operationId: deletePrepItem
+      summary: Xoá mục (soft delete) — người tạo hoặc Trưởng nhóm; idempotent
+      responses:
+        '204': { description: Đã xoá (hoặc đã xoá từ trước) }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /prep-items/{itemId}/done:
+    parameters:
+      - $ref: '#/components/parameters/PrepItemId'
+    put:
+      tags: [prep]
+      operationId: markPrepItemDone
+      summary: Đánh dấu xong (mọi member); idempotent, `done_at` = `X-Client-At`
+      parameters:
+        - $ref: '#/components/parameters/ClientAt'
+      responses:
+        '200':
+          description: Mục sau khi đánh dấu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrepItem' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [prep]
+      operationId: markPrepItemUndone
+      summary: Bỏ đánh dấu xong; idempotent
+      responses:
+        '200':
+          description: Mục sau khi bỏ đánh dấu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrepItem' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /prep-items/{itemId}/assignee:
+    parameters:
+      - $ref: '#/components/parameters/PrepItemId'
+    put:
+      tags: [prep]
+      operationId: setPrepItemAssignee
+      summary: Nhận / bỏ nhận / giao mục
+      description: |
+        Trưởng nhóm: giao cho bất kỳ member đang hoạt động (kể cả placeholder) hoặc `null`.
+        Participant: `member_id` = chính mình khi mục chưa ai nhận (hoặc người nhận đã rời trip); đã có người khác nhận →
+        `409 VERSION_CONFLICT` kèm `details.current` (app báo "{tên} đã nhận mục này"). `null` chỉ cho mục mình đang nhận; khác → `403 FORBIDDEN_ROLE`.
+        Gửi đúng giá trị hiện tại → `200`, không đổi gì.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PrepAssignee' }
+      responses:
+        '200':
+          description: Mục sau khi đổi người nhận
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PrepItem' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   # ───────────── Sync ─────────────
   /trips/{tripId}/changes:
     parameters:
@@ -1528,6 +1655,11 @@ components:
       schema: { $ref: '#/components/schemas/Uuid' }
     PlaceId:
       name: placeId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    PrepItemId:
+      name: itemId
       in: path
       required: true
       schema: { $ref: '#/components/schemas/Uuid' }
@@ -2019,6 +2151,7 @@ components:
         url: { type: string, format: uri, maxLength: 2000, nullable: true, description: http / https }
         category: { allOf: [{ $ref: '#/components/schemas/ExpenseCategory' }], description: 'Bắt buộc (FR-MAP-04); `budget_item` luôn `other`' }
         address: { type: string, maxLength: 200, nullable: true }
+        location: { allOf: [{ $ref: '#/components/schemas/LatLng' }], nullable: true, description: 'Vị trí trên bản đồ (FR-MAP-30, đề xuất 2026-12-23): app tìm từ `address` trên máy hoặc người dùng đặt ghim; null = chưa có' }
         from_wishlist: { type: boolean }
         created_by_member_id: { $ref: '#/components/schemas/Uuid' }
         created_at: { type: string, format: date-time }
@@ -2046,6 +2179,7 @@ components:
         url: { type: string, format: uri, maxLength: 2000 }
         category: { allOf: [{ $ref: '#/components/schemas/ExpenseCategory' }], default: food }
         address: { type: string, maxLength: 200 }
+        location: { $ref: '#/components/schemas/LatLng' }
     PlaceUpdate:
       description: Chỉ gửi trường cần đổi (BR-MAP-02); `null` để xoá trường tuỳ chọn hoặc đưa về Wishlist (`day_id`).
       type: object
@@ -2067,6 +2201,13 @@ components:
         url: { type: string, format: uri, maxLength: 2000, nullable: true }
         category: { $ref: '#/components/schemas/ExpenseCategory' }
         address: { type: string, maxLength: 200, nullable: true }
+        location: { allOf: [{ $ref: '#/components/schemas/LatLng' }], nullable: true, description: 'Một field (BR-MAP-02): lat và lng luôn đổi cùng nhau; `null` để bỏ vị trí' }
+    LatLng:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: { type: number, format: double, minimum: -90, maximum: 90 }
+        lng: { type: number, format: double, minimum: -180, maximum: 180 }
     PlaceVotes:
       description: 'Mọi lượt "Muốn đi" của một place (FR-MAP-11); client thay toàn bộ lượt của place khi nhận. `votes` sắp theo `created_at` giảm dần (người bấm gần nhất trước, SCR-029 FR-12); `member_ids` giữ để tương thích, cùng thứ tự với `votes`'
       type: object
@@ -2557,7 +2698,7 @@ components:
     # ── History ──
     HistoryCategory:
       type: string
-      enum: [expense, settlement, trip, member, itinerary, wishlist]
+      enum: [expense, settlement, trip, member, itinerary, wishlist, prep]
     HistoryEntry:
       description: 'Dữ liệu có cấu trúc, không có câu chữ; app dựng câu theo `type` + `data` (BR-HIS-01). `actor_member_id` null = "Hệ thống".'
       type: object
@@ -2617,17 +2758,64 @@ components:
         created_at: { type: string, format: date-time, description: 'Server gán, dùng để sắp xếp' }
         version: { type: integer }
 
+    PrepItemKind:
+      type: string
+      enum: [task, item]
+      description: '`task` = Việc cần làm (có hạn tuỳ chọn), `item` = Đồ mang chung'
+    PrepItem:
+      description: 'Mục của thẻ Chuẩn bị (SCR-036). `assignee_member_id` null = chưa ai nhận (cả khi người nhận đã rời trip).'
+      type: object
+      required: [id, trip_id, kind, title, created_by_member_id, created_at, updated_at, version]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        trip_id: { $ref: '#/components/schemas/Uuid' }
+        kind: { $ref: '#/components/schemas/PrepItemKind' }
+        title: { type: string, minLength: 1, maxLength: 80 }
+        note: { type: string, maxLength: 300, nullable: true }
+        assignee_member_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true }
+        due_date: { type: string, format: date, nullable: true, description: 'Chỉ `task`; ngày theo timezone trip' }
+        done_at: { type: string, format: date-time, nullable: true }
+        done_by_member_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true }
+        created_by_member_id: { $ref: '#/components/schemas/Uuid' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        deleted_at: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+    PrepItemCreate:
+      type: object
+      required: [id, title]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        kind: { allOf: [{ $ref: '#/components/schemas/PrepItemKind' }], default: task }
+        title: { type: string, minLength: 1, maxLength: 80 }
+        note: { type: string, maxLength: 300 }
+        assignee_member_id: { $ref: '#/components/schemas/Uuid' }
+        due_date: { type: string, format: date }
+    PrepItemUpdate:
+      description: Chỉ gửi trường cần đổi; `null` để xoá `note` / `due_date`.
+      type: object
+      properties:
+        kind: { $ref: '#/components/schemas/PrepItemKind' }
+        title: { type: string, minLength: 1, maxLength: 80 }
+        note: { type: string, maxLength: 300, nullable: true }
+        due_date: { type: string, format: date, nullable: true }
+    PrepAssignee:
+      type: object
+      required: [member_id]
+      properties:
+        member_id: { allOf: [{ $ref: '#/components/schemas/Uuid' }], nullable: true, description: 'null = bỏ nhận' }
+
     # ── Sync ──
     ChangeEntity:
       description: Tên bảng trong `change_log` (Backend §4.2)
       type: string
-      enum: [trips, trip_members, trip_fx_rates, trip_days, places, place_votes, expenses, settlements, chat_messages]
+      enum: [trips, trip_members, trip_fx_rates, trip_days, places, place_votes, expenses, settlements, chat_messages, prep_items]
     ChangeItem:
       description: |
         Một mục delta pull; realtime dùng cùng dạng kèm `type` (`RealtimeMessage`). `data` là bản mới nhất theo `entity`:
         `trips` → Trip (theo người xem), `trip_members` → Member, `trip_fx_rates` → TripFxRates (cả bảng, `id` = trip_id),
         `trip_days` → TripDay, `places` → Place, `place_votes` → PlaceVotes (mọi lượt của place, `id` = place_id),
-        `expenses` → Expense, `settlements` → Settlement, `chat_messages` → ChatMessage (chỉ khi có `since`; tải toàn trip không gồm). `op = delete` → `data` null.
+        `expenses` → Expense, `settlements` → Settlement, `prep_items` → PrepItem, `chat_messages` → ChatMessage (chỉ khi có `since`; tải toàn trip không gồm). `op = delete` → `data` null.
         Client bỏ qua nếu `version` ≤ version local, trừ ngoại lệ ở Local Data Model §2 (`version` null → thay toàn bộ).
       type: object
       required: [seq, entity, op, id]
@@ -2648,6 +2836,7 @@ components:
             - $ref: '#/components/schemas/PlaceVotes'
             - $ref: '#/components/schemas/Expense'
             - $ref: '#/components/schemas/Settlement'
+            - $ref: '#/components/schemas/PrepItem'
             - $ref: '#/components/schemas/ChatMessage'
     ChangePage:
       type: object
@@ -2660,7 +2849,7 @@ components:
         has_more: { type: boolean }
     RealtimeMessage:
       description: |
-        Tin server gửi qua `WSS /v1/ws` (Backend Contracts §9.6). `type` vd `expense.upserted`, `settlement.updated`, `chat.upserted` (tin chat mới).
+        Tin server gửi qua `WSS /v1/ws` (Backend Contracts §9.6). `type` vd `expense.upserted`, `settlement.updated`, `prep_item.upserted` / `prep_item.deleted`, `chat.upserted` (tin chat mới).
         `join_request.changed` không qua `change_log`: `seq`, `entity`, `version`, `data` null, chỉ gửi tới Owner — app tải lại danh sách chờ duyệt.
       type: object
       required: [type, op, id]
@@ -2684,6 +2873,7 @@ components:
             - $ref: '#/components/schemas/PlaceVotes'
             - $ref: '#/components/schemas/Expense'
             - $ref: '#/components/schemas/Settlement'
+            - $ref: '#/components/schemas/PrepItem'
             - $ref: '#/components/schemas/ChatMessage'
     RealtimeSubscribe:
       description: Tin app gửi qua WebSocket sau khi mở trip; server kiểm tra membership (FR-SYNC-23). Gửi `unsubscribe` khi đóng trip.

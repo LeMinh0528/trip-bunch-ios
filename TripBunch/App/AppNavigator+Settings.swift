@@ -17,7 +17,7 @@ extension AppNavigator {
             setTheme: c.setTheme,
             appInfo: AppInfo(
                 version: c.appVersion, build: c.buildNumber, supportEmail: c.supportEmail, osVersion: c.osVersion,
-                deviceModel: c.deviceModel
+                deviceModel: c.deviceModel, appStoreID: c.appStoreID
             )
         )
     }

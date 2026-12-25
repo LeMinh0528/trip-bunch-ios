@@ -40,6 +40,7 @@ struct HistoryView: View {
         case .member: navigation.openMembers(entry.tripId)
         case .itinerary, .wishlist: if let id = entry.targetId { navigation.openPlace(entry.tripId, id) }
         case .trip: break // SRS SCR-020 open question: no target for trip rows.
+        case .prep: break // prep rows have no screen of their own (SCR-036 is a tab)
         }
     }
 }

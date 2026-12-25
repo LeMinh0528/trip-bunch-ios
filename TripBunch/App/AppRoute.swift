@@ -22,7 +22,7 @@ enum AppRoute: Hashable {
     /// How a route is shown when presented: forms and pickers as full-height sheets, camera/QR full screen.
     var presentation: ModalItem.Style {
         switch self {
-        case .members(.scan), .members(.pasteLink), .members(.join): .cover
+        case .members(.scan), .members(.pasteLink), .members(.join), .itinerary(.map): .cover
         default: .sheet
         }
     }

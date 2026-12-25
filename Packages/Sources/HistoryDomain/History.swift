@@ -3,7 +3,7 @@ import Foundation
 import TripDomain
 
 public enum HistoryCategory: String, Sendable, CaseIterable {
-    case expense, settlement, trip, member, itinerary, wishlist
+    case expense, settlement, trip, member, itinerary, wishlist, prep
 }
 
 /// One `history_entries` row mapped for SCR-020 (BACKEND_CONTRACTS §12.6.1): `type` is the sentence key suffix

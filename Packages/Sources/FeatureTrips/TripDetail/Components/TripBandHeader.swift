@@ -82,7 +82,7 @@ struct TripBandHeader: View {
             }
             PrimaryTabs(
                 TripTab.allCases.map(title),
-                badges: [2: state.pendingJoinCount],
+                badges: [TripTab.allCases.firstIndex(of: .members) ?? 0: state.pendingJoinCount],
                 selection: Binding(
                     get: { TripTab.allCases.firstIndex(of: state.selectedTab) ?? 0 },
                     set: {
@@ -104,6 +104,7 @@ struct TripBandHeader: View {
     private func title(_ tab: TripTab) -> String {
         switch tab {
         case .itinerary: tr("iti_tab_title")
+        case .prep: tr("prp_tab")
         case .expenses: tr("trd_tab_expenses")
         case .members: tr("mem_title")
         }

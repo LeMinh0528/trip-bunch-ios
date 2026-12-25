@@ -27,8 +27,9 @@ public enum TripFormMode: Hashable, Sendable {
     case edit(TripID)
 }
 
+/// Tab order on the strip (2026-12-25: Chuẩn bị second, SCR-036).
 public enum TripTab: Hashable, Sendable, CaseIterable {
-    case itinerary, expenses, members
+    case itinerary, prep, expenses, members
 }
 
 /// Ways out of the chat room that SCR-028 handles (TRD-07, SCR-019 CHT-10 / CHT-13 / CHT-14).
@@ -42,21 +43,24 @@ public enum TripChatExit: Sendable {
     case closedRemotely
 }
 
-/// Bodies of the three trip tabs and the chat room (SCR-019), provided by FeatureItinerary / FeatureExpense /
-/// FeatureMembers / FeatureChat via the App.
+/// Bodies of the four trip tabs and the chat room (SCR-019), provided by FeatureItinerary / FeaturePrep /
+/// FeatureExpense / FeatureMembers / FeatureChat via the App.
 public struct TripTabsContent {
     public let itinerary: @MainActor (TripID) -> AnyView
+    public let prep: @MainActor (TripID) -> AnyView
     public let expenses: @MainActor (TripID) -> AnyView
     public let members: @MainActor (TripID) -> AnyView
     public let chat: @MainActor (TripID, _ exit: @escaping @MainActor (TripChatExit) -> Void) -> AnyView
 
     public init(
         itinerary: @escaping @MainActor (TripID) -> AnyView,
+        prep: @escaping @MainActor (TripID) -> AnyView,
         expenses: @escaping @MainActor (TripID) -> AnyView,
         members: @escaping @MainActor (TripID) -> AnyView,
         chat: @escaping @MainActor (TripID, _ exit: @escaping @MainActor (TripChatExit) -> Void) -> AnyView
     ) {
         self.itinerary = itinerary
+        self.prep = prep
         self.expenses = expenses
         self.members = members
         self.chat = chat

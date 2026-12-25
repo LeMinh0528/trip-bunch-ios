@@ -52,6 +52,7 @@
 		B10000000000000000000011 /* FeatureSettings in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000011 /* FeatureSettings */; };
 		B10000000000000000000012 /* FeatureSync in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000012 /* FeatureSync */; };
 		B10000000000000000000021 /* FeatureChat in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000021 /* FeatureChat */; };
+		B10000000000000000000022 /* FeaturePrep in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000022 /* FeaturePrep */; };
 		B10000000000000000000020 /* Fixtures in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000020 /* Fixtures */; };
 		B10000000000000000000013 /* FeatureUpdate in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000013 /* FeatureUpdate */; };
 		B10000000000000000000014 /* DesignSystem in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000014 /* DesignSystem */; };
@@ -142,6 +143,7 @@
 				B10000000000000000000011 /* FeatureSettings in Frameworks */,
 				B10000000000000000000012 /* FeatureSync in Frameworks */,
 				B10000000000000000000021 /* FeatureChat in Frameworks */,
+				B10000000000000000000022 /* FeaturePrep in Frameworks */,
 				B10000000000000000000013 /* FeatureUpdate in Frameworks */,
 				B10000000000000000000020 /* Fixtures in Frameworks */,
 				B10000000000000000000014 /* DesignSystem in Frameworks */,
@@ -320,6 +322,7 @@
 				B20000000000000000000011 /* FeatureSettings */,
 				B20000000000000000000012 /* FeatureSync */,
 				B20000000000000000000021 /* FeatureChat */,
+				B20000000000000000000022 /* FeaturePrep */,
 				B20000000000000000000013 /* FeatureUpdate */,
 				B20000000000000000000020 /* Fixtures */,
 				B20000000000000000000014 /* DesignSystem */,
@@ -835,6 +838,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
 			productName = FeatureChat;
+		};
+		B20000000000000000000022 /* FeaturePrep */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = C10000000000000000000001 /* XCLocalSwiftPackageReference "Packages" */;
+			productName = FeaturePrep;
 		};
 		B20000000000000000000013 /* FeatureUpdate */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -41,7 +41,8 @@ final class SettingsViewModel: ObservableObject {
         self.requestExport = requestExport
         self.setTheme = setTheme
         self.appInfo = appInfo
-        state = SettingsUiState(appVersion: appInfo.version, buildNumber: appInfo.build, supportEmail: appInfo.supportEmail)
+        state = SettingsUiState(appVersion: appInfo.version, buildNumber: appInfo.build, supportEmail: appInfo.supportEmail,
+                                 appStoreID: appInfo.appStoreID)
     }
 
     func observe() async {
@@ -114,6 +115,7 @@ final class SettingsViewModel: ObservableObject {
         case .guestDeleteConfirmed: deleteGuest()
         case .upgradeTapped: effects.send(.openUpgrade)
         case .supportTapped: composeSupportMail()
+        case .rateTapped: if let url = state.reviewURL { effects.send(.openURL(url)) }
         }
     }
 

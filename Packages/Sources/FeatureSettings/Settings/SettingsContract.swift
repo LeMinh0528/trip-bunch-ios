@@ -12,6 +12,7 @@ struct SettingsUiState: Equatable {
     var appVersion = ""
     var buildNumber = ""
     var supportEmail = ""
+    var appStoreID = ""
     /// Operation in flight (disables the matching rows, no double submit).
     var busy: Busy?
 
@@ -42,6 +43,8 @@ struct SettingsUiState: Equatable {
     }
 
     var isGuest: Bool { user?.isGuest ?? false }
+    /// Apple's link for a manual "write a review" button (`requestReview` may show nothing).
+    var reviewURL: URL? { URL(string: "\(StoreLinks.appStore(appStoreID))?action=write-review") }
     /// "Thường dùng" of the default-currency picker.
     /// ponytail: Settings has no trip list; trips' base currencies join "Thường dùng" when it gets one.
     var frequentCurrencies: [CurrencyCode] { CoreModel.frequentCurrencies(default: user?.defaultCurrency, tripCurrencies: []) }
@@ -73,6 +76,13 @@ enum SettingsIntent: Sendable {
     case dismissGuestDelete
     case upgradeTapped
     case supportTapped
+    case rateTapped
+}
+
+/// Store pages for "Đánh giá" and the share text (Android: same links in SettingsRoute.kt).
+enum StoreLinks {
+    static func appStore(_ id: String) -> String { "https://apps.apple.com/app/id\(id)" }
+    static let googlePlay = "https://play.google.com/store/apps/details?id=com.capybanana.tripbunch"
 }
 
 enum SettingsUiEffect: Sendable {

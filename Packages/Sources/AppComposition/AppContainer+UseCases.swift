@@ -62,6 +62,7 @@ extension AppContainer {
     public var movePlace: MovePlaceUseCase { MovePlaceUseCase(itinerary: itinerary) }
     public var scheduleWishlistItems: ScheduleWishlistItemsUseCase { ScheduleWishlistItemsUseCase(itinerary: itinerary) }
     public var togglePlaceVote: TogglePlaceVoteUseCase { TogglePlaceVoteUseCase(itinerary: itinerary) }
+    public var setPlaceLocation: SetPlaceLocationUseCase { SetPlaceLocationUseCase(itinerary: itinerary) }
     public var addTripDay: AddTripDayUseCase { AddTripDayUseCase(itinerary: itinerary) }
 
     // MARK: Expense

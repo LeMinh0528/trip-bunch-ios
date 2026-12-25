@@ -54,6 +54,8 @@ enum ItineraryIntent {
     case selectMode(ItineraryViewMode)
     case selectDay(DayID)
     case openWishlist
+    /// Map button beside the view switch → SCR-038 (By-day mode opens on the day being viewed).
+    case openMap
     case openPlace(PlaceID)
     case openDayBudget
     /// FAB "+ Thêm" (no dates: dayId nil → Muốn đi).

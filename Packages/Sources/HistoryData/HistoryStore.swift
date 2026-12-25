@@ -31,7 +31,7 @@ struct HistoryPageRow: Codable, Equatable, Sendable, FetchableRecord, Persistabl
     /// nil = a `type` without a sentence key in the app: the row is skipped (BACKEND_CONTRACTS §12.6.1).
     func domain(_ context: HistoryContext) -> HistoryEntry? {
         guard let object = (try? JSONSerialization.jsonObject(with: Data(data.utf8))) as? [String: Any],
-              let sentence = HistoryText.sentence(type, object, context) else { return nil }
+              let sentence = HistoryText.sentence(type, object, context, actor: actorMemberId) else { return nil }
         let category = HistoryCategory(rawValue: category) ?? .trip
         return HistoryEntry(
             id: HistoryEventID(eventId), tripId: TripID(tripId), category: category, type: sentence.type,
@@ -69,7 +69,7 @@ enum HistoryText {
         var dates: [String: LocalDate] = [:]
     }
 
-    static func sentence(_ type: String, _ data: [String: Any], _ context: HistoryContext) -> Sentence? {
+    static func sentence(_ type: String, _ data: [String: Any], _ context: HistoryContext, actor: String? = nil) -> Sentence? {
         // Every `*_member_id` → `<x>` = that member's current name (BR-HIS-01); `member_id` → `member`.
         var names: [String: String] = [:]
         for (key, value) in data where key.hasSuffix("member_id") {
@@ -129,6 +129,16 @@ enum HistoryText {
         case "wishlist.added": return place("wishlist_added", day: nil)
         case "wishlist.scheduled": return place("wishlist_scheduled", day: "to_day_id")
         case "wishlist.unscheduled": return place("wishlist_unscheduled", day: "from_day_id")
+        // Chuẩn bị (SCR-036): assigned to oneself = "đã nhận", null = "đã bỏ nhận", someone else = "đã giao … cho …".
+        case "prep.created": return Sentence(type: "prep_created", values: ["title": text("title")])
+        case "prep.assigned":
+            let to = data["assignee_member_id"] as? String
+            if to == nil { return Sentence(type: "prep_unassigned", values: ["title": text("title")]) }
+            if to == actor { return Sentence(type: "prep_claimed", values: ["title": text("title")]) }
+            return Sentence(type: "prep_assigned", values: ["title": text("title"), "member": names["assignee"] ?? ""])
+        case "prep.done": return Sentence(type: "prep_done", values: ["title": text("title")])
+        case "prep.undone": return Sentence(type: "prep_undone", values: ["title": text("title")])
+        case "prep.deleted": return Sentence(type: "prep_deleted", values: ["title": text("title")])
         default: return nil // no sentence in the app yet: skipped, never crashes
         }
     }

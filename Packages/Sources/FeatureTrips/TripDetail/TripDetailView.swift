@@ -24,6 +24,7 @@ struct TripDetailView: View {
         TripDetailScreen(state: viewModel.state, onIntent: viewModel.send) { tab in
             switch tab {
             case .itinerary: tabs.itinerary(viewModel.state.tripId)
+            case .prep: tabs.prep(viewModel.state.tripId)
             case .expenses: tabs.expenses(viewModel.state.tripId)
             case .members: tabs.members(viewModel.state.tripId)
             }
@@ -108,10 +109,11 @@ struct TripDetailScreen<TabContent: View>: View {
                 // Dialogs are state-driven: each button (and the scrim = Huỷ) sends its intent; the ViewModel closes it.
                 .tripDialog(isPresented: Binding(get: { state.isCreatedDialogVisible }, set: { _ in })) {
                     TripDialog(
-                        kind: .success, icon: trip.icon.symbol, title: tr("trf_created_title"), message: tr("trf_created_body"),
+                        title: tr("trf_created_title"), message: tr("trf_created_body"),
                         primary: .init(tr("inv_share"), icon: Icon.share) { onIntent(.createdShareTapped) },
                         cancel: .init(tr("trf_created_later")) { onIntent(.dismissCreatedDialog) },
-                        dismissesOnScrim: false
+                        // Header art like the other dialogs (2026-12-24): boarding pass + tick, trail to a paper plane.
+                        dismissesOnScrim: false, art: "dialog-created"
                     )
                 }
                 .sheet(isPresented: Binding(get: { state.isInviteVisible }, set: { if !$0 { onIntent(.closeInvite) } })) {
